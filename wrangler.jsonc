@@ -1,0 +1,10 @@
+// Cloudflare Workers: serves the Flutter web build (static files only).
+// Build first with `flutter build web --release`, then `npx wrangler deploy`.
+{
+  "name": "invoicevelo-app",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./build/web",
+    "not_found_handling": "single-page-application"
+  }
+}
