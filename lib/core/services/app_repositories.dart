@@ -145,11 +145,15 @@ abstract class WorkspaceRepository {
 }
 
 /// The company's plan. Writes to the plan itself are server-only (Stripe
-/// webhook, later); the client can only start the one-time trial.
+/// webhook); the client only starts Checkout (or the demo trial).
 abstract class SubscriptionRepository {
   Future<Subscription> get();
 
-  /// Starts the one-time ${PlanLimits.trialDays}-day Pro trial.
+  /// True when the ${PlanLimits.trialDays}-day trial starts in Stripe
+  /// Checkout (card first). False in the local demo, which starts it here.
+  bool get trialNeedsCard;
+
+  /// Demo only: starts the one-time ${PlanLimits.trialDays}-day Pro trial.
   Future<Subscription> startTrial();
 
   /// Debug builds only: switch the plan to test both experiences.
@@ -1455,6 +1459,9 @@ class LocalSubscriptionRepository implements SubscriptionRepository {
 
   @override
   Future<Subscription> get() async => PlanGuard.read(_db);
+
+  @override
+  bool get trialNeedsCard => false;
 
   @override
   Future<Subscription> startTrial() async {

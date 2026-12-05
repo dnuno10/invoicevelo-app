@@ -1469,6 +1469,10 @@ class SupabaseSubscriptionRepository implements SubscriptionRepository {
   });
 
   @override
+  bool get trialNeedsCard => true;
+
+  /// The trial now starts in Stripe Checkout; kept for the interface.
+  @override
   Future<Subscription> startTrial() async {
     await _run(() async {
       final cid = await SupabaseSession.companyId(_c);

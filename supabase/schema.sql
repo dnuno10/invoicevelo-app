@@ -2559,37 +2559,44 @@ end;
 $$;
 
 -- One-time 14-day Pro trial, no card (admins only).
+-- The Pro trial starts in Stripe Checkout (card first); this no-card path is off.
 create or replace function public.start_pro_trial(p_company uuid default null)
 returns timestamptz
 language plpgsql
 security definer
 set search_path = public
 as $$
-declare
-  v_company uuid := coalesce(p_company, public.current_company_id());
-  v_company_row public.companies;
-  v_ends timestamptz;
 begin
-  if not public.is_company_admin(v_company) then
-    raise exception 'Only admins can change the plan.' using errcode = '42501';
+  raise exception 'Start your free trial from checkout: add a card and you won''t be charged for 14 days.';
+end;
+$$;
+
+-- Billing only (Stripe webhook): records the card-first trial.
+create or replace function public.set_company_trial(
+  p_company uuid,
+  p_trial_ends_at timestamptz
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_owner uuid;
+begin
+  select owner_id into v_owner from public.companies where id = p_company;
+  if v_owner is null then
+    raise exception 'Company not found.';
   end if;
-  select * into v_company_row from public.companies where id = v_company for update;
-  if public.company_is_pro(v_company) then
-    return v_company_row.trial_ends_at;
-  end if;
-  if v_company_row.trial_used
-     or exists (select 1 from public.plan_trials where owner_id = v_company_row.owner_id) then
-    raise exception 'Your free trial has already been used.';
-  end if;
-  insert into public.plan_trials (owner_id) values (v_company_row.owner_id);
+  -- One trial per owner, across all of their companies.
+  insert into public.plan_trials (owner_id) values (v_owner)
+  on conflict (owner_id) do nothing;
   perform set_config('invoicevelo.plan_write', 'on', true);
   update public.companies
      set trial_used = true,
-         trial_ends_at = now() + make_interval(days => public.plan_limit('trial_days'))
-   where id = v_company
-   returning trial_ends_at into v_ends;
+         trial_ends_at = p_trial_ends_at
+   where id = p_company;
   perform set_config('invoicevelo.plan_write', 'off', true);
-  return v_ends;
 end;
 $$;
 
@@ -2757,7 +2764,7 @@ alter table public.plan_usage        enable row level security;
 alter table public.plan_trials       enable row level security;
 
 -- Plan usage: the owner and members of the owner's companies read it.
--- Written only by consume_document_slot() / start_pro_trial().
+-- Written only by consume_document_slot() / set_company_trial().
 drop policy if exists plan_usage_select on public.plan_usage;
 create policy plan_usage_select on public.plan_usage
   for select to authenticated
@@ -2941,6 +2948,8 @@ revoke execute on function public.companies_plan_guard() from authenticated;
 -- Billing webhooks (service role) set the plan.
 revoke execute on function public.set_company_plan(uuid, text, text, text) from authenticated;
 grant execute on function public.set_company_plan(uuid, text, text, text) to service_role;
+revoke execute on function public.set_company_trial(uuid, timestamptz) from public, anon, authenticated;
+grant execute on function public.set_company_trial(uuid, timestamptz) to service_role;
 
 -- =============================================================================
 -- Done. Quick check (run as a signed-in user from the app):

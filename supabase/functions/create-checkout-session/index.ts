@@ -1,4 +1,5 @@
 // Starts Stripe Checkout for InvoiceVelo Pro ($9.99/month).
+// First time: a 14-day trial. The card is saved now and charged when it ends.
 // POST { company_id, return_url } with the user's Supabase JWT.
 // Returns { url } to redirect the browser to.
 
@@ -11,6 +12,8 @@ import {
   safeReturnUrl,
   stripeClient,
 } from "../_shared/billing.ts";
+
+const TRIAL_DAYS = 14;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -63,12 +66,34 @@ Deno.serve(async (req) => {
       return url.toString();
     };
 
+    // 14-day trial, card first: once per owner (across all their companies).
+    const { data: pastTrial, error: trialError } = await adminClient()
+      .from("plan_trials")
+      .select("owner_id")
+      .eq("owner_id", company.owner_id)
+      .maybeSingle();
+    if (trialError) throw trialError;
+    const trialDays = !company.trial_used && !pastTrial ? TRIAL_DAYS : 0;
+
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer: customerId,
       client_reference_id: company.id,
       line_items: [{ price: requireEnv("STRIPE_PRICE_ID"), quantity: 1 }],
-      subscription_data: { metadata: { company_id: company.id } },
+      // Card is always collected; Stripe charges when the trial ends and
+      // cancels the subscription if there is no card to charge.
+      payment_method_collection: "always",
+      subscription_data: {
+        metadata: { company_id: company.id },
+        ...(trialDays > 0
+          ? {
+            trial_period_days: trialDays,
+            trial_settings: {
+              end_behavior: { missing_payment_method: "cancel" },
+            },
+          }
+          : {}),
+      },
       metadata: { company_id: company.id },
       allow_promotion_codes: true,
       automatic_tax: {

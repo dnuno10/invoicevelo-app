@@ -54,6 +54,20 @@ async function syncSubscription(
     p_stripe_subscription_id: sub.id,
   });
   if (error) throw error;
+
+  // Card-first trial: remember it was used (once per owner) and until when.
+  // When the subscription stops being Pro during the trial, clear the date so
+  // the trial doesn't keep Pro on by itself.
+  if (sub.trial_end) {
+    const ends = isPro && sub.status === "trialing"
+      ? new Date(sub.trial_end * 1000).toISOString()
+      : null;
+    const { error: trialError } = await db.rpc("set_company_trial", {
+      p_company: companyId,
+      p_trial_ends_at: ends,
+    });
+    if (trialError) throw trialError;
+  }
 }
 
 Deno.serve(async (req) => {

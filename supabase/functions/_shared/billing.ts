@@ -72,6 +72,8 @@ export interface CallerCompany {
     name: string;
     stripe_customer_id: string | null;
     stripe_subscription_id: string | null;
+    owner_id: string;
+    trial_used: boolean;
   };
 }
 
@@ -97,7 +99,7 @@ export async function callerCompany(
   }
   const { data: company, error } = await adminClient()
     .from("companies")
-    .select("id, name, stripe_customer_id, stripe_subscription_id")
+    .select("id, name, stripe_customer_id, stripe_subscription_id, owner_id, trial_used")
     .eq("id", companyId)
     .single();
   if (error || !company) throw json({ error: "Company not found." }, 404);

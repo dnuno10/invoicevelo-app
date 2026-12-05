@@ -23,16 +23,17 @@ void refreshPlan(WidgetRef ref) {
   EstimatePdfService.invalidateCompanyCache();
 }
 
-/// Starts the trial if available; otherwise explains that checkout is on its
-/// way (Stripe is connected later). Returns true when Pro got unlocked.
+/// Opens Stripe Checkout: the first time it starts the card-first
+/// ${PlanLimits.trialDays}-day trial, later it subscribes straight away.
+/// In the local demo the trial starts here. Returns true when Pro got
+/// unlocked without leaving the app.
 Future<bool> runUpgrade(BuildContext context, WidgetRef ref) async {
   final sub = await ref.read(subscriptionProvider.future);
-  // Paid Pro: nothing to do. During the trial this goes on to checkout, so
-  // the company keeps Pro after the trial ends.
   if (sub.tier == PlanTier.pro) return true;
-  if (sub.canStartTrial) {
+  final repo = ref.read(subscriptionRepositoryProvider);
+  if (sub.canStartTrial && !repo.trialNeedsCard) {
     try {
-      await ref.read(subscriptionRepositoryProvider).startTrial();
+      await repo.startTrial();
       refreshPlan(ref);
       if (context.mounted) {
         ToastHelper.showSuccess(
@@ -54,6 +55,16 @@ Future<bool> runUpgrade(BuildContext context, WidgetRef ref) async {
   if (context.mounted) await startCheckout(context, ref);
   return false;
 }
+
+/// Terms shown next to every "start trial" button.
+const trialTerms =
+    "Add a card to start. You won't be charged for ${PlanLimits.trialDays} days, "
+    'then Pro is \$${PlanLimits.proMonthlyPrice}/month. Cancel any time before '
+    'the trial ends and you stay on Free.';
+
+String _usDate(DateTime d) =>
+    '${d.month.toString().padLeft(2, '0')}/'
+    '${d.day.toString().padLeft(2, '0')}/${d.year}';
 
 /// Where Stripe sends the browser back: the Settings page of this app.
 String _billingReturnUrl() {
@@ -284,7 +295,7 @@ class _UpgradeDialogState extends ConsumerState<_UpgradeDialog> {
         if (sub.canStartTrial) ...[
           const SizedBox(height: 12),
           Text(
-            'No card needed. After the trial, Pro is \$${PlanLimits.proMonthlyPrice}/month — or keep using Free.',
+            trialTerms,
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
           ),
@@ -1088,7 +1099,7 @@ class _PlansPageState extends ConsumerState<PlansPage> {
                   const SizedBox(height: 22),
                   const InfoNote(
                     text:
-                        'No card needed for the trial. When it ends you stay on Free — nothing is deleted.',
+                        '$trialTerms Nothing you created is ever deleted.',
                   ),
                 ],
               ),
@@ -1263,7 +1274,13 @@ class PlanSettingsCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sub = ref.watch(subscriptionProvider).value;
     if (sub == null) return const SizedBox.shrink();
-    final status = sub.tier == PlanTier.pro
+    final trialEnds = sub.trialEndsAt;
+    final status =
+        sub.tier == PlanTier.pro &&
+            trialEnds != null &&
+            trialEnds.isAfter(DateTime.now())
+        ? 'Pro trial · first charge ${_usDate(trialEnds)}'
+        : sub.tier == PlanTier.pro
         ? 'Pro · \$${PlanLimits.proMonthlyPrice}/month'
         : sub.isTrialing
         ? 'Pro trial · ${sub.trialDaysLeft()} days left'
