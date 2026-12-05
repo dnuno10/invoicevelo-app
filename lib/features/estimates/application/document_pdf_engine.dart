@@ -1,29 +1,32 @@
+import 'package:invoicevelo/core/services/data_backend.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:cotimax/shared/models/domain_models.dart';
-import 'package:cotimax/shared/utils/rich_text_storage.dart';
+import 'package:invoicevelo/shared/enums/app_enums.dart';
+import 'package:invoicevelo/shared/models/domain_models.dart';
+import 'package:invoicevelo/shared/utils/rich_text_storage.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:invoicevelo/core/data/local_database.dart';
+import 'package:invoicevelo/core/plans/plan.dart';
+import 'package:invoicevelo/core/services/app_repositories.dart';
 
 // =============================================================================
-// Motor de PDF de cotizaciones (Dart puro, sin Flutter).
+// Estimate and invoice PDF engine (pure Dart, no Flutter).
 //
-// Contiene TODO el diseño (plantillas corporativo, industrial, minimal,
-// destacado, editorial y la genérica). No sabe de dónde vienen los datos ni las
-// fuentes: los pide a [QuotePdfEngine.assets].
-//   - En la app: QuotePdfEngine instala un cargador con Supabase/printing.
-//   - En el servidor (Edge Function): tool/pdf/cotimax_pdf_js.dart instala un
-//     cargador con datos y archivos ya descargados, y se compila a JavaScript.
-// Así el PDF del servidor sale del mismo código que el de la app.
+// Holds ALL of the layout (corporate, industrial, minimal, featured,
+// editorial and generic templates). It does not know where data or fonts
+// come from: it asks [QuotePdfEngine.assets].
+//   - In the app: QuotePdfEngine installs a loader backed by the local
+//     repositories and the printing package.
 // =============================================================================
 
-/// Fuentes del documento (regular, negrita, itálica, negrita itálica).
-class QuotePdfFonts {
-  QuotePdfFonts({
+/// Document fonts (regular, bold, italic, bold italic).
+class DocumentPdfFonts {
+  DocumentPdfFonts({
     required this.base,
     required this.bold,
     required this.italic,
@@ -35,7 +38,7 @@ class QuotePdfFonts {
   final pw.Font italic;
   final pw.Font boldItalic;
 
-  static QuotePdfFonts helvetica() => QuotePdfFonts(
+  static DocumentPdfFonts helvetica() => DocumentPdfFonts(
     base: pw.Font.helvetica(),
     bold: pw.Font.helveticaBold(),
     italic: pw.Font.helveticaOblique(),
@@ -43,51 +46,48 @@ class QuotePdfFonts {
   );
 }
 
-/// Filas crudas que el motor necesita para una cotización.
-class QuotePdfSourceRows {
-  QuotePdfSourceRows({required this.cliente, required this.detalles});
+/// Customer and line items of a document.
+class DocumentPdfSource {
+  DocumentPdfSource({required this.customer, required this.lines});
 
-  /// Fila de `clientes` (select *), o null si no existe.
-  final Map<String, dynamic>? cliente;
-
-  /// Filas de `list_cotizacion_detalles(p_cotizacion_id)`.
-  final List<dynamic> detalles;
+  /// null when the customer no longer exists.
+  final Customer? customer;
+  final List<DocumentLine> lines;
 }
 
-/// Origen de datos y archivos del motor (app o servidor).
-abstract class QuotePdfAssets {
-  /// Resultado de `get_empresa_actual()`.
-  Future<Map<String, dynamic>> loadEmpresaJson();
+/// Data and file loader used by the engine.
+abstract class DocumentPdfAssets {
+  /// Current company profile (branding, design, localization).
+  Future<CompanyProfile> loadCompany();
 
-  /// Cliente y líneas de la cotización.
-  Future<QuotePdfSourceRows> loadQuoteSourceRows(Cotizacion cotizacion);
+  /// Customer and line items of the document.
+  Future<DocumentPdfSource> loadDocumentSource(SalesDocument document);
 
-  /// Fuentes de la familia elegida en Diseño de cotización
+  /// Fonts for the family chosen in Document design
   /// (Arimo, Montserrat, Lora, Poppins, Playfair Display, Merriweather, Open Sans).
-  Future<QuotePdfFonts> loadFonts(String family);
+  Future<DocumentPdfFonts> loadFonts(String family);
 
-  /// Imagen remota (logo o imagen de producto). null si no se pudo cargar.
+  /// Remote or data-URL image (logo or product image). null if it fails.
   Future<pw.ImageProvider?> loadImage(String url);
 
-  /// Bytes de un asset empaquetado con la app. null si no aplica.
+  /// Bytes of a bundled asset. null if not available.
   Future<Uint8List?> loadAssetBytes(String path);
 }
 
-class QuotePdfEngine {
+class DocumentPdfEngine {
   /// Cargador activo. Debe instalarse antes de generar.
-  static QuotePdfAssets? assets;
+  static DocumentPdfAssets? assets;
 
-  static QuotePdfAssets get _assets {
+  static DocumentPdfAssets get _assets {
     final current = assets;
     if (current == null) {
-      throw StateError('QuotePdfEngine.assets no está configurado.');
+      throw StateError('DocumentPdfEngine.assets is not configured.');
     }
     return current;
   }
 
   static const int _pdfLayoutVersion = 5;
-  static const double _retIsrRate = 0.0125;
-  static Future<QuotePdfFonts>? _fontsFuture;
+  static Future<DocumentPdfFonts>? _fontsFuture;
   static String? _cachedFontFamily;
   static final Map<String, Uint8List> _pdfCache = <String, Uint8List>{};
   static final Map<String, Future<Uint8List>> _pdfInFlight =
@@ -96,30 +96,18 @@ class QuotePdfEngine {
       <String, Future<pw.ImageProvider?>>{};
   static final Map<String, Future<pw.ImageProvider?>> _productImageCache =
       <String, Future<pw.ImageProvider?>>{};
-  static final Map<String, _QuotePdfSourceData> _quoteDataCache =
-      <String, _QuotePdfSourceData>{};
-  static final Map<String, Future<_QuotePdfSourceData>> _quoteDataInFlight =
-      <String, Future<_QuotePdfSourceData>>{};
-  static Map<String, dynamic>? _empresaActualCache;
-  static DateTime? _empresaActualCacheAt;
-  static Future<pw.MemoryImage?>? _cotimaxWatermarkFuture;
-
-  static double _retIsrAmount(Cotizacion cotizacion) {
-    if (!cotizacion.retIsr) return 0;
-    final base = (cotizacion.subtotal - cotizacion.descuentoTotal)
-        .clamp(0, double.infinity)
-        .toDouble();
-    return (base * _retIsrRate).clamp(0, double.infinity).toDouble();
-  }
-
-  static String _retIsrLabel() =>
-      'RET ISR (${(_retIsrRate * 100).toStringAsFixed(2)}%)';
+  static final Map<String, _DocumentPdfSourceData> _estimateDataCache =
+      <String, _DocumentPdfSourceData>{};
+  static final Map<String, Future<_DocumentPdfSourceData>>
+  _estimateDataInFlight = <String, Future<_DocumentPdfSourceData>>{};
+  static CompanyProfile? _currentCompanyCache;
+  static DateTime? _currentCompanyCacheAt;
 
   static void invalidateCompanyCache() {
-    _empresaActualCache = null;
-    _empresaActualCacheAt = null;
+    _currentCompanyCache = null;
+    _currentCompanyCacheAt = null;
     _pdfCache.clear();
-    _quoteDataCache.clear();
+    _estimateDataCache.clear();
   }
 
   static void prewarmFonts([String preferredFamily = 'Arimo']) {
@@ -128,90 +116,84 @@ class QuotePdfEngine {
 
   static Future<void> prewarmDefaultAssets() async {
     try {
-      final empresaJson = await _getEmpresaActualCached();
-      final disenoQuote =
-          ((empresaJson['diseno_quote'] as Map?)?.cast<String, dynamic>() ??
-          const <String, dynamic>{});
-      final preferredFont =
-          (disenoQuote['fuente_primaria'] ??
-                  disenoQuote['quote_primary_font'] ??
-                  'Arimo')
-              .toString();
-      prewarmFonts(preferredFont);
-      final logoUrl = (empresaJson['logo_url'] ?? '').toString().trim();
+      final company = await _getCurrentCompanyCached();
+      prewarmFonts(company.documentPrimaryFont);
+      final logoUrl = company.logoUrl.trim();
       if (logoUrl.isNotEmpty) {
         unawaited(_loadLogoProvider(logoUrl));
       }
-      unawaited(_loadCotimaxWatermarkLogo());
     } catch (_) {
       // Best effort only.
     }
   }
 
   static Future<Uint8List> prewarmPreview(
-    Cotizacion cotizacion, {
-    EmpresaPerfil? empresaOverride,
-    Map<String, dynamic>? disenoQuoteOverride,
-    Cliente? clienteOverride,
-    List<DetalleCotizacion>? detallesOverride,
+    SalesDocument estimate, {
+    CompanyProfile? companyOverride,
+    Map<String, dynamic>? documentDesignOverride,
+    Customer? customerOverride,
+    List<DocumentLine>? detailsOverride,
   }) {
     return generate(
-      cotizacion,
+      estimate,
       useCache: true,
       fastPreview: true,
-      empresaOverride: empresaOverride,
-      disenoQuoteOverride: disenoQuoteOverride,
-      clienteOverride: clienteOverride,
-      detallesOverride: detallesOverride,
+      companyOverride: companyOverride,
+      documentDesignOverride: documentDesignOverride,
+      customerOverride: customerOverride,
+      detailsOverride: detailsOverride,
     );
   }
 
   static Future<Uint8List> prewarmFull(
-    Cotizacion cotizacion, {
-    EmpresaPerfil? empresaOverride,
-    Map<String, dynamic>? disenoQuoteOverride,
-    Cliente? clienteOverride,
-    List<DetalleCotizacion>? detallesOverride,
+    SalesDocument estimate, {
+    CompanyProfile? companyOverride,
+    Map<String, dynamic>? documentDesignOverride,
+    Customer? customerOverride,
+    List<DocumentLine>? detailsOverride,
   }) {
     return generate(
-      cotizacion,
+      estimate,
       useCache: true,
-      empresaOverride: empresaOverride,
-      disenoQuoteOverride: disenoQuoteOverride,
-      clienteOverride: clienteOverride,
-      detallesOverride: detallesOverride,
+      companyOverride: companyOverride,
+      documentDesignOverride: documentDesignOverride,
+      customerOverride: customerOverride,
+      detailsOverride: detailsOverride,
     );
   }
 
   static Future<Uint8List> generate(
-    Cotizacion cotizacion, {
+    SalesDocument estimate, {
     bool useCache = true,
     bool fastPreview = false,
-    EmpresaPerfil? empresaOverride,
-    Map<String, dynamic>? disenoQuoteOverride,
-    Cliente? clienteOverride,
-    List<DetalleCotizacion>? detallesOverride,
+    CompanyProfile? companyOverride,
+    Map<String, dynamic>? documentDesignOverride,
+    Customer? customerOverride,
+    List<DocumentLine>? detailsOverride,
   }) async {
-    final empresaJson = empresaOverride == null
-        ? await _getEmpresaActualCached()
-        : null;
-    final storedDisenoQuoteJson = empresaOverride == null
-        ? ((empresaJson!['diseno_quote'] as Map?)?.cast<String, dynamic>() ??
-              const <String, dynamic>{})
-        : _disenoQuoteFromEmpresa(empresaOverride);
-    final disenoQuoteJson = <String, dynamic>{
-      ...storedDisenoQuoteJson,
-      ...?disenoQuoteOverride,
+    final companyBase = companyOverride ?? await _getCurrentCompanyCached();
+    final storedDocumentDesignJson = _documentDesignFromCompany(companyBase);
+    // Free plan: default template, colors and fonts, plus a watermark.
+    final isPro = DataBackend.usesSupabase
+        ? (PlanStatusCache.isPro ?? false)
+        : PlanGuard.isPro(LocalDatabase.instance);
+    final documentDesignJson = <String, dynamic>{
+      ...storedDocumentDesignJson,
+      ...?documentDesignOverride,
+      if (!isPro) ...{
+        'design_preset': PlanLimits.freeTemplate,
+        'primary_font': PlanLimits.freeFont,
+        'secondary_font': PlanLimits.freeFont,
+      },
     };
-    final primaryFont =
-        (disenoQuoteJson['fuente_primaria'] ??
-                disenoQuoteJson['quote_primary_font'] ??
-                'Arimo')
-            .toString();
+    final primaryFont = (documentDesignJson['primary_font'] ?? 'Arimo')
+        .toString();
     final fonts = fastPreview
-        ? QuotePdfFonts.helvetica()
+        ? DocumentPdfFonts.helvetica()
         : await _loadFonts(primaryFont);
     final pdf = pw.Document(
+      title: '${estimate.kind.label} ${estimate.number}',
+      creator: 'InvoiceVelo',
       theme: pw.ThemeData.withFont(
         base: fonts.base,
         bold: fonts.bold,
@@ -219,141 +201,83 @@ class QuotePdfEngine {
         boldItalic: fonts.boldItalic,
       ),
     );
-    final localizacionJson = empresaOverride == null
-        ? ((empresaJson!['localizacion'] as Map?)?.cast<String, dynamic>() ??
-              const <String, dynamic>{})
-        : <String, dynamic>{
-            'moneda': empresaOverride.localizacion.moneda,
-            'idioma': empresaOverride.localizacion.idioma,
-            'huso_horario': empresaOverride.localizacion.husoHorario,
-            'formato_fecha': empresaOverride.localizacion.formatoFecha,
-            'formato_moneda': empresaOverride.localizacion.formatoMoneda,
-          };
-    final moneda = _normalizeCurrencyCode(
-      (localizacionJson['moneda'] ?? 'MXN') as String,
-    );
-    final locale = _localeFromLanguageTag(
-      (localizacionJson['idioma'] ?? 'es-MX') as String,
-    );
+    final localization = companyBase.localization;
+    final currencyCode = _normalizeCurrencyCode(localization.currency);
+    final locale = _localeFromLanguageTag(localization.language);
     final intlLocale = locale.countryCode == null || locale.countryCode!.isEmpty
         ? locale.languageCode
         : '${locale.languageCode}_${locale.countryCode}';
-    final isEnglish = locale.languageCode.toLowerCase().startsWith('en');
-    final currency = NumberFormat.currency(
+    const isEnglish = true;
+    final currency = NumberFormat.simpleCurrency(
       locale: intlLocale,
-      symbol: '$moneda ',
+      name: currencyCode,
     );
-    final dateFormat = DateFormat('dd/MM/yyyy', intlLocale);
-    final empresaBase =
-        empresaOverride ??
-        EmpresaPerfil(
-          id: empresaJson!['id'] as String,
-          logoUrl: (empresaJson['logo_url'] ?? '') as String,
-          nombreFiscal: (empresaJson['nombre_fiscal'] ?? '') as String,
-          nombreComercial: (empresaJson['nombre_comercial'] ?? '') as String,
-          rfc: (empresaJson['rfc'] ?? '') as String,
-          direccion: (empresaJson['direccion'] ?? '') as String,
-          calle: (empresaJson['calle'] ?? '') as String,
-          apartamentoSuite: (empresaJson['apartamento_suite'] ?? '') as String,
-          ciudad: (empresaJson['ciudad'] ?? '') as String,
-          estadoProvincia: (empresaJson['estado_provincia'] ?? '') as String,
-          codigoPostal: (empresaJson['codigo_postal'] ?? '') as String,
-          pais: (empresaJson['pais'] ?? '') as String,
-          telefono: (empresaJson['telefono'] ?? '') as String,
-          correo: (empresaJson['correo'] ?? '') as String,
-          sitioWeb: (empresaJson['sitio_web'] ?? '') as String,
-          colorPrimario: (empresaJson['color_primario'] ?? '#1E5BB8') as String,
-          colorSecundario:
-              (empresaJson['color_secundario'] ?? '#F04A2A') as String,
-          colorFondo: (empresaJson['color_fondo'] ?? '#F7F9FC') as String,
-          colorNeutro: (empresaJson['color_neutro'] ?? '#1F2937') as String,
-          themeSeleccionado:
-              (storedDisenoQuoteJson['preset_diseno'] ??
-                      empresaJson['theme_seleccionado'] ??
-                      'corporativo')
-                  as String,
-          notasDefault: (empresaJson['notas_default'] ?? '') as String,
-          notasPrivadasDefault:
-              (empresaJson['notas_privadas_default'] ?? '') as String,
-          terminosDefault: (empresaJson['terminos_default'] ?? '') as String,
-          piePaginaDefault: (empresaJson['pie_pagina_default'] ?? '') as String,
-          localizacion: ConfiguracionLocalizacion(
-            moneda: moneda,
-            idioma: (localizacionJson['idioma'] ?? 'es-MX') as String,
-            husoHorario:
-                (localizacionJson['huso_horario'] ?? 'America/Tijuana')
-                    as String,
-            formatoFecha:
-                (localizacionJson['formato_fecha'] ?? 'dd/MM/yyyy') as String,
-            formatoMoneda:
-                (localizacionJson['formato_moneda'] ?? '1,000.00 MXN')
-                    as String,
-          ),
-          impuestos: ConfiguracionImpuestos(
-            tasas: const [],
-            tasaPredeterminada: '',
-          ),
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
-        );
-    final empresa = empresaBase.copyWith(
-      themeSeleccionado: _normalizeThemePreset(
-        (disenoQuoteJson['preset_diseno'] ?? empresaBase.themeSeleccionado)
+    final dateFormat = DateFormat(
+      localization.dateFormat.trim().isEmpty
+          ? 'MM/dd/yyyy'
+          : localization.dateFormat,
+      intlLocale,
+    );
+    final company = companyBase.copyWith(
+      selectedTheme: _normalizeThemePreset(
+        (documentDesignJson['design_preset'] ?? companyBase.selectedTheme)
             .toString(),
       ),
+      primaryColor: isPro ? null : PlanLimits.freePrimaryColor,
+      secondaryColor: isPro ? null : PlanLimits.freeSecondaryColor,
+      backgroundColor: isPro ? null : PlanLimits.freeBackgroundColor,
+      neutralColor: isPro ? null : PlanLimits.freeNeutralColor,
+      documentPrimaryFont: isPro ? null : PlanLimits.freeFont,
+      documentSecondaryFont: isPro ? null : PlanLimits.freeFont,
     );
-    final pdfTheme = _QuotePdfTheme.fromEmpresa(empresa);
-    final quoteFontSize =
-        (disenoQuoteJson['font_size'] as num?)?.toDouble() ?? 18;
+    final pdfTheme = _DocumentPdfTheme.fromCompany(company);
+    final documentFontSize =
+        (documentDesignJson['font_size'] as num?)?.toDouble() ?? 18;
     final logoSize =
-        (disenoQuoteJson['logo_size_value'] as num?)?.toDouble() ?? 24;
-    final logoSizeMode =
-        (disenoQuoteJson['logo_size_mode'] ??
-                disenoQuoteJson['quote_logo_size_mode'] ??
-                'Porcentaje')
-            .toString();
-    final showPaidStamp = empresaOverride == null && cotizacion.isPaid;
+        (documentDesignJson['logo_size_value'] as num?)?.toDouble() ?? 24;
+    final logoSizeMode = (documentDesignJson['logo_size_mode'] ?? 'percent')
+        .toString();
+    final showPaidStamp =
+        estimate.isInvoice && estimate.isPaid && company.documentShowPaidStamp;
     final embedAttachments =
-        !fastPreview && disenoQuoteJson['embed_attachments'] == true;
+        !fastPreview && documentDesignJson['embed_attachments'] == true;
     final showPageNumber =
-        !fastPreview && disenoQuoteJson['show_page_number'] == true;
+        !fastPreview && documentDesignJson['show_page_number'] == true;
     final pageOrientation =
-        (disenoQuoteJson['page_orientation'] ??
-                disenoQuoteJson['quote_page_orientation'] ??
-                'Retrato')
-            .toString();
-    final pageSize = (disenoQuoteJson['page_size'] ?? 'A4').toString();
-    final empresaUpdated = empresaOverride == null
-        ? (empresaJson!['updated_at'] ?? '').toString()
-        : 'override-${empresaOverride.updatedAt.microsecondsSinceEpoch}';
-    final disenoSignature = _stableJsonSignature(disenoQuoteJson);
-    final overrideSignature = empresaOverride == null
+        (documentDesignJson['page_orientation'] ?? 'portrait').toString();
+    final pageSize = (documentDesignJson['page_size'] ?? 'Letter').toString();
+    final companyUpdated = companyOverride == null
+        ? company.updatedAt.toIso8601String()
+        : 'override-${companyOverride.updatedAt.microsecondsSinceEpoch}';
+    final designSignature = _stableJsonSignature(documentDesignJson);
+    final overrideSignature = companyOverride == null
         ? ''
         : [
-            empresaOverride.themeSeleccionado,
-            empresaOverride.colorPrimario,
-            empresaOverride.colorSecundario,
-            empresaOverride.colorFondo,
-            empresaOverride.colorNeutro,
-            empresaOverride.quotePageSize,
-            empresaOverride.quotePageOrientation,
-            empresaOverride.quoteFontSize,
-            empresaOverride.quoteLogoSizeMode,
-            empresaOverride.quoteLogoSizeValue,
-            empresaOverride.quotePrimaryFont,
-            empresaOverride.quoteSecondaryFont,
+            companyOverride.selectedTheme,
+            companyOverride.primaryColor,
+            companyOverride.secondaryColor,
+            companyOverride.backgroundColor,
+            companyOverride.neutralColor,
+            companyOverride.documentPageSize,
+            companyOverride.documentPageOrientation,
+            companyOverride.documentFontSize,
+            companyOverride.documentLogoSizeMode,
+            companyOverride.documentLogoSizeValue,
+            companyOverride.documentPrimaryFont,
+            companyOverride.documentSecondaryFont,
           ].join('|');
-    final effectiveTerms = _effectiveQuoteRichText(
-      cotizacion.terminos,
-      empresa.terminosDefault,
+    final effectiveTerms = _withPaymentInstructions(
+      _effectiveEstimateRichText(estimate.terms, company.termsDefault),
+      estimate,
+      company,
     );
-    final effectiveNotes = _effectiveQuoteRichText(
-      cotizacion.notas,
-      empresa.notasDefault,
+    final effectiveNotes = _effectiveEstimateRichText(
+      estimate.notes,
+      company.notesDefault,
     );
-    final effectiveFooter = _effectiveQuoteRichText(
-      cotizacion.piePagina,
-      empresa.piePaginaDefault,
+    final effectiveFooter = _effectiveEstimateRichText(
+      estimate.footer,
+      company.footerDefault,
     );
     final previewTerms = fastPreview ? '' : effectiveTerms;
     final previewNotes = fastPreview ? '' : effectiveNotes;
@@ -364,26 +288,26 @@ class QuotePdfEngine {
       'pie_pagina': previewFooter,
     });
     final hasSourceOverride =
-        clienteOverride != null && detallesOverride != null;
+        customerOverride != null && detailsOverride != null;
     final sourceOverrideSignature = hasSourceOverride
         ? _stableJsonSignature(<String, dynamic>{
             'cliente': <String, dynamic>{
-              'nombre': clienteOverride.nombre,
-              'empresa': clienteOverride.empresa,
-              'rfc': clienteOverride.rfc,
-              'direccion': clienteOverride.direccion,
-              'telefono': clienteOverride.telefono,
-              'correo': clienteOverride.correo,
+              'nombre': customerOverride.name,
+              'empresa': customerOverride.company,
+              'rfc': customerOverride.taxId,
+              'direccion': customerOverride.address,
+              'telefono': customerOverride.phone,
+              'correo': customerOverride.email,
             },
-            'detalles': detallesOverride
+            'detalles': detailsOverride
                 .map(
                   (item) => <String, dynamic>{
-                    'concepto': item.concepto,
-                    'descripcion': item.descripcion,
-                    'precio': item.precioUnitario,
-                    'cantidad': item.cantidad,
-                    'impuesto': item.impuestoPorcentaje,
-                    'importe': item.importe,
+                    'concepto': item.concept,
+                    'descripcion': item.description,
+                    'precio': item.unitPrice,
+                    'cantidad': item.quantity,
+                    'taxable': item.taxable,
+                    'importe': item.amount,
                   },
                 )
                 .toList(growable: false),
@@ -391,20 +315,21 @@ class QuotePdfEngine {
         : '';
     final cacheKey = [
       _pdfLayoutVersion,
-      cotizacion.id,
-      cotizacion.updatedAt.microsecondsSinceEpoch,
-      cotizacion.total,
-      cotizacion.pagadoTotal,
-      cotizacion.saldoTotal,
+      isPro ? 'pro' : 'free',
+      estimate.id,
+      estimate.updatedAt.microsecondsSinceEpoch,
+      estimate.total,
+      estimate.paidTotal,
+      estimate.balanceTotal,
       fastPreview ? 1 : 0,
       contentSignature,
       sourceOverrideSignature,
-      empresaUpdated,
-      empresa.themeSeleccionado,
-      quoteFontSize,
+      companyUpdated,
+      company.selectedTheme,
+      documentFontSize,
       pageSize,
       pageOrientation,
-      disenoSignature,
+      designSignature,
       overrideSignature,
     ].join('|');
     if (useCache) {
@@ -421,43 +346,39 @@ class QuotePdfEngine {
     }
 
     try {
-      final quoteSourceFuture = hasSourceOverride
-          ? Future<_QuotePdfSourceData>.value(
-              _QuotePdfSourceData(
-                cliente: clienteOverride,
-                detalles: detallesOverride,
+      final estimateSourceFuture = hasSourceOverride
+          ? Future<_DocumentPdfSourceData>.value(
+              _DocumentPdfSourceData(
+                customer: customerOverride,
+                details: detailsOverride,
               ),
             )
-          : _loadQuoteSourceData(cotizacion, isEnglish, useCache: useCache);
+          : _loadEstimateSourceData(estimate, isEnglish, useCache: useCache);
       final logoFuture = fastPreview
-          ? _loadLogoProviderFast(empresa.logoUrl)
-          : _loadLogoProvider(empresa.logoUrl);
-      final starterWatermarkFuture = Future<pw.MemoryImage?>.value(null);
-
+          ? _loadLogoProviderFast(company.logoUrl)
+          : _loadLogoProvider(company.logoUrl);
       final parallelData = await Future.wait<dynamic>([
-        quoteSourceFuture,
+        estimateSourceFuture,
         logoFuture,
-        starterWatermarkFuture,
       ]);
-      final quoteSource = parallelData[0] as _QuotePdfSourceData;
+      final estimateSource = parallelData[0] as _DocumentPdfSourceData;
       final logoProvider = parallelData[1] as pw.ImageProvider?;
-      final starterWatermark = parallelData[2] as pw.MemoryImage?;
-      final cliente = quoteSource.cliente;
-      final detalles = fastPreview && quoteSource.detalles.length > 8
-          ? quoteSource.detalles.take(8).toList(growable: false)
-          : quoteSource.detalles;
+      final customer = estimateSource.customer;
+      final details = fastPreview && estimateSource.details.length > 8
+          ? estimateSource.details.take(8).toList(growable: false)
+          : estimateSource.details;
       final productImagesById = await _loadProductImagesByProductId(
-        detalles,
+        details,
         fastPreview: fastPreview,
       );
-      final documentCotizacion = fastPreview
-          ? _buildFastPreviewQuote(cotizacion)
-          : cotizacion;
-      final themePreset = _normalizeThemePreset(empresa.themeSeleccionado);
-      final isCorporateTemplate = themePreset == 'corporativo';
+      final documentEstimate = fastPreview
+          ? _buildFastPreviewEstimate(estimate)
+          : estimate;
+      final themePreset = _normalizeThemePreset(company.selectedTheme);
+      final isCorporateTemplate = themePreset == 'corporate';
       final isIndustrialTemplate = themePreset == 'industrial';
       final isMinimalTemplate = themePreset == 'minimal';
-      final isDestacadoTemplate = themePreset == 'destacado';
+      final isFeaturedTemplate = themePreset == 'featured';
       final isEditorialTemplate = themePreset == 'editorial';
 
       final resolvedPageFormat = _resolvePageFormat(
@@ -465,7 +386,7 @@ class QuotePdfEngine {
         pageOrientation: pageOrientation,
       );
       final fontScale = _resolveFontScale(
-        quoteFontSize: quoteFontSize,
+        documentFontSize: documentFontSize,
         pageFormat: resolvedPageFormat,
       );
       final logoExtent = _resolveLogoExtent(
@@ -485,27 +406,13 @@ class QuotePdfEngine {
               child: pw.Container(color: pdfTheme.background),
             ),
             buildForeground: (context) {
-              if (!showPaidStamp && starterWatermark == null) {
+              if (!showPaidStamp) {
                 return pw.SizedBox.shrink();
               }
               return pw.FullPage(
                 ignoreMargins: true,
                 child: pw.Stack(
                   children: [
-                    if (starterWatermark != null)
-                      pw.Center(
-                        child: pw.Opacity(
-                          opacity: 0.08,
-                          child: pw.Transform.rotate(
-                            angle: -math.pi / 5,
-                            child: pw.Image(
-                              starterWatermark,
-                              width: resolvedPageFormat.width * 0.62,
-                              fit: pw.BoxFit.contain,
-                            ),
-                          ),
-                        ),
-                      ),
                     if (showPaidStamp)
                       pw.Center(
                         child: pw.Opacity(
@@ -522,21 +429,39 @@ class QuotePdfEngine {
               );
             },
           ),
-          footer: showPageNumber
-              ? (context) => pw.Align(
-                  alignment: pw.Alignment.centerRight,
-                  child: pw.Text(
-                    '${isEnglish ? 'Page' : 'Pagina'} ${context.pageNumber} / ${context.pagesCount} • $pageSize',
-                    style: pw.TextStyle(fontSize: 8, color: pdfTheme.textMuted),
-                  ),
+          footer: (showPageNumber || !isPro)
+              ? (context) => pw.Row(
+                  children: [
+                    if (!isPro)
+                      pw.Expanded(
+                        child: pw.Text(
+                          'Made with InvoiceVelo · invoicevelo.com',
+                          style: pw.TextStyle(
+                            fontSize: 8.5,
+                            color: pdfTheme.textMuted,
+                            fontWeight: pw.FontWeight.bold,
+                          ),
+                        ),
+                      )
+                    else
+                      pw.Spacer(),
+                    if (showPageNumber)
+                      pw.Text(
+                        '${'Page'} ${context.pageNumber} / ${context.pagesCount} • $pageSize',
+                        style: pw.TextStyle(
+                          fontSize: 8,
+                          color: pdfTheme.textMuted,
+                        ),
+                      ),
+                  ],
                 )
               : null,
           build: (context) => isCorporateTemplate
-              ? _buildCorporateQuoteBody(
-                  cotizacion: documentCotizacion,
-                  cliente: cliente,
-                  detalles: detalles,
-                  empresa: empresa,
+              ? _buildCorporateEstimateBody(
+                  estimate: documentEstimate,
+                  customer: customer,
+                  details: details,
+                  company: company,
                   pdfTheme: pdfTheme,
                   currency: currency,
                   dateFormat: dateFormat,
@@ -547,11 +472,11 @@ class QuotePdfEngine {
                   logoExtent: logoExtent,
                 )
               : isIndustrialTemplate
-              ? _buildIndustrialQuoteBody(
-                  cotizacion: documentCotizacion,
-                  cliente: cliente,
-                  detalles: detalles,
-                  empresa: empresa,
+              ? _buildIndustrialEstimateBody(
+                  estimate: documentEstimate,
+                  customer: customer,
+                  details: details,
+                  company: company,
                   pdfTheme: pdfTheme,
                   currency: currency,
                   dateFormat: dateFormat,
@@ -562,11 +487,11 @@ class QuotePdfEngine {
                   logoExtent: logoExtent,
                 )
               : isMinimalTemplate
-              ? _buildMinimalQuoteBody(
-                  cotizacion: documentCotizacion,
-                  cliente: cliente,
-                  detalles: detalles,
-                  empresa: empresa,
+              ? _buildMinimalEstimateBody(
+                  estimate: documentEstimate,
+                  customer: customer,
+                  details: details,
+                  company: company,
                   pdfTheme: pdfTheme,
                   currency: currency,
                   dateFormat: dateFormat,
@@ -576,12 +501,12 @@ class QuotePdfEngine {
                   fontScale: fontScale,
                   logoExtent: logoExtent,
                 )
-              : isDestacadoTemplate
-              ? _buildDestacadoQuoteBody(
-                  cotizacion: documentCotizacion,
-                  cliente: cliente,
-                  detalles: detalles,
-                  empresa: empresa,
+              : isFeaturedTemplate
+              ? _buildFeaturedEstimateBody(
+                  estimate: documentEstimate,
+                  customer: customer,
+                  details: details,
+                  company: company,
                   pdfTheme: pdfTheme,
                   currency: currency,
                   dateFormat: dateFormat,
@@ -592,11 +517,11 @@ class QuotePdfEngine {
                   logoExtent: logoExtent,
                 )
               : isEditorialTemplate
-              ? _buildEditorialQuoteBody(
-                  cotizacion: documentCotizacion,
-                  cliente: cliente,
-                  detalles: detalles,
-                  empresa: empresa,
+              ? _buildEditorialEstimateBody(
+                  estimate: documentEstimate,
+                  customer: customer,
+                  details: details,
+                  company: company,
                   pdfTheme: pdfTheme,
                   currency: currency,
                   dateFormat: dateFormat,
@@ -634,7 +559,7 @@ class QuotePdfEngine {
                             crossAxisAlignment: pw.CrossAxisAlignment.start,
                             children: [
                               pw.Text(
-                                empresa.nombreComercial,
+                                company.tradeName,
                                 style: pw.TextStyle(
                                   fontSize: 20 * fontScale,
                                   fontWeight: pw.FontWeight.bold,
@@ -642,16 +567,16 @@ class QuotePdfEngine {
                                 ),
                               ),
                               pw.SizedBox(height: 4),
-                              pw.Text(empresa.nombreFiscal),
+                              pw.Text(company.legalName),
                               pw.Text(
-                                '${isEnglish ? 'Tax ID' : 'RFC'}: ${empresa.rfc}',
+                                '${'EIN'}: ${company.taxId}',
                                 style: pw.TextStyle(color: pdfTheme.textMuted),
                               ),
-                              pw.Text(empresa.correo),
-                              if (empresa.telefono.trim().isNotEmpty)
-                                pw.Text(empresa.telefono),
-                              if (empresa.sitioWeb.trim().isNotEmpty)
-                                pw.Text(empresa.sitioWeb),
+                              pw.Text(company.email),
+                              if (company.phone.trim().isNotEmpty)
+                                pw.Text(company.phone),
+                              if (company.website.trim().isNotEmpty)
+                                pw.Text(company.website),
                             ],
                           ),
                         ),
@@ -662,7 +587,7 @@ class QuotePdfEngine {
                             crossAxisAlignment: pw.CrossAxisAlignment.start,
                             children: [
                               pw.Text(
-                                empresa.direccionCompleta,
+                                company.addressComplete,
                                 style: pw.TextStyle(
                                   color: pdfTheme.textMuted,
                                   fontSize: 9 * fontScale,
@@ -678,7 +603,7 @@ class QuotePdfEngine {
                   ),
                   pw.SizedBox(height: 20),
                   pw.Text(
-                    isEnglish ? 'QUOTE' : 'COTIZACION',
+                    estimate.kind.label.toUpperCase(),
                     style: pw.TextStyle(
                       fontSize: 16 * fontScale,
                       fontWeight: pw.FontWeight.bold,
@@ -696,29 +621,21 @@ class QuotePdfEngine {
                     spacing: 24,
                     runSpacing: 10,
                     children: [
+                      _metaInline('Number', estimate.folio, pdfTheme),
                       _metaInline(
-                        isEnglish ? 'Number' : 'Numero',
-                        cotizacion.folio,
+                        'Issue date',
+                        dateFormat.format(estimate.issueDate),
                         pdfTheme,
                       ),
                       _metaInline(
-                        isEnglish ? 'Issue date' : 'Fecha de cotizacion',
-                        dateFormat.format(cotizacion.fechaEmision),
+                        estimate.isInvoice ? 'Due date' : 'Valid until',
+                        dateFormat.format(estimate.dueDate),
                         pdfTheme,
                       ),
+                      _metaInline('Client', customer.name, pdfTheme),
                       _metaInline(
-                        isEnglish ? 'Due date' : 'Fecha de vencimiento',
-                        dateFormat.format(cotizacion.fechaVencimiento),
-                        pdfTheme,
-                      ),
-                      _metaInline(
-                        isEnglish ? 'Client' : 'Cliente',
-                        cliente.nombre,
-                        pdfTheme,
-                      ),
-                      _metaInline(
-                        isEnglish ? 'Quoted total' : 'Total cotizado',
-                        currency.format(cotizacion.total),
+                        estimate.isInvoice ? 'Amount due' : 'Estimate total',
+                        currency.format(estimate.total),
                         pdfTheme,
                       ),
                     ],
@@ -740,57 +657,45 @@ class QuotePdfEngine {
                           color: pdfTheme.accentPanel,
                         ),
                         children: [
+                          _cell('Item', header: true, color: pdfTheme.primary),
                           _cell(
-                            isEnglish ? 'Item' : 'Concepto',
+                            'Description',
                             header: true,
                             color: pdfTheme.primary,
                           ),
                           _cell(
-                            isEnglish ? 'Description' : 'Descripcion',
+                            'Unit Cost',
                             header: true,
                             color: pdfTheme.primary,
                           ),
                           _cell(
-                            isEnglish ? 'Unit Cost' : 'Coste unitario',
+                            'Quantity',
                             header: true,
                             color: pdfTheme.primary,
                           ),
-                          _cell(
-                            isEnglish ? 'Quantity' : 'Cantidad',
-                            header: true,
-                            color: pdfTheme.primary,
-                          ),
-                          _cell(
-                            isEnglish ? 'Tax' : 'Impuesto',
-                            header: true,
-                            color: pdfTheme.primary,
-                          ),
-                          _cell(
-                            isEnglish ? 'Total' : 'Total',
-                            header: true,
-                            color: pdfTheme.primary,
-                          ),
+                          _cell('Tax', header: true, color: pdfTheme.primary),
+                          _cell('Total', header: true, color: pdfTheme.primary),
                         ],
                       ),
-                      ...detalles.map(
+                      ...details.map(
                         (d) => pw.TableRow(
                           children: [
-                            _cell(d.concepto, color: pdfTheme.textPrimary),
-                            _cell(d.descripcion, color: pdfTheme.textPrimary),
+                            _cell(d.concept, color: pdfTheme.textPrimary),
+                            _cell(d.description, color: pdfTheme.textPrimary),
                             _cell(
-                              currency.format(d.precioUnitario),
+                              currency.format(d.unitPrice),
                               color: pdfTheme.textPrimary,
                             ),
                             _cell(
-                              d.cantidad.toStringAsFixed(2),
+                              d.quantity.toStringAsFixed(2),
                               color: pdfTheme.textPrimary,
                             ),
                             _cell(
-                              '${d.impuestoPorcentaje.toStringAsFixed(0)}%',
+                              d.taxable ? 'T' : '',
                               color: pdfTheme.textPrimary,
                             ),
                             _cell(
-                              currency.format(d.importe),
+                              currency.format(d.amount),
                               color: pdfTheme.primary,
                             ),
                           ],
@@ -812,39 +717,16 @@ class QuotePdfEngine {
                       child: pw.Column(
                         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                         children: [
-                          _totalLine(
-                            isEnglish ? 'Subtotal' : 'Subtotal',
-                            currency.format(cotizacion.subtotal),
-                            labelColor: pdfTheme.textMuted,
-                            valueColor: pdfTheme.primary,
-                          ),
-                          _totalLine(
-                            isEnglish ? 'Discount' : 'Descuento',
-                            currency.format(cotizacion.descuentoTotal),
-                            labelColor: pdfTheme.textMuted,
-                            valueColor: pdfTheme.textPrimary,
-                          ),
-                          _totalLine(
-                            isEnglish ? 'Tax' : 'Impuesto',
-                            currency.format(cotizacion.impuestoTotal),
-                            labelColor: pdfTheme.textMuted,
-                            valueColor: pdfTheme.textPrimary,
-                          ),
-                          if (cotizacion.retIsr)
+                          for (final line in _summaryLines(estimate, currency))
                             _totalLine(
-                              _retIsrLabel(),
-                              '-${currency.format(_retIsrAmount(cotizacion))}',
+                              line.label,
+                              line.value,
+                              strong: line.strong,
                               labelColor: pdfTheme.textMuted,
-                              valueColor: pdfTheme.textPrimary,
+                              valueColor: line.strong
+                                  ? pdfTheme.secondary
+                                  : pdfTheme.textPrimary,
                             ),
-                          pw.Divider(color: pdfTheme.border),
-                          _totalLine(
-                            isEnglish ? 'Total' : 'Total',
-                            currency.format(cotizacion.total),
-                            strong: true,
-                            labelColor: pdfTheme.textMuted,
-                            valueColor: pdfTheme.secondary,
-                          ),
                         ],
                       ),
                     ),
@@ -860,9 +742,7 @@ class QuotePdfEngine {
                         borderRadius: pw.BorderRadius.circular(pdfTheme.radius),
                       ),
                       child: pw.Text(
-                        isEnglish
-                            ? 'Attachments included: ficha-tecnica.pdf, evidencia-obra.jpg'
-                            : 'Adjuntos incluidos: ficha-tecnica.pdf, evidencia-obra.jpg',
+                        'Attachments included: spec-sheet.pdf, site-photos.jpg',
                         style: pw.TextStyle(
                           color: pdfTheme.textMuted,
                           fontWeight: pw.FontWeight.bold,
@@ -871,7 +751,7 @@ class QuotePdfEngine {
                     ),
                   ],
                   ..._buildRichTextSection(
-                    label: isEnglish ? 'Terms' : 'Términos',
+                    label: 'Terms',
                     stored: previewTerms,
                     labelStyle: pw.TextStyle(
                       fontSize: 10,
@@ -881,7 +761,7 @@ class QuotePdfEngine {
                     contentStyle: const pw.TextStyle(fontSize: 10),
                   ),
                   ..._buildRichTextSection(
-                    label: isEnglish ? 'Notes' : 'Notas',
+                    label: 'Notes',
                     stored: previewNotes,
                     labelStyle: pw.TextStyle(
                       fontSize: 10,
@@ -925,32 +805,34 @@ class QuotePdfEngine {
     }
   }
 
-  static Future<Map<String, dynamic>> _getEmpresaActualCached() async {
+  static Future<CompanyProfile> _getCurrentCompanyCached() async {
     final now = DateTime.now();
-    if (_empresaActualCache != null && _empresaActualCacheAt != null) {
-      if (now.difference(_empresaActualCacheAt!).inSeconds <= 10) {
-        return _empresaActualCache!;
+    final cached = _currentCompanyCache;
+    if (cached != null && _currentCompanyCacheAt != null) {
+      if (now.difference(_currentCompanyCacheAt!).inSeconds <= 10) {
+        return cached;
       }
     }
-    final raw = await _assets.loadEmpresaJson();
-    final parsed = raw.cast<String, dynamic>();
-    _empresaActualCache = parsed;
-    _empresaActualCacheAt = now;
-    return parsed;
+    final company = await _assets.loadCompany();
+    _currentCompanyCache = company;
+    _currentCompanyCacheAt = now;
+    return company;
   }
 
-  static Map<String, dynamic> _disenoQuoteFromEmpresa(EmpresaPerfil empresa) {
+  static Map<String, dynamic> _documentDesignFromCompany(
+    CompanyProfile company,
+  ) {
     return <String, dynamic>{
-      'preset_diseno': empresa.themeSeleccionado,
-      'page_orientation': empresa.quotePageOrientation,
-      'page_size': empresa.quotePageSize,
-      'font_size': empresa.quoteFontSize,
-      'logo_size_mode': empresa.quoteLogoSizeMode,
-      'logo_size_value': empresa.quoteLogoSizeValue,
-      'fuente_primaria': empresa.quotePrimaryFont,
-      'fuente_secundaria': empresa.quoteSecondaryFont,
-      'embed_attachments': empresa.quoteEmbedAttachments,
-      'show_page_number': empresa.quoteShowPageNumber,
+      'design_preset': company.selectedTheme,
+      'page_orientation': company.documentPageOrientation,
+      'page_size': company.documentPageSize,
+      'font_size': company.documentFontSize,
+      'logo_size_mode': company.documentLogoSizeMode,
+      'logo_size_value': company.documentLogoSizeValue,
+      'primary_font': company.documentPrimaryFont,
+      'secondary_font': company.documentSecondaryFont,
+      'embed_attachments': company.documentEmbedAttachments,
+      'show_page_number': company.documentShowPageNumber,
     };
   }
 
@@ -964,128 +846,67 @@ class QuotePdfEngine {
     return jsonEncode(sorted);
   }
 
-  static Future<_QuotePdfSourceData> _loadQuoteSourceData(
-    Cotizacion cotizacion,
+  static Future<_DocumentPdfSourceData> _loadEstimateSourceData(
+    SalesDocument estimate,
     bool isEnglish, {
     required bool useCache,
   }) async {
     final sourceKey = [
-      cotizacion.id,
-      cotizacion.clienteId,
-      cotizacion.updatedAt.microsecondsSinceEpoch,
+      estimate.id,
+      estimate.customerId,
+      estimate.updatedAt.microsecondsSinceEpoch,
     ].join('|');
 
     if (useCache) {
-      final cached = _quoteDataCache[sourceKey];
+      final cached = _estimateDataCache[sourceKey];
       if (cached != null) return cached;
-      final inFlight = _quoteDataInFlight[sourceKey];
+      final inFlight = _estimateDataInFlight[sourceKey];
       if (inFlight != null) return inFlight;
     }
 
     final future = () async {
-      final sourceRows = await _assets.loadQuoteSourceRows(cotizacion);
-      final clienteRow = sourceRows.cliente;
-      final detalleRows = sourceRows.detalles;
+      final source = await _assets.loadDocumentSource(estimate);
+      final now = DateTime.now();
+      final customer =
+          source.customer ??
+          Customer(
+            id: 'na',
+            number: '',
+            name: 'Customer not found',
+            company: '',
+            contact: '',
+            phone: '',
+            email: '',
+            notes: '',
+            active: true,
+            createdAt: now,
+            updatedAt: now,
+          );
+      final details = [...source.lines]
+        ..sort((a, b) => a.order.compareTo(b.order));
 
-      final cliente = clienteRow == null
-          ? Cliente(
-              id: 'na',
-              numero: '',
-              idNumber: '',
-              nombre: isEnglish ? 'Client not found' : 'Cliente no encontrado',
-              empresa: '-',
-              rfc: '-',
-              contacto: '-',
-              telefono: '-',
-              correo: '-',
-              direccion: '-',
-              calle: '',
-              apartamentoSuite: '',
-              ciudad: '',
-              estadoProvincia: '',
-              codigoPostal: '',
-              pais: '',
-              notas: '',
-              activo: true,
-              createdAt: DateTime(2026),
-              updatedAt: DateTime(2026),
-            )
-          : Cliente(
-              id: clienteRow['id'] as String,
-              numero: (clienteRow['numero'] ?? '') as String,
-              idNumber: (clienteRow['id_number'] ?? '') as String,
-              nombre: (clienteRow['nombre'] ?? '') as String,
-              empresa: (clienteRow['empresa'] ?? '') as String,
-              rfc: (clienteRow['rfc_cif_nif'] ?? '') as String,
-              contacto: (clienteRow['contacto'] ?? '') as String,
-              telefono: (clienteRow['telefono'] ?? '') as String,
-              correo: (clienteRow['correo'] ?? '') as String,
-              direccion: (clienteRow['direccion'] ?? '') as String,
-              calle: '',
-              apartamentoSuite: '',
-              ciudad: '',
-              estadoProvincia: '',
-              codigoPostal: '',
-              pais: '',
-              notas: (clienteRow['notas'] ?? '') as String,
-              activo: true,
-              createdAt: DateTime.now(),
-              updatedAt: DateTime.now(),
-            );
-
-      final detalles =
-          detalleRows
-              .map(
-                (item) => DetalleCotizacion(
-                  id: item['id'] as String,
-                  cotizacionId: item['cotizacion_id'] as String,
-                  productoServicioId:
-                      (item['producto_servicio_id'] ?? '') as String,
-                  concepto: (item['concepto'] ?? '') as String,
-                  descripcion: (item['descripcion'] ?? '') as String,
-                  precioUnitario: (item['precio_unitario'] as num).toDouble(),
-                  unidad: (item['unidad'] ?? '') as String,
-                  descuento: ((item['descuento'] ?? 0) as num).toDouble(),
-                  cantidad: ((item['cantidad'] ?? 0) as num).toDouble(),
-                  impuestoPorcentaje:
-                      ((item['impuesto_porcentaje'] ?? 0) as num).toDouble(),
-                  importe: ((item['importe'] ?? 0) as num).toDouble(),
-                  orden: ((item['orden'] ?? 0) as num).toInt(),
-                  productoImagenUrl:
-                      (item['producto_imagen_url'] ?? '') as String,
-                  productoImagenBucket:
-                      (item['producto_imagen_bucket'] ?? '') as String,
-                  productoImagenPath:
-                      (item['producto_imagen_path'] ?? '') as String,
-                  createdAt: DateTime.now(),
-                  updatedAt: DateTime.now(),
-                ),
-              )
-              .toList()
-            ..sort((a, b) => a.orden.compareTo(b.orden));
-
-      return _QuotePdfSourceData(cliente: cliente, detalles: detalles);
+      return _DocumentPdfSourceData(customer: customer, details: details);
     }();
 
     if (useCache) {
-      _quoteDataInFlight[sourceKey] = future;
+      _estimateDataInFlight[sourceKey] = future;
     }
 
     try {
       final result = await future;
       if (useCache) {
-        _quoteDataCache[sourceKey] = result;
-        if (_quoteDataCache.length > 48) {
-          _quoteDataCache.remove(_quoteDataCache.keys.first);
+        _estimateDataCache[sourceKey] = result;
+        if (_estimateDataCache.length > 48) {
+          _estimateDataCache.remove(_estimateDataCache.keys.first);
         }
       }
       return result;
     } finally {
-      _quoteDataInFlight.remove(sourceKey);
+      _estimateDataInFlight.remove(sourceKey);
     }
   }
 
-  static Future<QuotePdfFonts> _loadFonts(String preferredFamily) {
+  static Future<DocumentPdfFonts> _loadFonts(String preferredFamily) {
     if (_fontsFuture != null && _cachedFontFamily == preferredFamily) {
       return _fontsFuture!;
     }
@@ -1094,7 +915,7 @@ class QuotePdfEngine {
       try {
         return await _assets.loadFonts(preferredFamily);
       } catch (_) {
-        return QuotePdfFonts.helvetica();
+        return DocumentPdfFonts.helvetica();
       }
     }();
     return _fontsFuture!;
@@ -1118,7 +939,31 @@ class QuotePdfEngine {
     ];
   }
 
-  static String _effectiveQuoteRichText(String preferred, String fallback) {
+  /// Appends the company's "How to pay" instructions to invoice terms.
+  static String _withPaymentInstructions(
+    String terms,
+    SalesDocument estimate,
+    CompanyProfile company,
+  ) {
+    final instructions = company.paymentInstructions.trim();
+    if (!estimate.isInvoice || instructions.isEmpty) return terms;
+    final ops = richTextPlainTextFromStoragePure(terms).isEmpty
+        ? <Map<String, dynamic>>[]
+        : [
+            ...richTextOpsFromStorage(terms),
+            <String, dynamic>{'insert': '\n'},
+          ];
+    ops.addAll([
+      <String, dynamic>{
+        'insert': 'How to pay',
+        'attributes': <String, dynamic>{'bold': true},
+      },
+      <String, dynamic>{'insert': '\n$instructions\n'},
+    ]);
+    return jsonEncode(ops);
+  }
+
+  static String _effectiveEstimateRichText(String preferred, String fallback) {
     if (richTextPlainTextFromStoragePure(preferred).isNotEmpty) {
       return preferred;
     }
@@ -1462,13 +1307,13 @@ class QuotePdfEngine {
   }
 
   static Future<Map<String, pw.ImageProvider?>> _loadProductImagesByProductId(
-    List<DetalleCotizacion> detalles, {
+    List<DocumentLine> details, {
     required bool fastPreview,
   }) async {
     final urlsByProductId = <String, String>{};
-    for (final item in detalles) {
-      final productId = item.productoServicioId.trim();
-      final url = item.productoImagenUrl.trim();
+    for (final item in details) {
+      final productId = item.productId.trim();
+      final url = item.productImageUrl.trim();
       if (productId.isEmpty || url.isEmpty) continue;
       urlsByProductId[productId] = url;
     }
@@ -1483,7 +1328,7 @@ class QuotePdfEngine {
     for (final entry in limited) {
       final future = _productImageCache.putIfAbsent(entry.value, () async {
         try {
-          return await QuotePdfEngine._assets
+          return await DocumentPdfEngine._assets
               .loadImage(entry.value)
               .timeout(
                 fastPreview
@@ -1535,7 +1380,7 @@ class QuotePdfEngine {
   static pw.Widget _metaInline(
     String label,
     String value,
-    _QuotePdfTheme theme,
+    _DocumentPdfTheme theme,
   ) {
     return pw.SizedBox(
       width: 118,
@@ -1564,12 +1409,12 @@ class QuotePdfEngine {
     );
   }
 
-  static List<pw.Widget> _buildCorporateQuoteBody({
-    required Cotizacion cotizacion,
-    required Cliente cliente,
-    required List<DetalleCotizacion> detalles,
-    required EmpresaPerfil empresa,
-    required _QuotePdfTheme pdfTheme,
+  static List<pw.Widget> _buildCorporateEstimateBody({
+    required SalesDocument estimate,
+    required Customer customer,
+    required List<DocumentLine> details,
+    required CompanyProfile company,
+    required _DocumentPdfTheme pdfTheme,
     required NumberFormat currency,
     required DateFormat dateFormat,
     required bool isEnglish,
@@ -1578,29 +1423,30 @@ class QuotePdfEngine {
     required double fontScale,
     required double logoExtent,
   }) {
-    final effectiveTerms = _effectiveQuoteRichText(
-      cotizacion.terminos,
-      empresa.terminosDefault,
+    final effectiveTerms = _withPaymentInstructions(
+      _effectiveEstimateRichText(estimate.terms, company.termsDefault),
+      estimate,
+      company,
     );
-    final effectiveNotes = _effectiveQuoteRichText(
-      cotizacion.notas,
-      empresa.notasDefault,
+    final effectiveNotes = _effectiveEstimateRichText(
+      estimate.notes,
+      company.notesDefault,
     );
-    final effectiveFooter = _effectiveQuoteRichText(
-      cotizacion.piePagina,
-      empresa.piePaginaDefault,
+    final effectiveFooter = _effectiveEstimateRichText(
+      estimate.footer,
+      company.footerDefault,
     );
-    final orderNumber = cliente.idNumber.trim().isNotEmpty
-        ? cliente.idNumber.trim()
-        : (cliente.numero.trim().isNotEmpty ? cliente.numero.trim() : '-');
+    final orderNumber = customer.idNumber.trim().isNotEmpty
+        ? customer.idNumber.trim()
+        : (customer.number.trim().isNotEmpty ? customer.number.trim() : '-');
     final clientBlockLines = <String>[
-      if (cliente.empresa.trim().isNotEmpty) cliente.empresa.trim(),
-      if (cliente.nombre.trim().isNotEmpty) cliente.nombre.trim(),
-      if (cliente.idNumber.trim().isNotEmpty) cliente.idNumber.trim(),
-      if (cliente.rfc.trim().isNotEmpty) cliente.rfc.trim(),
-      ..._compactAddressLines(cliente.direccion),
-      if (cliente.telefono.trim().isNotEmpty) cliente.telefono.trim(),
-      if (cliente.correo.trim().isNotEmpty) cliente.correo.trim(),
+      if (customer.company.trim().isNotEmpty) customer.company.trim(),
+      if (customer.name.trim().isNotEmpty) customer.name.trim(),
+      if (customer.idNumber.trim().isNotEmpty) customer.idNumber.trim(),
+      if (customer.taxId.trim().isNotEmpty) customer.taxId.trim(),
+      ..._compactAddressLines(customer.address),
+      if (customer.phone.trim().isNotEmpty) customer.phone.trim(),
+      if (customer.email.trim().isNotEmpty) customer.email.trim(),
     ];
 
     return [
@@ -1626,18 +1472,18 @@ class QuotePdfEngine {
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
                   _corpHeaderText(
-                    empresa.nombreComercial,
+                    company.tradeName,
                     size: 11 * fontScale,
                     bold: true,
                   ),
-                  if (empresa.rfc.trim().isNotEmpty)
-                    _corpHeaderText(empresa.rfc, size: 10 * fontScale),
-                  if (empresa.telefono.trim().isNotEmpty)
-                    _corpHeaderText(empresa.telefono, size: 10 * fontScale),
-                  if (empresa.sitioWeb.trim().isNotEmpty)
-                    _corpHeaderText(empresa.sitioWeb, size: 10 * fontScale),
-                  if (empresa.correo.trim().isNotEmpty)
-                    _corpHeaderText(empresa.correo, size: 10 * fontScale),
+                  if (company.taxId.trim().isNotEmpty)
+                    _corpHeaderText(company.taxId, size: 10 * fontScale),
+                  if (company.phone.trim().isNotEmpty)
+                    _corpHeaderText(company.phone, size: 10 * fontScale),
+                  if (company.website.trim().isNotEmpty)
+                    _corpHeaderText(company.website, size: 10 * fontScale),
+                  if (company.email.trim().isNotEmpty)
+                    _corpHeaderText(company.email, size: 10 * fontScale),
                 ],
               ),
             ),
@@ -1648,7 +1494,7 @@ class QuotePdfEngine {
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
                   for (final line in _compactAddressLines(
-                    empresa.direccionCompleta,
+                    company.addressComplete,
                   ))
                     _corpHeaderText(line, size: 10 * fontScale),
                 ],
@@ -1659,7 +1505,7 @@ class QuotePdfEngine {
       ),
       pw.SizedBox(height: 14),
       pw.Text(
-        isEnglish ? 'QUOTE' : 'COTIZACION',
+        estimate.kind.label.toUpperCase(),
         style: pw.TextStyle(
           fontSize: 15 * fontScale,
           color: pdfTheme.textPrimary,
@@ -1675,22 +1521,19 @@ class QuotePdfEngine {
           pw.Expanded(
             child: pw.Column(
               children: [
-                _corpMetaRow(isEnglish ? 'Number' : 'Número', cotizacion.folio),
+                _corpMetaRow('Number', estimate.folio),
+                _corpMetaRow('P.O. Number', orderNumber),
                 _corpMetaRow(
-                  isEnglish ? 'Order Number' : 'Número de Orden',
-                  orderNumber,
+                  'Issue Date',
+                  dateFormat.format(estimate.issueDate),
                 ),
                 _corpMetaRow(
-                  isEnglish ? 'Issue Date' : 'Fecha de cotización',
-                  dateFormat.format(cotizacion.fechaEmision),
+                  estimate.isInvoice ? 'Due Date' : 'Valid Until',
+                  dateFormat.format(estimate.dueDate),
                 ),
                 _corpMetaRow(
-                  isEnglish ? 'Due Date' : 'Fecha de vencimiento',
-                  dateFormat.format(cotizacion.fechaVencimiento),
-                ),
-                _corpMetaRow(
-                  isEnglish ? 'Total Quoted' : 'Total cotizado',
-                  currency.format(cotizacion.total),
+                  estimate.isInvoice ? 'Amount Due' : 'Estimate Total',
+                  currency.format(estimate.total),
                 ),
               ],
             ),
@@ -1701,9 +1544,9 @@ class QuotePdfEngine {
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
                 pw.Text(
-                  cliente.nombre.trim().isEmpty
-                      ? (isEnglish ? 'Client' : 'Cliente')
-                      : cliente.nombre.trim(),
+                  customer.name.trim().isEmpty
+                      ? ('Client')
+                      : customer.name.trim(),
                   style: pw.TextStyle(
                     fontSize: 10,
                     color: pdfTheme.textPrimary,
@@ -1729,7 +1572,7 @@ class QuotePdfEngine {
       ),
       pw.SizedBox(height: 10),
       _buildCorporateItemsTable(
-        rows: detalles,
+        rows: details,
         currency: currency,
         isEnglish: isEnglish,
         productImagesById: productImagesById,
@@ -1743,7 +1586,7 @@ class QuotePdfEngine {
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
                 ..._buildRichTextSection(
-                  label: isEnglish ? 'Terms' : 'Términos',
+                  label: 'Terms',
                   stored: effectiveTerms,
                   labelStyle: pw.TextStyle(
                     fontSize: 10,
@@ -1756,7 +1599,7 @@ class QuotePdfEngine {
                   ),
                 ),
                 ..._buildRichTextSection(
-                  label: isEnglish ? 'Notes' : 'Notas',
+                  label: 'Notes',
                   stored: effectiveNotes,
                   labelStyle: pw.TextStyle(
                     fontSize: 10,
@@ -1776,30 +1619,8 @@ class QuotePdfEngine {
             width: 210,
             child: pw.Column(
               children: [
-                _corpTotalRow(
-                  isEnglish ? 'Subtotal' : 'Subtotal',
-                  currency.format(cotizacion.subtotal),
-                ),
-                _corpTotalRow(
-                  isEnglish ? 'Discount' : 'Descuento',
-                  currency.format(cotizacion.descuentoTotal),
-                ),
-                _corpTotalRow(
-                  isEnglish
-                      ? 'Tax ${cotizacion.impuestoPorcentaje.toStringAsFixed(0)}%'
-                      : 'Impuesto ${cotizacion.impuestoPorcentaje.toStringAsFixed(0)}%',
-                  currency.format(cotizacion.impuestoTotal),
-                ),
-                if (cotizacion.retIsr)
-                  _corpTotalRow(
-                    _retIsrLabel(),
-                    '-${currency.format(_retIsrAmount(cotizacion))}',
-                  ),
-                _corpTotalRow(
-                  isEnglish ? 'Total' : 'Total',
-                  currency.format(cotizacion.total),
-                  strong: true,
-                ),
+                for (final line in _summaryLines(estimate, currency))
+                  _corpTotalRow(line.label, line.value, strong: line.strong),
               ],
             ),
           ),
@@ -1815,32 +1636,37 @@ class QuotePdfEngine {
     ];
   }
 
-  static String _orderNumberForCliente(Cliente cliente) {
-    return cliente.idNumber.trim().isNotEmpty
-        ? cliente.idNumber.trim()
-        : (cliente.numero.trim().isNotEmpty ? cliente.numero.trim() : '-');
-  }
-
-  static List<String> _clientBlockLines(Cliente cliente) {
+  /// Bill-to block in US order: company, attention, street, city/state/ZIP.
+  static List<String> _clientBlockLines(Customer customer) {
+    final address = customer.billingAddress;
     return <String>[
-      if (cliente.empresa.trim().isNotEmpty) cliente.empresa.trim(),
-      if (cliente.nombre.trim().isNotEmpty) cliente.nombre.trim(),
-      if (cliente.idNumber.trim().isNotEmpty) cliente.idNumber.trim(),
-      if (cliente.rfc.trim().isNotEmpty) cliente.rfc.trim(),
-      ..._compactAddressLines(cliente.direccion),
-      if (cliente.telefono.trim().isNotEmpty) cliente.telefono.trim(),
-      if (cliente.correo.trim().isNotEmpty) cliente.correo.trim(),
+      if (customer.company.trim().isNotEmpty) customer.company.trim(),
+      if (customer.name.trim().isNotEmpty &&
+          customer.name.trim() != customer.company.trim())
+        customer.company.trim().isNotEmpty
+            ? 'Attn: ${customer.name.trim()}'
+            : customer.name.trim(),
+      ...(address.isEmpty
+          ? _compactAddressLines(customer.address)
+          : address.lines),
+      if (customer.phone.trim().isNotEmpty) customer.phone.trim(),
+      if (customer.email.trim().isNotEmpty) customer.email.trim(),
+      if (customer.taxExempt && customer.exemptionCertificate.trim().isNotEmpty)
+        'Tax exempt · Cert. ${customer.exemptionCertificate.trim()}',
     ];
   }
 
-  static List<String> _companyBlockLines(EmpresaPerfil empresa) {
+  static List<String> _companyBlockLines(CompanyProfile company) {
+    final address = company.postalAddress;
     return <String>[
-      if (empresa.nombreFiscal.trim().isNotEmpty) empresa.nombreFiscal.trim(),
-      if (empresa.rfc.trim().isNotEmpty) empresa.rfc.trim(),
-      if (empresa.telefono.trim().isNotEmpty) empresa.telefono.trim(),
-      if (empresa.correo.trim().isNotEmpty) empresa.correo.trim(),
-      if (empresa.sitioWeb.trim().isNotEmpty) empresa.sitioWeb.trim(),
-      ..._compactAddressLines(empresa.direccionCompleta),
+      if (company.legalName.trim().isNotEmpty) company.legalName.trim(),
+      ...(address.isEmpty
+          ? _compactAddressLines(company.address)
+          : address.lines),
+      if (company.phone.trim().isNotEmpty) company.phone.trim(),
+      if (company.email.trim().isNotEmpty) company.email.trim(),
+      if (company.website.trim().isNotEmpty) company.website.trim(),
+      if (company.taxId.trim().isNotEmpty) 'EIN ${company.taxId.trim()}',
     ];
   }
 
@@ -1902,12 +1728,12 @@ class QuotePdfEngine {
   }
 
   static pw.Widget _buildCorporateItemsTable({
-    required List<DetalleCotizacion> rows,
+    required List<DocumentLine> rows,
     required NumberFormat currency,
     required bool isEnglish,
     required Map<String, pw.ImageProvider?> productImagesById,
   }) {
-    final contentRows = rows.isEmpty ? <DetalleCotizacion?>[null] : rows;
+    final contentRows = rows.isEmpty ? <DocumentLine?>[null] : rows;
     return pw.Table(
       border: pw.TableBorder(
         horizontalInside: pw.BorderSide(color: PdfColor.fromHex('#D1D5DB')),
@@ -1924,16 +1750,12 @@ class QuotePdfEngine {
         pw.TableRow(
           decoration: pw.BoxDecoration(color: PdfColor.fromHex('#E5E7EB')),
           children: [
-            _cell(isEnglish ? 'Item' : 'Concepto', header: true),
-            _cell(isEnglish ? 'Description' : 'Descripción', header: true),
-            _cell(isEnglish ? 'Unit Cost' : 'Coste unitario', header: true),
-            _cell(isEnglish ? 'Qty' : 'Cantidad', header: true),
-            _cell(isEnglish ? 'Tax' : 'Impuesto', header: true),
-            _cell(
-              isEnglish ? 'Total' : 'Total',
-              header: true,
-              align: pw.TextAlign.right,
-            ),
+            _cell('Item', header: true),
+            _cell('Description', header: true),
+            _cell('Unit Cost', header: true),
+            _cell('Qty', header: true),
+            _cell('Tax', header: true),
+            _cell('Total', header: true, align: pw.TextAlign.right),
           ],
         ),
         for (var index = 0; index < contentRows.length; index++)
@@ -1945,31 +1767,31 @@ class QuotePdfEngine {
             ),
             children: [
               _cellWithThumbnail(
-                contentRows[index]?.concepto ?? '-',
+                contentRows[index]?.concept ?? '-',
                 thumbnail: contentRows[index] == null
                     ? null
-                    : productImagesById[contentRows[index]!.productoServicioId],
+                    : productImagesById[contentRows[index]!.productId],
               ),
-              _cell(contentRows[index]?.descripcion ?? '-'),
+              _cell(contentRows[index]?.description ?? '-'),
               _cell(
                 contentRows[index] == null
                     ? '-'
-                    : currency.format(contentRows[index]!.precioUnitario),
-              ),
-              _cell(
-                contentRows[index] == null
-                    ? '-'
-                    : _compactNumber(contentRows[index]!.cantidad),
+                    : currency.format(contentRows[index]!.unitPrice),
               ),
               _cell(
                 contentRows[index] == null
                     ? '-'
-                    : '${contentRows[index]!.impuestoPorcentaje.toStringAsFixed(0)}%',
+                    : _compactNumber(contentRows[index]!.quantity),
               ),
               _cell(
                 contentRows[index] == null
                     ? '-'
-                    : currency.format(contentRows[index]!.importe),
+                    : (contentRows[index]!.taxable ? 'T' : ''),
+              ),
+              _cell(
+                contentRows[index] == null
+                    ? '-'
+                    : currency.format(contentRows[index]!.amount),
                 align: pw.TextAlign.right,
                 fontWeight: pw.FontWeight.bold,
               ),
@@ -2018,12 +1840,12 @@ class QuotePdfEngine {
     return value.toStringAsFixed(2);
   }
 
-  static List<pw.Widget> _buildMinimalQuoteBody({
-    required Cotizacion cotizacion,
-    required Cliente cliente,
-    required List<DetalleCotizacion> detalles,
-    required EmpresaPerfil empresa,
-    required _QuotePdfTheme pdfTheme,
+  static List<pw.Widget> _buildMinimalEstimateBody({
+    required SalesDocument estimate,
+    required Customer customer,
+    required List<DocumentLine> details,
+    required CompanyProfile company,
+    required _DocumentPdfTheme pdfTheme,
     required NumberFormat currency,
     required DateFormat dateFormat,
     required bool isEnglish,
@@ -2032,36 +1854,34 @@ class QuotePdfEngine {
     required double fontScale,
     required double logoExtent,
   }) {
-    final effectiveTerms = _effectiveQuoteRichText(
-      cotizacion.terminos,
-      empresa.terminosDefault,
+    final effectiveTerms = _withPaymentInstructions(
+      _effectiveEstimateRichText(estimate.terms, company.termsDefault),
+      estimate,
+      company,
     );
-    final effectiveNotes = _effectiveQuoteRichText(
-      cotizacion.notas,
-      empresa.notasDefault,
+    final effectiveNotes = _effectiveEstimateRichText(
+      estimate.notes,
+      company.notesDefault,
     );
-    final effectiveFooter = _effectiveQuoteRichText(
-      cotizacion.piePagina,
-      empresa.piePaginaDefault,
+    final effectiveFooter = _effectiveEstimateRichText(
+      estimate.footer,
+      company.footerDefault,
     );
     final accent = pdfTheme.primary;
     final lightAccent = pdfTheme.rule;
     final textDark = pdfTheme.textPrimary;
     final textMuted = pdfTheme.textMuted;
-    final rowItems = detalles.isEmpty ? <DetalleCotizacion?>[null] : detalles;
-    final companyBlockLines = _companyBlockLines(empresa);
-    final introText = richTextPlainTextFromStoragePure(cotizacion.notas).trim();
-    final quoteIntro = introText;
-    final clientAddress = _compactAddressLines(cliente.direccion);
-    final clientPhone = cliente.telefono.trim();
+    final rowItems = details.isEmpty ? <DocumentLine?>[null] : details;
+    final companyBlockLines = _companyBlockLines(company);
+    final introText = richTextPlainTextFromStoragePure(estimate.notes).trim();
+    final estimateIntro = introText;
+    final clientAddress = _compactAddressLines(customer.address);
+    final clientPhone = customer.phone.trim();
     final leftContacts = <String>[
-      if (empresa.correo.trim().isNotEmpty) empresa.correo.trim(),
-      if (empresa.telefono.trim().isNotEmpty)
-        isEnglish
-            ? 'Call us at ${empresa.telefono.trim()}'
-            : 'Llámanos al ${empresa.telefono.trim()}',
-      if (empresa.direccionCompleta.trim().isNotEmpty)
-        ..._compactAddressLines(empresa.direccionCompleta),
+      if (company.email.trim().isNotEmpty) company.email.trim(),
+      if (company.phone.trim().isNotEmpty) 'Call us at ${company.phone.trim()}',
+      if (company.addressComplete.trim().isNotEmpty)
+        ..._compactAddressLines(company.addressComplete),
     ];
 
     return [
@@ -2089,9 +1909,9 @@ class QuotePdfEngine {
                   child: pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.end,
                     children: [
-                      if (empresa.nombreComercial.trim().isNotEmpty)
+                      if (company.tradeName.trim().isNotEmpty)
                         pw.Text(
-                          empresa.nombreComercial.trim().toUpperCase(),
+                          company.tradeName.trim().toUpperCase(),
                           style: pw.TextStyle(
                             color: accent,
                             fontWeight: pw.FontWeight.bold,
@@ -2117,7 +1937,7 @@ class QuotePdfEngine {
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
                 pw.Text(
-                  isEnglish ? 'Quote' : 'Cotización',
+                  estimate.kind.label,
                   style: pw.TextStyle(
                     color: accent,
                     fontWeight: pw.FontWeight.bold,
@@ -2125,11 +1945,11 @@ class QuotePdfEngine {
                   ),
                 ),
                 pw.SizedBox(height: 4),
-                if (quoteIntro.isNotEmpty)
+                if (estimateIntro.isNotEmpty)
                   pw.SizedBox(
                     width: 420,
                     child: pw.Text(
-                      quoteIntro,
+                      estimateIntro,
                       style: pw.TextStyle(
                         color: textDark,
                         fontSize: 10.2,
@@ -2146,7 +1966,7 @@ class QuotePdfEngine {
                         crossAxisAlignment: pw.CrossAxisAlignment.start,
                         children: [
                           pw.Text(
-                            isEnglish ? 'CLIENT:' : 'CLIENTE:',
+                            'CLIENT:',
                             style: pw.TextStyle(
                               color: accent,
                               fontWeight: pw.FontWeight.bold,
@@ -2154,9 +1974,9 @@ class QuotePdfEngine {
                             ),
                           ),
                           pw.SizedBox(height: 6),
-                          if (cliente.nombre.trim().isNotEmpty)
+                          if (customer.name.trim().isNotEmpty)
                             pw.Text(
-                              cliente.nombre.trim(),
+                              customer.name.trim(),
                               style: pw.TextStyle(
                                 color: textDark,
                                 fontSize: 11,
@@ -2203,7 +2023,7 @@ class QuotePdfEngine {
                         crossAxisAlignment: pw.CrossAxisAlignment.end,
                         children: [
                           pw.Text(
-                            '${isEnglish ? 'FOLIO' : 'FOLIO'} ${cotizacion.folio}',
+                            '${estimate.kind.label.toUpperCase()} # ${estimate.number}',
                             style: pw.TextStyle(
                               color: accent,
                               fontSize: 11,
@@ -2212,7 +2032,7 @@ class QuotePdfEngine {
                           ),
                           pw.SizedBox(height: 4),
                           pw.Text(
-                            dateFormat.format(cotizacion.fechaEmision),
+                            dateFormat.format(estimate.issueDate),
                             style: pw.TextStyle(
                               color: textMuted,
                               fontSize: 9.5,
@@ -2242,33 +2062,13 @@ class QuotePdfEngine {
                 width: 220,
                 child: pw.Column(
                   children: [
-                    _minimalSummaryRow(
-                      isEnglish ? 'SUBTOTAL' : 'SUBTOTAL',
-                      currency.format(cotizacion.subtotal),
-                      textDark,
-                    ),
-                    _minimalSummaryRow(
-                      isEnglish ? 'DISCOUNT' : 'DESCUENTO',
-                      currency.format(cotizacion.descuentoTotal),
-                      textDark,
-                    ),
-                    _minimalSummaryRow(
-                      '${isEnglish ? 'TAX' : '% IMP'} ${cotizacion.impuestoPorcentaje.toStringAsFixed(0)}%',
-                      currency.format(cotizacion.impuestoTotal),
-                      textDark,
-                    ),
-                    if (cotizacion.retIsr)
+                    for (final line in _summaryLines(estimate, currency))
                       _minimalSummaryRow(
-                        _retIsrLabel(),
-                        '-${currency.format(_retIsrAmount(cotizacion))}',
+                        line.label.toUpperCase(),
+                        line.value,
                         textDark,
+                        strong: line.strong,
                       ),
-                    _minimalSummaryRow(
-                      isEnglish ? 'TOTAL' : 'TOTAL',
-                      currency.format(cotizacion.total),
-                      textDark,
-                      strong: true,
-                    ),
                   ],
                 ),
               ),
@@ -2282,7 +2082,7 @@ class QuotePdfEngine {
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
                       pw.Text(
-                        isEnglish ? 'Contacts:' : 'Contáctanos:',
+                        'Contacts:',
                         style: pw.TextStyle(
                           color: accent,
                           fontWeight: pw.FontWeight.bold,
@@ -2296,13 +2096,9 @@ class QuotePdfEngine {
                         children:
                             (leftContacts.isEmpty
                                     ? [
-                                        'hello@interiores.com',
-                                        isEnglish
-                                            ? 'Call us at 123 456 789'
-                                            : 'Llámanos al 123 456 789',
-                                        isEnglish
-                                            ? '123 Any Street, Any City'
-                                            : 'Calle Cualquiera 123 Cualquier Lugar',
+                                        'hello@velohomeservices.com',
+                                        'Call us at 123 456 789',
+                                        '123 Any Street, Any City',
                                       ]
                                     : leftContacts)
                                 .map(
@@ -2322,7 +2118,7 @@ class QuotePdfEngine {
               ],
             ),
             ..._buildRichTextSection(
-              label: isEnglish ? 'Terms' : 'Términos',
+              label: 'Terms',
               stored: effectiveTerms,
               labelStyle: pw.TextStyle(
                 fontSize: 10,
@@ -2332,7 +2128,7 @@ class QuotePdfEngine {
               contentStyle: pw.TextStyle(fontSize: 10, color: textDark),
             ),
             ..._buildRichTextSection(
-              label: isEnglish ? 'Notes' : 'Notas',
+              label: 'Notes',
               stored: effectiveNotes,
               labelStyle: pw.TextStyle(
                 fontSize: 10,
@@ -2357,7 +2153,7 @@ class QuotePdfEngine {
   }
 
   static pw.Widget _buildMinimalTable({
-    required List<DetalleCotizacion?> rows,
+    required List<DocumentLine?> rows,
     required NumberFormat currency,
     required PdfColor textDark,
     required bool isEnglish,
@@ -2375,23 +2171,11 @@ class QuotePdfEngine {
         pw.TableRow(
           children: [
             _cell('NO', header: true, color: textDark),
+            _cell('DESCRIPTION', header: true, color: textDark),
+            _cell('PRICE', header: true, color: textDark),
+            _cell('QTY', header: true, color: textDark),
             _cell(
-              isEnglish ? 'DESCRIPTION' : 'DESCRIPCIÓN',
-              header: true,
-              color: textDark,
-            ),
-            _cell(
-              isEnglish ? 'PRICE' : 'PRECIO',
-              header: true,
-              color: textDark,
-            ),
-            _cell(
-              isEnglish ? 'QTY' : 'CANTIDAD',
-              header: true,
-              color: textDark,
-            ),
-            _cell(
-              isEnglish ? 'TOTAL' : 'TOTAL',
+              'TOTAL',
               header: true,
               color: textDark,
               align: pw.TextAlign.right,
@@ -2403,30 +2187,30 @@ class QuotePdfEngine {
             children: [
               _cell('${index + 1}', color: textDark),
               _cellWithThumbnail(
-                rows[index]?.descripcion.trim().isNotEmpty == true
-                    ? rows[index]!.descripcion
-                    : (rows[index]?.concepto ?? '-'),
+                rows[index]?.description.trim().isNotEmpty == true
+                    ? rows[index]!.description
+                    : (rows[index]?.concept ?? '-'),
                 thumbnail: rows[index] == null
                     ? null
-                    : productImagesById[rows[index]!.productoServicioId],
+                    : productImagesById[rows[index]!.productId],
                 color: textDark,
               ),
               _cell(
                 rows[index] == null
                     ? '-'
-                    : currency.format(rows[index]!.precioUnitario),
+                    : currency.format(rows[index]!.unitPrice),
                 color: textDark,
               ),
               _cell(
                 rows[index] == null
                     ? '-'
-                    : _compactNumber(rows[index]!.cantidad),
+                    : _compactNumber(rows[index]!.quantity),
                 color: textDark,
               ),
               _cell(
                 rows[index] == null
                     ? '-'
-                    : currency.format(rows[index]!.importe),
+                    : currency.format(rows[index]!.amount),
                 color: textDark,
                 align: pw.TextAlign.right,
                 fontWeight: pw.FontWeight.bold,
@@ -2476,12 +2260,12 @@ class QuotePdfEngine {
     );
   }
 
-  static List<pw.Widget> _buildDestacadoQuoteBody({
-    required Cotizacion cotizacion,
-    required Cliente cliente,
-    required List<DetalleCotizacion> detalles,
-    required EmpresaPerfil empresa,
-    required _QuotePdfTheme pdfTheme,
+  static List<pw.Widget> _buildFeaturedEstimateBody({
+    required SalesDocument estimate,
+    required Customer customer,
+    required List<DocumentLine> details,
+    required CompanyProfile company,
+    required _DocumentPdfTheme pdfTheme,
     required NumberFormat currency,
     required DateFormat dateFormat,
     required bool isEnglish,
@@ -2490,25 +2274,26 @@ class QuotePdfEngine {
     required double fontScale,
     required double logoExtent,
   }) {
-    final effectiveTerms = _effectiveQuoteRichText(
-      cotizacion.terminos,
-      empresa.terminosDefault,
+    final effectiveTerms = _withPaymentInstructions(
+      _effectiveEstimateRichText(estimate.terms, company.termsDefault),
+      estimate,
+      company,
     );
-    final effectiveNotes = _effectiveQuoteRichText(
-      cotizacion.notas,
-      empresa.notasDefault,
+    final effectiveNotes = _effectiveEstimateRichText(
+      estimate.notes,
+      company.notesDefault,
     );
-    final effectiveFooter = _effectiveQuoteRichText(
-      cotizacion.piePagina,
-      empresa.piePaginaDefault,
+    final effectiveFooter = _effectiveEstimateRichText(
+      estimate.footer,
+      company.footerDefault,
     );
     final primary = pdfTheme.primary;
     final secondary = pdfTheme.secondary;
     final dark = pdfTheme.textPrimary;
-    final rows = detalles.isEmpty ? <DetalleCotizacion?>[null] : detalles;
-    final orderNumber = _orderNumberForCliente(cliente);
-    final companyBlockLines = _companyBlockLines(empresa);
-    final clientBlockLines = _clientBlockLines(cliente);
+    final rows = details.isEmpty ? <DocumentLine?>[null] : details;
+    final orderNumber = estimate.poNumber.trim();
+    final companyBlockLines = _companyBlockLines(company);
+    final clientBlockLines = _clientBlockLines(customer);
 
     return [
       pw.Row(
@@ -2519,7 +2304,7 @@ class QuotePdfEngine {
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
                 pw.Text(
-                  isEnglish ? 'QUOTE' : 'COTIZACION',
+                  estimate.kind.label.toUpperCase(),
                   style: pw.TextStyle(
                     color: primary,
                     fontSize: 24 * fontScale,
@@ -2538,7 +2323,7 @@ class QuotePdfEngine {
                     child: pw.Image(logoProvider, fit: pw.BoxFit.contain),
                   ),
                 pw.Text(
-                  empresa.nombreComercial.trim().toUpperCase(),
+                  company.tradeName.trim().toUpperCase(),
                   style: pw.TextStyle(
                     color: dark,
                     fontSize: 12,
@@ -2547,7 +2332,7 @@ class QuotePdfEngine {
                 ),
                 pw.SizedBox(height: 8),
                 pw.Text(
-                  '${isEnglish ? 'Folio' : 'Folio'} ${cotizacion.folio} • ${dateFormat.format(cotizacion.fechaEmision)}',
+                  '${'Folio'} ${estimate.folio} • ${dateFormat.format(estimate.issueDate)}',
                   style: pw.TextStyle(
                     color: secondary,
                     fontSize: 10.5,
@@ -2577,7 +2362,7 @@ class QuotePdfEngine {
           children: [
             pw.Expanded(
               child: pw.Text(
-                '${isEnglish ? 'Client' : 'Cliente'}: ${cliente.nombre.trim().isEmpty ? '-' : cliente.nombre.trim()} · ${isEnglish ? 'Order' : 'Orden'}: $orderNumber',
+                '${'Client'}: ${customer.name.trim().isEmpty ? '-' : customer.name.trim()} · ${'Order'}: $orderNumber',
                 style: pw.TextStyle(
                   color: dark,
                   fontSize: 11,
@@ -2586,7 +2371,7 @@ class QuotePdfEngine {
               ),
             ),
             pw.Text(
-              currency.format(cotizacion.total),
+              currency.format(estimate.total),
               style: pw.TextStyle(
                 color: secondary,
                 fontSize: 18,
@@ -2628,13 +2413,9 @@ class QuotePdfEngine {
             decoration: pw.BoxDecoration(color: pdfTheme.surface),
             children: [
               _cell('NO', header: true, color: dark),
-              _cell(
-                isEnglish ? 'DESCRIPTION' : 'DESCRIPCIÓN',
-                header: true,
-                color: dark,
-              ),
-              _cell(isEnglish ? 'PRICE' : 'PRECIO', header: true, color: dark),
-              _cell(isEnglish ? 'QTY' : 'CANT.', header: true, color: dark),
+              _cell('DESCRIPTION', header: true, color: dark),
+              _cell('PRICE', header: true, color: dark),
+              _cell('QTY', header: true, color: dark),
               _cell(
                 'TOTAL',
                 header: true,
@@ -2651,24 +2432,22 @@ class QuotePdfEngine {
               children: [
                 _cell('${i + 1}', color: dark),
                 _cellWithThumbnail(
-                  rows[i]?.descripcion ?? '-',
+                  rows[i]?.description ?? '-',
                   thumbnail: rows[i] == null
                       ? null
-                      : productImagesById[rows[i]!.productoServicioId],
+                      : productImagesById[rows[i]!.productId],
                   color: dark,
                 ),
                 _cell(
-                  rows[i] == null
-                      ? '-'
-                      : currency.format(rows[i]!.precioUnitario),
+                  rows[i] == null ? '-' : currency.format(rows[i]!.unitPrice),
                   color: dark,
                 ),
                 _cell(
-                  rows[i] == null ? '-' : _compactNumber(rows[i]!.cantidad),
+                  rows[i] == null ? '-' : _compactNumber(rows[i]!.quantity),
                   color: dark,
                 ),
                 _cell(
-                  rows[i] == null ? '-' : currency.format(rows[i]!.importe),
+                  rows[i] == null ? '-' : currency.format(rows[i]!.amount),
                   color: dark,
                   align: pw.TextAlign.right,
                   fontWeight: pw.FontWeight.bold,
@@ -2691,7 +2470,7 @@ class QuotePdfEngine {
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
                   pw.Text(
-                    isEnglish ? 'Quote details' : 'Detalles de cotización',
+                    'Quote details',
                     style: pw.TextStyle(
                       color: secondary,
                       fontWeight: pw.FontWeight.bold,
@@ -2700,21 +2479,21 @@ class QuotePdfEngine {
                   ),
                   pw.SizedBox(height: 4),
                   pw.Text(
-                    '${isEnglish ? 'Issue date' : 'Fecha emisión'}: ${dateFormat.format(cotizacion.fechaEmision)}',
+                    '${'Issue date'}: ${dateFormat.format(estimate.issueDate)}',
                     style: pw.TextStyle(color: dark, fontSize: 10),
                   ),
                   pw.Text(
-                    '${isEnglish ? 'Due date' : 'Fecha vencimiento'}: ${dateFormat.format(cotizacion.fechaVencimiento)}',
+                    '${estimate.isInvoice ? 'Due date' : 'Valid until'}: ${dateFormat.format(estimate.dueDate)}',
                     style: pw.TextStyle(color: dark, fontSize: 10),
                   ),
-                  if (cliente.correo.trim().isNotEmpty)
+                  if (customer.email.trim().isNotEmpty)
                     pw.Text(
-                      '${isEnglish ? 'Email' : 'Correo'}: ${cliente.correo.trim()}',
+                      '${'Email'}: ${customer.email.trim()}',
                       style: pw.TextStyle(color: dark, fontSize: 10),
                     ),
-                  if (cliente.telefono.trim().isNotEmpty)
+                  if (customer.phone.trim().isNotEmpty)
                     pw.Text(
-                      '${isEnglish ? 'Phone' : 'Teléfono'}: ${cliente.telefono.trim()}',
+                      '${'Phone'}: ${customer.phone.trim()}',
                       style: pw.TextStyle(color: dark, fontSize: 10),
                     ),
                 ],
@@ -2732,33 +2511,13 @@ class QuotePdfEngine {
               ),
               child: pw.Column(
                 children: [
-                  _minimalSummaryRow(
-                    'SUBTOTAL',
-                    currency.format(cotizacion.subtotal),
-                    dark,
-                  ),
-                  _minimalSummaryRow(
-                    isEnglish ? 'DISCOUNT' : 'DESCUENTO',
-                    currency.format(cotizacion.descuentoTotal),
-                    dark,
-                  ),
-                  _minimalSummaryRow(
-                    '${isEnglish ? 'TAX' : 'IMPUESTO'} ${cotizacion.impuestoPorcentaje.toStringAsFixed(0)}%',
-                    currency.format(cotizacion.impuestoTotal),
-                    dark,
-                  ),
-                  if (cotizacion.retIsr)
+                  for (final line in _summaryLines(estimate, currency))
                     _minimalSummaryRow(
-                      _retIsrLabel(),
-                      '-${currency.format(_retIsrAmount(cotizacion))}',
+                      line.label.toUpperCase(),
+                      line.value,
                       dark,
+                      strong: line.strong,
                     ),
-                  _minimalSummaryRow(
-                    'TOTAL',
-                    currency.format(cotizacion.total),
-                    dark,
-                    strong: true,
-                  ),
                 ],
               ),
             ),
@@ -2767,11 +2526,11 @@ class QuotePdfEngine {
       ),
       pw.SizedBox(height: 10),
       pw.Text(
-        '${isEnglish ? 'Due date' : 'Fecha de vencimiento'}: ${dateFormat.format(cotizacion.fechaVencimiento)}',
+        '${estimate.isInvoice ? 'Due date' : 'Valid until'}: ${dateFormat.format(estimate.dueDate)}',
         style: pw.TextStyle(color: dark, fontSize: 10),
       ),
       ..._buildRichTextSection(
-        label: isEnglish ? 'Terms' : 'Términos',
+        label: 'Terms',
         stored: effectiveTerms,
         labelStyle: pw.TextStyle(
           fontSize: 10,
@@ -2781,7 +2540,7 @@ class QuotePdfEngine {
         contentStyle: pw.TextStyle(fontSize: 10, color: dark),
       ),
       ..._buildRichTextSection(
-        label: isEnglish ? 'Notes' : 'Notas',
+        label: 'Notes',
         stored: effectiveNotes,
         labelStyle: pw.TextStyle(
           fontSize: 10,
@@ -2800,12 +2559,12 @@ class QuotePdfEngine {
     ];
   }
 
-  static List<pw.Widget> _buildEditorialQuoteBody({
-    required Cotizacion cotizacion,
-    required Cliente cliente,
-    required List<DetalleCotizacion> detalles,
-    required EmpresaPerfil empresa,
-    required _QuotePdfTheme pdfTheme,
+  static List<pw.Widget> _buildEditorialEstimateBody({
+    required SalesDocument estimate,
+    required Customer customer,
+    required List<DocumentLine> details,
+    required CompanyProfile company,
+    required _DocumentPdfTheme pdfTheme,
     required NumberFormat currency,
     required DateFormat dateFormat,
     required bool isEnglish,
@@ -2814,26 +2573,27 @@ class QuotePdfEngine {
     required double fontScale,
     required double logoExtent,
   }) {
-    final effectiveTerms = _effectiveQuoteRichText(
-      cotizacion.terminos,
-      empresa.terminosDefault,
+    final effectiveTerms = _withPaymentInstructions(
+      _effectiveEstimateRichText(estimate.terms, company.termsDefault),
+      estimate,
+      company,
     );
-    final effectiveNotes = _effectiveQuoteRichText(
-      cotizacion.notas,
-      empresa.notasDefault,
+    final effectiveNotes = _effectiveEstimateRichText(
+      estimate.notes,
+      company.notesDefault,
     );
-    final effectiveFooter = _effectiveQuoteRichText(
-      cotizacion.piePagina,
-      empresa.piePaginaDefault,
+    final effectiveFooter = _effectiveEstimateRichText(
+      estimate.footer,
+      company.footerDefault,
     );
     final ink = pdfTheme.textPrimary;
     final secondary = pdfTheme.secondary;
     final containerBg = _mix(secondary, pdfTheme.background, 0.975);
     final tableHeaderBg = _mix(secondary, pdfTheme.background, 0.965);
-    final rows = detalles.isEmpty ? <DetalleCotizacion?>[null] : detalles;
-    final orderNumber = _orderNumberForCliente(cliente);
-    final companyBlockLines = _companyBlockLines(empresa);
-    final clientBlockLines = _clientBlockLines(cliente);
+    final rows = details.isEmpty ? <DocumentLine?>[null] : details;
+    final orderNumber = estimate.poNumber.trim();
+    final companyBlockLines = _companyBlockLines(company);
+    final clientBlockLines = _clientBlockLines(customer);
 
     return [
       pw.Container(
@@ -2865,7 +2625,7 @@ class QuotePdfEngine {
         children: [
           pw.Expanded(
             child: pw.Text(
-              '${isEnglish ? 'Quote' : 'Cotización'} ${cotizacion.folio}',
+              '${estimate.kind.label} ${estimate.folio}',
               style: pw.TextStyle(
                 color: secondary,
                 fontSize: 15,
@@ -2874,14 +2634,14 @@ class QuotePdfEngine {
             ),
           ),
           pw.Text(
-            dateFormat.format(cotizacion.fechaEmision),
+            dateFormat.format(estimate.issueDate),
             style: pw.TextStyle(color: ink, fontSize: 10.5),
           ),
         ],
       ),
       pw.SizedBox(height: 4),
       pw.Text(
-        '${isEnglish ? 'For' : 'Para'}: ${cliente.nombre.trim().isEmpty ? '-' : cliente.nombre.trim()} • ${isEnglish ? 'Order' : 'Orden'}: $orderNumber',
+        '${'For'}: ${customer.name.trim().isEmpty ? '-' : customer.name.trim()} • ${'Order'}: $orderNumber',
         style: pw.TextStyle(color: ink, fontSize: 11),
       ),
       pw.SizedBox(height: 4),
@@ -2900,14 +2660,14 @@ class QuotePdfEngine {
               .toList(growable: false),
         ),
       pw.SizedBox(height: 4),
-      if (cliente.correo.trim().isNotEmpty)
+      if (customer.email.trim().isNotEmpty)
         pw.Text(
-          '${isEnglish ? 'Email' : 'Correo'}: ${cliente.correo.trim()}',
+          '${'Email'}: ${customer.email.trim()}',
           style: pw.TextStyle(color: pdfTheme.textMuted, fontSize: 10),
         ),
-      if (cliente.telefono.trim().isNotEmpty)
+      if (customer.phone.trim().isNotEmpty)
         pw.Text(
-          '${isEnglish ? 'Phone' : 'Teléfono'}: ${cliente.telefono.trim()}',
+          '${'Phone'}: ${customer.phone.trim()}',
           style: pw.TextStyle(color: pdfTheme.textMuted, fontSize: 10),
         ),
       pw.SizedBox(height: 12),
@@ -2925,7 +2685,7 @@ class QuotePdfEngine {
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
                   pw.Text(
-                    isEnglish ? 'Company data' : 'Datos de empresa',
+                    'Company data',
                     style: pw.TextStyle(
                       color: ink,
                       fontSize: 10.5,
@@ -2955,7 +2715,7 @@ class QuotePdfEngine {
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
                   pw.Text(
-                    isEnglish ? 'Quote data' : 'Datos de cotización',
+                    'Quote data',
                     style: pw.TextStyle(
                       color: secondary,
                       fontSize: 10.5,
@@ -2964,19 +2724,19 @@ class QuotePdfEngine {
                   ),
                   pw.SizedBox(height: 4),
                   pw.Text(
-                    '${isEnglish ? 'Order number' : 'Número de orden'}: $orderNumber',
+                    '${'Order number'}: $orderNumber',
                     style: pw.TextStyle(color: ink, fontSize: 9.8),
                   ),
                   pw.Text(
-                    '${isEnglish ? 'Issue date' : 'Fecha de emisión'}: ${dateFormat.format(cotizacion.fechaEmision)}',
+                    '${'Issue date'}: ${dateFormat.format(estimate.issueDate)}',
                     style: pw.TextStyle(color: ink, fontSize: 9.8),
                   ),
                   pw.Text(
-                    '${isEnglish ? 'Due date' : 'Fecha de vencimiento'}: ${dateFormat.format(cotizacion.fechaVencimiento)}',
+                    '${estimate.isInvoice ? 'Due date' : 'Valid until'}: ${dateFormat.format(estimate.dueDate)}',
                     style: pw.TextStyle(color: ink, fontSize: 9.8),
                   ),
                   pw.Text(
-                    '${isEnglish ? 'Total quoted' : 'Total cotizado'}: ${currency.format(cotizacion.total)}',
+                    '${'Total quoted'}: ${currency.format(estimate.total)}',
                     style: pw.TextStyle(
                       color: secondary,
                       fontSize: 9.8,
@@ -3006,8 +2766,8 @@ class QuotePdfEngine {
             decoration: pw.BoxDecoration(color: tableHeaderBg),
             children: [
               _cell('N°', header: true, color: ink),
-              _cell(isEnglish ? 'ITEM' : 'CONCEPTO', header: true, color: ink),
-              _cell(isEnglish ? 'UNIT' : 'UNITARIO', header: true, color: ink),
+              _cell('ITEM', header: true, color: ink),
+              _cell('UNIT', header: true, color: ink),
               _cell('QTY', header: true, color: ink),
               _cell(
                 'TOTAL',
@@ -3022,26 +2782,24 @@ class QuotePdfEngine {
               children: [
                 _cell('${i + 1}', color: ink),
                 _cellWithThumbnail(
-                  rows[i]?.concepto.trim().isNotEmpty == true
-                      ? rows[i]!.concepto
-                      : (rows[i]?.descripcion ?? '-'),
+                  rows[i]?.concept.trim().isNotEmpty == true
+                      ? rows[i]!.concept
+                      : (rows[i]?.description ?? '-'),
                   thumbnail: rows[i] == null
                       ? null
-                      : productImagesById[rows[i]!.productoServicioId],
+                      : productImagesById[rows[i]!.productId],
                   color: ink,
                 ),
                 _cell(
-                  rows[i] == null
-                      ? '-'
-                      : currency.format(rows[i]!.precioUnitario),
+                  rows[i] == null ? '-' : currency.format(rows[i]!.unitPrice),
                   color: ink,
                 ),
                 _cell(
-                  rows[i] == null ? '-' : _compactNumber(rows[i]!.cantidad),
+                  rows[i] == null ? '-' : _compactNumber(rows[i]!.quantity),
                   color: ink,
                 ),
                 _cell(
-                  rows[i] == null ? '-' : currency.format(rows[i]!.importe),
+                  rows[i] == null ? '-' : currency.format(rows[i]!.amount),
                   color: ink,
                   align: pw.TextAlign.right,
                   fontWeight: pw.FontWeight.bold,
@@ -3062,33 +2820,13 @@ class QuotePdfEngine {
           ),
           child: pw.Column(
             children: [
-              _minimalSummaryRow(
-                'SUBTOTAL',
-                currency.format(cotizacion.subtotal),
-                ink,
-              ),
-              _minimalSummaryRow(
-                isEnglish ? 'DISCOUNT' : 'DESCUENTO',
-                currency.format(cotizacion.descuentoTotal),
-                ink,
-              ),
-              _minimalSummaryRow(
-                '${isEnglish ? 'TAX' : 'IMPUESTO'} ${cotizacion.impuestoPorcentaje.toStringAsFixed(0)}%',
-                currency.format(cotizacion.impuestoTotal),
-                ink,
-              ),
-              if (cotizacion.retIsr)
+              for (final line in _summaryLines(estimate, currency))
                 _minimalSummaryRow(
-                  _retIsrLabel(),
-                  '-${currency.format(_retIsrAmount(cotizacion))}',
+                  line.label.toUpperCase(),
+                  line.value,
                   ink,
+                  strong: line.strong,
                 ),
-              _minimalSummaryRow(
-                'TOTAL',
-                currency.format(cotizacion.total),
-                ink,
-                strong: true,
-              ),
             ],
           ),
         ),
@@ -3105,13 +2843,13 @@ class QuotePdfEngine {
           children: [
             pw.Expanded(
               child: pw.Text(
-                '${isEnglish ? 'Issue date' : 'Fecha emisión'}: ${dateFormat.format(cotizacion.fechaEmision)}',
+                '${'Issue date'}: ${dateFormat.format(estimate.issueDate)}',
                 style: pw.TextStyle(color: ink, fontSize: 10),
               ),
             ),
             pw.Expanded(
               child: pw.Text(
-                '${isEnglish ? 'Due date' : 'Fecha vencimiento'}: ${dateFormat.format(cotizacion.fechaVencimiento)}',
+                '${estimate.isInvoice ? 'Due date' : 'Valid until'}: ${dateFormat.format(estimate.dueDate)}',
                 style: pw.TextStyle(color: ink, fontSize: 10),
                 textAlign: pw.TextAlign.right,
               ),
@@ -3120,7 +2858,7 @@ class QuotePdfEngine {
         ),
       ),
       ..._buildRichTextSection(
-        label: isEnglish ? 'Terms' : 'Términos',
+        label: 'Terms',
         stored: effectiveTerms,
         labelStyle: pw.TextStyle(
           fontSize: 10,
@@ -3130,7 +2868,7 @@ class QuotePdfEngine {
         contentStyle: pw.TextStyle(fontSize: 10, color: ink),
       ),
       ..._buildRichTextSection(
-        label: isEnglish ? 'Notes' : 'Notas',
+        label: 'Notes',
         stored: effectiveNotes,
         labelStyle: pw.TextStyle(
           fontSize: 10,
@@ -3149,12 +2887,12 @@ class QuotePdfEngine {
     ];
   }
 
-  static List<pw.Widget> _buildIndustrialQuoteBody({
-    required Cotizacion cotizacion,
-    required Cliente cliente,
-    required List<DetalleCotizacion> detalles,
-    required EmpresaPerfil empresa,
-    required _QuotePdfTheme pdfTheme,
+  static List<pw.Widget> _buildIndustrialEstimateBody({
+    required SalesDocument estimate,
+    required Customer customer,
+    required List<DocumentLine> details,
+    required CompanyProfile company,
+    required _DocumentPdfTheme pdfTheme,
     required NumberFormat currency,
     required DateFormat dateFormat,
     required bool isEnglish,
@@ -3163,17 +2901,18 @@ class QuotePdfEngine {
     required double fontScale,
     required double logoExtent,
   }) {
-    final effectiveTerms = _effectiveQuoteRichText(
-      cotizacion.terminos,
-      empresa.terminosDefault,
+    final effectiveTerms = _withPaymentInstructions(
+      _effectiveEstimateRichText(estimate.terms, company.termsDefault),
+      estimate,
+      company,
     );
-    final effectiveNotes = _effectiveQuoteRichText(
-      cotizacion.notas,
-      empresa.notasDefault,
+    final effectiveNotes = _effectiveEstimateRichText(
+      estimate.notes,
+      company.notesDefault,
     );
-    final effectiveFooter = _effectiveQuoteRichText(
-      cotizacion.piePagina,
-      empresa.piePaginaDefault,
+    final effectiveFooter = _effectiveEstimateRichText(
+      estimate.footer,
+      company.footerDefault,
     );
     final headerBlue = pdfTheme.primary;
     final stripeBlue = pdfTheme.accentPanel;
@@ -3182,22 +2921,15 @@ class QuotePdfEngine {
     final textDark = pdfTheme.textPrimary;
     final muted = pdfTheme.textMuted;
     final onHeader = _contrastColor(headerBlue);
-    final rows = detalles.isEmpty ? <DetalleCotizacion?>[null] : detalles;
-    final orderNumber = _orderNumberForCliente(cliente);
-    final companyBlockLines = _companyBlockLines(empresa);
-    final clientBlockLines = _clientBlockLines(cliente);
-    final taxRate = cotizacion.impuestoPorcentaje;
-    const paid = 0.0;
-    final balance = cotizacion.total.clamp(0, double.infinity).toDouble();
-    final retIsrBase = (cotizacion.subtotal - cotizacion.descuentoTotal)
-        .clamp(0, double.infinity)
-        .toDouble();
-    final retIsrAmount = _retIsrAmount(cotizacion);
+    final rows = details.isEmpty ? <DocumentLine?>[null] : details;
+    final orderNumber = estimate.poNumber.trim();
+    final companyBlockLines = _companyBlockLines(company);
+    final clientBlockLines = _clientBlockLines(customer);
     final leftContact = <String>[
-      if (empresa.telefono.trim().isNotEmpty) empresa.telefono.trim(),
-      if (empresa.correo.trim().isNotEmpty) empresa.correo.trim(),
-      if (empresa.direccionCompleta.trim().isNotEmpty)
-        empresa.direccionCompleta.trim(),
+      if (company.phone.trim().isNotEmpty) company.phone.trim(),
+      if (company.email.trim().isNotEmpty) company.email.trim(),
+      if (company.addressComplete.trim().isNotEmpty)
+        company.addressComplete.trim(),
     ];
 
     return [
@@ -3221,7 +2953,7 @@ class QuotePdfEngine {
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
                       pw.Text(
-                        empresa.nombreComercial.trim().toUpperCase(),
+                        company.tradeName.trim().toUpperCase(),
                         style: pw.TextStyle(
                           color: textDark,
                           fontWeight: pw.FontWeight.bold,
@@ -3243,7 +2975,7 @@ class QuotePdfEngine {
           ),
           pw.SizedBox(width: 14),
           pw.Text(
-            isEnglish ? 'INVOICE' : 'COTIZACIÓN',
+            'INVOICE',
             style: pw.TextStyle(
               color: headerBlue,
               fontWeight: pw.FontWeight.bold,
@@ -3268,7 +3000,7 @@ class QuotePdfEngine {
           ),
           pw.SizedBox(width: 10),
           pw.Text(
-            empresa.sitioWeb.trim().toUpperCase(),
+            company.website.trim().toUpperCase(),
             style: pw.TextStyle(
               color: textDark,
               fontSize: 10 * fontScale,
@@ -3286,7 +3018,7 @@ class QuotePdfEngine {
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
                 pw.Text(
-                  isEnglish ? 'Invoice to :' : 'Cotización para :',
+                  'Invoice to :',
                   style: pw.TextStyle(
                     color: textDark,
                     fontSize: 11,
@@ -3295,7 +3027,7 @@ class QuotePdfEngine {
                 ),
                 pw.SizedBox(height: 5),
                 pw.Text(
-                  cliente.nombre.trim().isEmpty ? '-' : cliente.nombre.trim(),
+                  customer.name.trim().isEmpty ? '-' : customer.name.trim(),
                   style: pw.TextStyle(
                     color: textDark,
                     fontSize: 15,
@@ -3303,24 +3035,24 @@ class QuotePdfEngine {
                   ),
                 ),
                 pw.SizedBox(height: 6),
-                if (cliente.telefono.trim().isNotEmpty)
+                if (customer.phone.trim().isNotEmpty)
                   pw.Text(
-                    cliente.telefono.trim(),
+                    customer.phone.trim(),
                     style: pw.TextStyle(color: muted, fontSize: 10),
                   ),
-                if (cliente.correo.trim().isNotEmpty)
+                if (customer.email.trim().isNotEmpty)
                   pw.Padding(
                     padding: const pw.EdgeInsets.only(top: 2),
                     child: pw.Text(
-                      cliente.correo.trim(),
+                      customer.email.trim(),
                       style: pw.TextStyle(color: muted, fontSize: 10),
                     ),
                   ),
-                if (cliente.direccion.trim().isNotEmpty)
+                if (customer.address.trim().isNotEmpty)
                   pw.Padding(
                     padding: const pw.EdgeInsets.only(top: 2),
                     child: pw.Text(
-                      cliente.direccion.trim(),
+                      customer.address.trim(),
                       style: pw.TextStyle(color: muted, fontSize: 10),
                     ),
                   ),
@@ -3334,7 +3066,7 @@ class QuotePdfEngine {
               crossAxisAlignment: pw.CrossAxisAlignment.end,
               children: [
                 pw.Text(
-                  '${isEnglish ? 'Invoice no' : 'Folio'} : ${cotizacion.folio}',
+                  '${'Invoice no'} : ${estimate.folio}',
                   style: pw.TextStyle(
                     color: textDark,
                     fontSize: 13,
@@ -3343,16 +3075,16 @@ class QuotePdfEngine {
                 ),
                 pw.SizedBox(height: 5),
                 pw.Text(
-                  '${isEnglish ? 'Order number' : 'Número de orden'} : $orderNumber',
+                  '${'Order number'} : $orderNumber',
                   style: pw.TextStyle(color: textDark, fontSize: 10.5),
                 ),
                 pw.SizedBox(height: 3),
                 pw.Text(
-                  dateFormat.format(cotizacion.fechaEmision),
+                  dateFormat.format(estimate.issueDate),
                   style: pw.TextStyle(color: textDark, fontSize: 11),
                 ),
                 pw.Text(
-                  '${isEnglish ? 'Due' : 'Vence'}: ${dateFormat.format(cotizacion.fechaVencimiento)}',
+                  '${'Due'}: ${dateFormat.format(estimate.dueDate)}',
                   style: pw.TextStyle(color: muted, fontSize: 10),
                 ),
               ],
@@ -3397,42 +3129,8 @@ class QuotePdfEngine {
           width: 235,
           child: pw.Column(
             children: [
-              _industrialSummaryLine(
-                isEnglish ? 'Sub Total :' : 'Sub Total :',
-                currency.format(cotizacion.subtotal),
-                textDark,
-              ),
-              _industrialSummaryLine(
-                isEnglish ? 'Discount :' : 'Descuento :',
-                currency.format(cotizacion.descuentoTotal),
-                textDark,
-              ),
-              _industrialSummaryLine(
-                '${isEnglish ? 'Tax' : 'Impuesto'} ${taxRate.toStringAsFixed(0)}% :',
-                currency.format(cotizacion.impuestoTotal),
-                textDark,
-              ),
-              if (cotizacion.retIsr)
-                _industrialSummaryLine(
-                  '${_retIsrLabel()} :',
-                  '-${currency.format(retIsrAmount)}',
-                  textDark,
-                ),
-              _industrialSummaryLine(
-                isEnglish ? 'Total :' : 'Total :',
-                currency.format(cotizacion.total),
-                textDark,
-              ),
-              _industrialSummaryLine(
-                isEnglish ? 'Paid :' : 'Pagado :',
-                currency.format(paid),
-                textDark,
-              ),
-              _industrialSummaryLine(
-                isEnglish ? 'Balance :' : 'Saldo :',
-                currency.format(balance),
-                textDark,
-              ),
+              for (final line in _summaryLines(estimate, currency))
+                _industrialSummaryLine('${line.label} :', line.value, textDark),
             ],
           ),
         ),
@@ -3446,7 +3144,7 @@ class QuotePdfEngine {
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
                 ..._buildRichTextSection(
-                  label: isEnglish ? 'Terms' : 'Términos',
+                  label: 'Terms',
                   stored: effectiveTerms,
                   labelStyle: pw.TextStyle(
                     fontSize: 11,
@@ -3456,7 +3154,7 @@ class QuotePdfEngine {
                   contentStyle: pw.TextStyle(fontSize: 10, color: muted),
                 ),
                 ..._buildRichTextSection(
-                  label: isEnglish ? 'Notes' : 'Notas',
+                  label: 'Notes',
                   stored: effectiveNotes,
                   labelStyle: pw.TextStyle(
                     fontSize: 11,
@@ -3475,31 +3173,22 @@ class QuotePdfEngine {
               crossAxisAlignment: pw.CrossAxisAlignment.end,
               children: [
                 pw.Text(
-                  '${isEnglish ? 'Issue date' : 'Fecha emisión'}: ${dateFormat.format(cotizacion.fechaEmision)}',
+                  '${'Issue date'}: ${dateFormat.format(estimate.issueDate)}',
                   style: pw.TextStyle(color: textDark, fontSize: 10),
                   textAlign: pw.TextAlign.right,
                 ),
                 pw.SizedBox(height: 4),
                 pw.Text(
-                  '${isEnglish ? 'Due date' : 'Fecha vencimiento'}: ${dateFormat.format(cotizacion.fechaVencimiento)}',
+                  '${estimate.isInvoice ? 'Due date' : 'Valid until'}: ${dateFormat.format(estimate.dueDate)}',
                   style: pw.TextStyle(color: textDark, fontSize: 10),
                   textAlign: pw.TextAlign.right,
                 ),
                 pw.SizedBox(height: 4),
                 pw.Text(
-                  '${isEnglish ? 'Order number' : 'Número de orden'}: $orderNumber',
+                  '${'Order number'}: $orderNumber',
                   style: pw.TextStyle(color: muted, fontSize: 9.5),
                   textAlign: pw.TextAlign.right,
                 ),
-                if (cotizacion.retIsr)
-                  pw.Padding(
-                    padding: const pw.EdgeInsets.only(top: 4),
-                    child: pw.Text(
-                      '${isEnglish ? 'RET ISR base' : 'Base RET ISR'}: ${currency.format(retIsrBase)}',
-                      style: pw.TextStyle(color: muted, fontSize: 9.5),
-                      textAlign: pw.TextAlign.right,
-                    ),
-                  ),
               ],
             ),
           ),
@@ -3545,7 +3234,7 @@ class QuotePdfEngine {
   }
 
   static pw.Widget _buildIndustrialTable({
-    required List<DetalleCotizacion?> rows,
+    required List<DocumentLine?> rows,
     required NumberFormat currency,
     required PdfColor headerBlue,
     required PdfColor headerTextColor,
@@ -3570,11 +3259,7 @@ class QuotePdfEngine {
           decoration: pw.BoxDecoration(color: headerBlue),
           children: [
             _cell('NO', header: true, color: headerTextColor),
-            _cell(
-              isEnglish ? 'DESCRIPTION' : 'DESCRIPCIÓN',
-              header: true,
-              color: headerTextColor,
-            ),
+            _cell('DESCRIPTION', header: true, color: headerTextColor),
             _cell('QTY', header: true, color: headerTextColor),
             _cell('PRICE', header: true, color: headerTextColor),
             _cell(
@@ -3593,30 +3278,30 @@ class QuotePdfEngine {
             children: [
               _cell('${index + 1}', color: textColor),
               _cellWithThumbnail(
-                rows[index]?.concepto.trim().isNotEmpty == true
-                    ? rows[index]!.concepto
-                    : (rows[index]?.descripcion ?? '-'),
+                rows[index]?.concept.trim().isNotEmpty == true
+                    ? rows[index]!.concept
+                    : (rows[index]?.description ?? '-'),
                 thumbnail: rows[index] == null
                     ? null
-                    : productImagesById[rows[index]!.productoServicioId],
+                    : productImagesById[rows[index]!.productId],
                 color: textColor,
               ),
               _cell(
                 rows[index] == null
                     ? '-'
-                    : _compactNumber(rows[index]!.cantidad),
+                    : _compactNumber(rows[index]!.quantity),
                 color: textColor,
               ),
               _cell(
                 rows[index] == null
                     ? '-'
-                    : currency.format(rows[index]!.precioUnitario),
+                    : currency.format(rows[index]!.unitPrice),
                 color: textColor,
               ),
               _cell(
                 rows[index] == null
                     ? '-'
-                    : currency.format(rows[index]!.importe),
+                    : currency.format(rows[index]!.amount),
                 color: textColor,
                 align: pw.TextAlign.right,
                 fontWeight: pw.FontWeight.bold,
@@ -3658,35 +3343,15 @@ class QuotePdfEngine {
   }
 }
 
-class _QuotePdfSourceData {
-  _QuotePdfSourceData({required this.cliente, required this.detalles});
+class _DocumentPdfSourceData {
+  _DocumentPdfSourceData({required this.customer, required this.details});
 
-  final Cliente cliente;
-  final List<DetalleCotizacion> detalles;
+  final Customer customer;
+  final List<DocumentLine> details;
 }
 
-Future<pw.MemoryImage?> _loadCotimaxWatermarkLogo() {
-  final existing = QuotePdfEngine._cotimaxWatermarkFuture;
-  if (existing != null) return existing;
-
-  final future = () async {
-    try {
-      final bytes = await QuotePdfEngine._assets.loadAssetBytes(
-        'assets/img/cotimax-logo.png',
-      );
-      if (bytes == null) return null;
-      return pw.MemoryImage(bytes);
-    } catch (_) {
-      return null;
-    }
-  }();
-
-  QuotePdfEngine._cotimaxWatermarkFuture = future;
-  return future;
-}
-
-class _QuotePdfTheme {
-  _QuotePdfTheme({
+class _DocumentPdfTheme {
+  _DocumentPdfTheme({
     required this.primary,
     required this.secondary,
     required this.background,
@@ -3712,14 +3377,14 @@ class _QuotePdfTheme {
   final PdfColor textPrimary;
   final PdfColor textMuted;
 
-  static _QuotePdfTheme fromEmpresa(EmpresaPerfil empresa) {
-    final rawPrimary = _safePdfHex(empresa.colorPrimario, '#1E5BB8');
-    final rawSecondary = _safePdfHex(empresa.colorSecundario, '#F04A2A');
-    final baseBackground = _safePdfHex(empresa.colorFondo, '#F7F9FC');
-    final baseNeutral = _safePdfHex(empresa.colorNeutro, '#1F2937');
+  static _DocumentPdfTheme fromCompany(CompanyProfile company) {
+    final rawPrimary = _safePdfHex(company.primaryColor, '#1E5BB8');
+    final rawSecondary = _safePdfHex(company.secondaryColor, '#F04A2A');
+    final baseBackground = _safePdfHex(company.backgroundColor, '#F7F9FC');
+    final baseNeutral = _safePdfHex(company.neutralColor, '#1F2937');
     final basePrimary = _mix(rawPrimary, baseBackground, 0.08);
     final baseSecondary = _mix(rawSecondary, baseBackground, 0.16);
-    return _QuotePdfTheme(
+    return _DocumentPdfTheme(
       primary: basePrimary,
       secondary: baseSecondary,
       background: baseBackground,
@@ -3745,46 +3410,34 @@ String _normalizeThemePreset(String raw) {
   switch (raw.trim().toLowerCase()) {
     case 'corporativo':
     case 'corporate':
-      return 'corporativo';
+      return 'corporate';
     case 'industrial':
       return 'industrial';
     case 'minimal':
     case 'minimalista':
       return 'minimal';
     case 'destacado':
+    case 'featured':
     case 'highlight':
-      return 'destacado';
+      return 'featured';
     case 'editorial':
       return 'editorial';
     default:
-      return 'corporativo';
+      return 'corporate';
   }
 }
 
-Cotizacion _buildFastPreviewQuote(Cotizacion source) {
-  return Cotizacion(
-    id: source.id,
-    folio: source.folio,
-    clienteId: source.clienteId,
-    fechaEmision: source.fechaEmision,
-    fechaVencimiento: source.fechaVencimiento,
-    impuestoPorcentaje: source.impuestoPorcentaje,
-    retIsr: source.retIsr,
-    subtotal: source.subtotal,
-    descuentoTotal: source.descuentoTotal,
-    impuestoTotal: source.impuestoTotal,
-    total: source.total,
-    notas: '',
-    notasPrivadas: '',
-    terminos: '',
-    piePagina: '',
-    estatus: source.estatus,
-    usuarioId: source.usuarioId,
-    empresaId: source.empresaId,
-    createdAt: source.createdAt,
-    updatedAt: source.updatedAt,
-    pagadoTotal: source.pagadoTotal,
-    saldoTotal: source.saldoTotal,
+SalesDocument _buildFastPreviewEstimate(SalesDocument source) {
+  return SalesDocument.fromJson({
+    ...source.toJson(),
+    'notes': '',
+    'private_notes': '',
+    'terms': '',
+    'footer': '',
+    'lines': const <Map<String, dynamic>>[],
+  }).withPayments(
+    paidTotal: source.paidTotal,
+    balanceTotal: source.balanceTotal,
   );
 }
 
@@ -3808,7 +3461,7 @@ pw.Widget _buildPaidWatermark({
   final textRed = _mix(stampRed, background, 0.1);
   final width = (pageFormat.width * 0.62).clamp(260.0, 430.0).toDouble();
   final height = (width * 0.34).clamp(88.0, 138.0).toDouble();
-  final label = isEnglish ? 'PAID' : 'PAGADO';
+  final label = 'PAID';
 
   return pw.Transform.rotate(
     angle: -math.pi / 7.2,
@@ -3853,27 +3506,27 @@ PdfColor _mix(PdfColor a, PdfColor b, double t) {
 Future<pw.ImageProvider?> _loadLogoProvider(String rawUrl) async {
   final url = rawUrl.trim();
   if (url.isEmpty) return null;
-  final existing = QuotePdfEngine._logoCache[url];
+  final existing = DocumentPdfEngine._logoCache[url];
   if (existing != null) {
     return existing;
   }
   final future = () async {
     try {
-      return await QuotePdfEngine._assets
+      return await DocumentPdfEngine._assets
           .loadImage(url)
           .timeout(const Duration(milliseconds: 450));
     } catch (_) {
       return null;
     }
   }();
-  QuotePdfEngine._logoCache[url] = future;
+  DocumentPdfEngine._logoCache[url] = future;
   return future;
 }
 
 Future<pw.ImageProvider?> _loadLogoProviderFast(String rawUrl) async {
   final url = rawUrl.trim();
   if (url.isEmpty) return null;
-  final existing = QuotePdfEngine._logoCache[url];
+  final existing = DocumentPdfEngine._logoCache[url];
   if (existing == null) return null;
   try {
     return await existing.timeout(const Duration(milliseconds: 120));
@@ -3925,10 +3578,10 @@ double _resolvePageMargin(PdfPageFormat pageFormat) {
 }
 
 double _resolveFontScale({
-  required double quoteFontSize,
+  required double documentFontSize,
   required PdfPageFormat pageFormat,
 }) {
-  final baseScale = (quoteFontSize / 18).clamp(0.70, 1.45);
+  final baseScale = (documentFontSize / 18).clamp(0.70, 1.45);
   final area = pageFormat.width * pageFormat.height;
   final a4Area = PdfPageFormat.a4.width * PdfPageFormat.a4.height;
   final pageScale = (area / a4Area).clamp(0.85, 1.40);
@@ -3949,9 +3602,10 @@ double _resolveLogoExtent({
       ? pageFormat.width
       : pageFormat.height;
   switch (logoSizeMode.trim().toLowerCase()) {
+    case 'percent':
+    case 'percentage':
     case 'porcentaje':
       return (shortSide * (value / 100) * 0.45).clamp(28, 180).toDouble();
-    case 'ancho fijo':
     case 'px':
     default:
       return value.clamp(28, 180).toDouble();
@@ -3972,7 +3626,7 @@ class _PdfRichTextSpan {
   final Map<String, dynamic> attributes;
 }
 
-// --- Localización sin Flutter (misma lógica que app_localization.dart) -------
+// --- Localization without Flutter (same logic as app_localization.dart) ----
 
 class _PdfLocale {
   const _PdfLocale(this.languageCode, [this.countryCode]);
@@ -3981,16 +3635,7 @@ class _PdfLocale {
   final String? countryCode;
 }
 
-String _normalizeSupportedLanguageTag(String raw) {
-  final normalized = raw.trim().toLowerCase();
-  if (normalized.isEmpty) return 'es-MX';
-  if (normalized.startsWith('en') ||
-      normalized.contains('english') ||
-      normalized.contains('ingl')) {
-    return 'en-US';
-  }
-  return 'es-MX';
-}
+String _normalizeSupportedLanguageTag(String raw) => 'en-US';
 
 _PdfLocale _localeFromLanguageTag(String raw) {
   final normalized = _normalizeSupportedLanguageTag(raw);
@@ -4003,7 +3648,62 @@ _PdfLocale _localeFromLanguageTag(String raw) {
 
 String _normalizeCurrencyCode(String raw) {
   final trimmed = raw.trim();
-  if (trimmed.isEmpty) return 'MXN';
+  if (trimmed.isEmpty) return 'USD';
   final match = RegExp(r'^[A-Z]{3}').firstMatch(trimmed.toUpperCase());
-  return match?.group(0) ?? 'MXN';
+  return match?.group(0) ?? 'USD';
+}
+
+/// "Sales tax (Austin, TX 8.25%)", or "Sales tax (exempt)".
+/// Rows of the totals block. Discount and shipping only appear when used;
+/// invoices always end with the balance due.
+List<({String label, String value, bool strong})> _summaryLines(
+  SalesDocument d,
+  NumberFormat currency,
+) {
+  final invoice = d.isInvoice;
+  return [
+    (label: 'Subtotal', value: currency.format(d.subtotal), strong: false),
+    if (d.discountTotal > 0.005)
+      (
+        label: 'Discount',
+        value: '-${currency.format(d.discountTotal)}',
+        strong: false,
+      ),
+    if (d.shippingAmount > 0.005)
+      (
+        label: d.shippingTaxable ? 'Shipping (taxable)' : 'Shipping',
+        value: currency.format(d.shippingAmount),
+        strong: false,
+      ),
+    (
+      label: _salesTaxLabel(d),
+      value: currency.format(d.taxTotal),
+      strong: false,
+    ),
+    (label: 'Total', value: currency.format(d.total), strong: !invoice),
+    if (invoice && d.paidTotal > 0.005)
+      (
+        label: 'Amount paid',
+        value: '-${currency.format(d.paidTotal)}',
+        strong: false,
+      ),
+    if (invoice)
+      (
+        label: 'Balance due',
+        value: currency.format(d.isVoid ? 0 : d.balanceTotal),
+        strong: true,
+      ),
+  ];
+}
+
+String _salesTaxLabel(SalesDocument document) {
+  if (document.taxExempt) return 'Sales tax (exempt)';
+  final rate = document.taxPercent;
+  if (rate <= 0) return 'Sales tax';
+  final pct = rate
+      .toStringAsFixed(3)
+      .replaceFirst(RegExp(r'0+$'), '')
+      .replaceFirst(RegExp(r'\.$'), '');
+  final name = document.taxRateName.trim();
+  return name.isEmpty ? 'Sales tax ($pct%)' : 'Sales tax ($name $pct%)';
 }

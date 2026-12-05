@@ -1,85 +1,97 @@
 import 'dart:async';
 
-import 'package:cotimax/core/constants/app_colors.dart';
-import 'package:cotimax/core/constants/app_spacing.dart';
-import 'package:cotimax/core/localization/app_localization.dart';
-import 'package:cotimax/core/routing/route_paths.dart';
-import 'package:cotimax/core/utils/delete_dependencies.dart';
-import 'package:cotimax/features/auth/application/auth_controller.dart';
-import 'package:cotimax/features/configuracion/application/configuracion_controller.dart';
-import 'package:cotimax/features/workspace/application/workspace_controller.dart';
-import 'package:cotimax/features/workspace/presentation/team_invites_dialog.dart';
-import 'package:cotimax/shared/enums/app_enums.dart';
+import 'package:invoicevelo/core/constants/app_colors.dart';
+import 'package:invoicevelo/core/constants/app_spacing.dart';
+import 'package:invoicevelo/core/localization/app_localization.dart';
+import 'package:invoicevelo/core/routing/route_paths.dart';
+import 'package:invoicevelo/core/utils/delete_dependencies.dart';
+import 'package:invoicevelo/features/auth/application/auth_controller.dart';
+import 'package:invoicevelo/features/settings/application/settings_controller.dart';
+import 'package:invoicevelo/features/workspace/application/workspace_controller.dart';
+import 'package:invoicevelo/features/workspace/presentation/team_invites_dialog.dart';
+import 'package:invoicevelo/shared/enums/app_enums.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:invoicevelo/shared/widgets/searchable_dropdown.dart';
+import 'package:invoicevelo/shared/widgets/motion.dart';
+import 'package:invoicevelo/core/plans/plan.dart';
+import 'package:invoicevelo/core/services/backend_providers.dart';
+import 'package:invoicevelo/features/billing/application/subscription_controller.dart';
+import 'package:invoicevelo/features/billing/presentation/upgrade_widgets.dart';
+
+export 'package:invoicevelo/shared/widgets/motion.dart';
+export 'package:invoicevelo/shared/widgets/searchable_dropdown.dart';
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-List<(String label, IconData icon, String path)> get appNavEntries => [
-  (tr('Inicio', 'Home'), Icons.home_outlined, RoutePaths.dashboard),
-  (
-    tr('Clientes', 'Clients'),
-    Icons.people_outline_rounded,
-    RoutePaths.clientes,
-  ),
-  (
-    tr('Proveedores', 'Suppliers'),
-    Icons.local_shipping_outlined,
-    RoutePaths.proveedores,
-  ),
-  (
-    tr('Productos', 'Products'),
-    Icons.inventory_2_outlined,
-    RoutePaths.productos,
-  ),
-  (
-    tr('Materiales', 'Materials'),
-    Icons.category_outlined,
-    RoutePaths.materiales,
-  ),
-  (
-    tr('Cotizaciones', 'Quotes'),
-    Icons.request_quote_outlined,
-    RoutePaths.cotizaciones,
-  ),
-  (tr('Ingresos', 'Income'), Icons.trending_up_rounded, RoutePaths.ingresos),
-  (tr('Gastos', 'Expenses'), Icons.trending_down_rounded, RoutePaths.gastos),
-  (
-    tr('Recordatorios', 'Reminders'),
-    Icons.event_outlined,
-    RoutePaths.recordatorios,
-  ),
-  (tr('Analítica', 'Analytics'), Icons.insights_outlined, RoutePaths.analitica),
-  (
-    tr('Configuración', 'Settings'),
-    Icons.settings_outlined,
-    RoutePaths.configuracion,
-  ),
-  (tr('Usuarios', 'Users'), Icons.group_outlined, RoutePaths.usuarios),
+List<(String label, IconData icon, String path)> get appNavEntries => const [
+  ('Home', Icons.home_outlined, RoutePaths.dashboard),
+  ('Estimates', Icons.request_quote_outlined, RoutePaths.estimates),
+  ('Invoices', Icons.receipt_long_outlined, RoutePaths.invoices),
+  ('Income', Icons.trending_up_rounded, RoutePaths.incomes),
+  ('Expenses', Icons.trending_down_rounded, RoutePaths.expenses),
+  ('Customers', Icons.people_outline_rounded, RoutePaths.customers),
+  ('Products', Icons.inventory_2_outlined, RoutePaths.products),
+  ('Vendors', Icons.local_shipping_outlined, RoutePaths.vendors),
+  ('Materials', Icons.category_outlined, RoutePaths.materials),
+  ('Reminders', Icons.event_outlined, RoutePaths.reminders),
+  ('Reports', Icons.assessment_outlined, RoutePaths.reports),
+  ('Analytics', Icons.insights_outlined, RoutePaths.analytics),
+  ('Settings', Icons.settings_outlined, RoutePaths.settings),
+  ('Users', Icons.group_outlined, RoutePaths.users),
 ];
 
-const primaryNavIndexes = <int>[0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
-const secondaryNavIndexes = <int>[10, 11];
-const creatablePaths = <String>{
-  RoutePaths.clientes,
-  RoutePaths.proveedores,
-  RoutePaths.productos,
-  RoutePaths.materiales,
-  RoutePaths.cotizaciones,
-  RoutePaths.ingresos,
-  RoutePaths.gastos,
-  RoutePaths.recordatorios,
-};
+const primaryNavIndexes = <int>[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+const secondaryNavIndexes = <int>[12, 13];
 
-String formatMxn(num value) => formatMoney(value);
+/// Sidebar structure: a single index is a top-level item, several indexes
+/// form a collapsible group (indexes point into [appNavEntries]).
+const appNavGroups = <(String? label, IconData? icon, List<int> items)>[
+  (null, null, [0]),
+  ('Sales', Icons.sell_outlined, [1, 2, 5]),
+  ('Money', Icons.account_balance_wallet_outlined, [3, 4, 7]),
+  ('Catalog', Icons.inventory_2_outlined, [6, 8]),
+  (null, null, [9]),
+  ('Insights', Icons.insights_outlined, [10, 11]),
+  ('Company', Icons.business_outlined, [12, 13]),
+];
+
+/// Groups the user opened or closed by hand (label -> expanded). Groups
+/// without an entry follow the current page: the one holding it is open.
+final navGroupOverridesProvider =
+    NotifierProvider<NavGroupOverrides, Map<String, bool>>(
+      NavGroupOverrides.new,
+    );
+
+class NavGroupOverrides extends Notifier<Map<String, bool>> {
+  @override
+  Map<String, bool> build() => const {};
+
+  void set(String group, bool expanded) {
+    state = {...state, group: expanded};
+  }
+}
+
+const creatablePaths = <String>{
+  RoutePaths.invoices,
+  RoutePaths.customers,
+  RoutePaths.vendors,
+  RoutePaths.products,
+  RoutePaths.materials,
+  RoutePaths.estimates,
+  RoutePaths.incomes,
+  RoutePaths.expenses,
+  RoutePaths.reminders,
+};
 
 String userRoleLabel(UserRole role) {
   return switch (role) {
-    UserRole.admin => tr('Administrador', 'Admin'),
-    UserRole.usuario => tr('Usuario', 'User'),
+    UserRole.admin => 'Admin',
+    UserRole.user => 'User',
   };
 }
 
@@ -101,19 +113,19 @@ String initialsFromName(String name) {
 
 const _microInteractionDuration = Duration(milliseconds: 260);
 const _microInteractionCurve = Curves.easeOutCubic;
-TextStyle get cotimaxDropdownTextStyle => TextStyle(
+TextStyle get appDropdownTextStyle => TextStyle(
   color: AppColors.textPrimary,
   fontSize: 13,
   fontWeight: FontWeight.w600,
 );
-Icon get cotimaxDropdownIcon => Icon(
+Icon get appDropdownIcon => Icon(
   Icons.keyboard_arrow_down_rounded,
   size: 18,
   color: AppColors.textSecondary,
 );
-final BorderRadius cotimaxMenuBorderRadius = BorderRadius.circular(18);
+final BorderRadius appMenuBorderRadius = BorderRadius.circular(18);
 
-InputDecoration cotimaxDropdownDecoration({
+InputDecoration appDropdownDecoration({
   String? hintText,
   String? helperText,
   bool isDense = false,
@@ -153,7 +165,7 @@ String buildActionErrorMessage(Object error, String fallback) {
   final localizedFallback = trText(fallback);
   final detail = _humanizeErrorDetail(error);
   if (detail.isEmpty) return localizedFallback;
-  return '$localizedFallback ${tr("Motivo:", "Reason:")} $detail';
+  return '$localizedFallback ${"Reason:"} $detail';
 }
 
 String _humanizeErrorDetail(Object error) {
@@ -192,53 +204,32 @@ String _humanizeErrorDetail(Object error) {
       lower.contains('clientexception') ||
       lower.contains('socketexception') ||
       lower.contains('network')) {
-    return tr(
-      'No se pudo conectar con el servidor.',
-      'Could not connect to the server.',
-    );
+    return 'Could not connect to the server.';
   }
   if (lower.contains('duplicate key value') ||
       lower.contains('unique constraint') ||
       lower.contains('already exists')) {
-    return tr(
-      'Ya existe un registro con esos datos.',
-      'A record with those values already exists.',
-    );
+    return 'A record with those values already exists.';
   }
   if (lower.contains('foreign key constraint')) {
-    return tr(
-      'Hay datos relacionados que impiden completar la operación.',
-      'Related data prevents completing this action.',
-    );
+    return 'Related data prevents completing this action.';
   }
   if (lower.contains('not-null constraint') ||
       lower.contains('null value in column')) {
-    return tr(
-      'Faltan campos obligatorios por completar.',
-      'Required fields are missing.',
-    );
+    return 'Required fields are missing.';
   }
   if (lower.contains('invalid input syntax') ||
       lower.contains('invalid uuid') ||
       lower.contains('numeric field overflow')) {
-    return tr(
-      'Uno de los valores capturados tiene un formato inválido.',
-      'One of the entered values has an invalid format.',
-    );
+    return 'One of the entered values has an invalid format.';
   }
   if (lower.contains('row-level security') ||
       lower.contains('permission denied') ||
       lower.contains('app_require_company_access')) {
-    return tr(
-      'No tienes permisos para realizar esta acción.',
-      'You do not have permission to perform this action.',
-    );
+    return 'You do not have permission to perform this action.';
   }
   if (lower.contains('violates check constraint')) {
-    return tr(
-      'Uno de los valores no cumple con las reglas requeridas.',
-      'One of the values does not satisfy the required rules.',
-    );
+    return 'One of the values does not satisfy the required rules.';
   }
   return raw;
 }
@@ -428,11 +419,23 @@ class NumericTextInputFormatter extends TextInputFormatter {
 }
 
 bool shouldShowChartLabel(int index, int total, {int maxLabels = 5}) {
-  if (total <= 1) return true;
-  if (index == 0 || index == total - 1) return true;
   if (total <= maxLabels) return true;
-  final step = (total / (maxLabels - 1)).ceil();
-  return index % step == 0;
+  final step = ((total - 1) / (maxLabels - 1)).ceil();
+  if (index % step == 0) return true;
+  if (index != total - 1) return false;
+  // The last label only when it is not crammed against the previous one.
+  final lastRegular = ((total - 1) ~/ step) * step;
+  return (total - 1 - lastRegular) >= (step * 0.6);
+}
+
+/// fl_chart always labels the axis min and max; hide them when they are not
+/// on the grid interval, so they never overlap the neighbouring label.
+bool hideOffGridAxisLabel(double value, TitleMeta meta) {
+  if (value != meta.max && value != meta.min) return false;
+  final interval = meta.appliedInterval;
+  if (interval <= 0) return false;
+  final steps = value / interval;
+  return (steps - steps.roundToDouble()).abs() > 0.001;
 }
 
 Widget rankingMedalIcon(int index, {double size = 14}) {
@@ -450,20 +453,9 @@ class AmountBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = positive ? AppColors.success : AppColors.error;
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: positive ? AppColors.successSoft : AppColors.errorSoft,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        formatMxn(amount),
-        style: TextStyle(
-          color: color,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
+    return Text(
+      formatMoney(amount),
+      style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600),
     );
   }
 }
@@ -474,7 +466,7 @@ class _OpenCommandPaletteIntent extends Intent {
 
 /// Muse-style shell: narrow icon rail on the left, floating pill top bar and a
 /// centered content column with generous whitespace.
-class AppShell extends StatefulWidget {
+class AppShell extends ConsumerStatefulWidget {
   AppShell({
     required this.child,
     required this.location,
@@ -487,15 +479,57 @@ class AppShell extends StatefulWidget {
   final String title;
 
   @override
-  State<AppShell> createState() => _AppShellState();
+  ConsumerState<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _OpenUpgradeIntent extends Intent {
+  const _OpenUpgradeIntent();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
   bool _sidebarExpanded = true;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _handleBillingReturn();
+      _maybeShowLoginUpsell();
+    });
+  }
+
+  /// Back from Stripe Checkout / billing portal with `?billing=…`.
+  void _handleBillingReturn() {
+    if (!mounted) return;
+    final router = GoRouter.of(context);
+    final uri = router.state.uri;
+    final status = uri.queryParameters['billing'];
+    if (status == null) return;
+    handleBillingReturn(context, ref, status);
+    // Drop the parameter so a reload does not repeat the message.
+    final rest = Map<String, String>.from(uri.queryParameters)
+      ..remove('billing');
+    router.go(
+      Uri(
+        path: uri.path,
+        queryParameters: rest.isEmpty ? null : rest,
+      ).toString(),
+    );
+  }
+
+  /// Free companies see the Pro offer once right after signing in.
+  Future<void> _maybeShowLoginUpsell() async {
+    if (!ref.read(loginUpsellProvider)) return;
+    ref.read(loginUpsellProvider.notifier).consume();
+    final sub = await ref.read(subscriptionProvider.future);
+    if (!mounted || sub.isPro) return;
+    await Future<void>.delayed(const Duration(milliseconds: 650));
+    if (mounted) unawaited(showUpgradeDialog(context));
+  }
+
   void _openCommandPalette() {
-    showCotimaxCommandPalette(context);
+    showAppCommandPalette(context);
   }
 
   @override
@@ -550,12 +584,22 @@ class _AppShellState extends State<AppShell> {
             _OpenCommandPaletteIntent(),
         SingleActivator(LogicalKeyboardKey.keyK, meta: true):
             _OpenCommandPaletteIntent(),
+        SingleActivator(LogicalKeyboardKey.keyU, control: true):
+            _OpenUpgradeIntent(),
+        SingleActivator(LogicalKeyboardKey.keyU, meta: true):
+            _OpenUpgradeIntent(),
       },
       child: Actions(
         actions: {
           _OpenCommandPaletteIntent: CallbackAction<_OpenCommandPaletteIntent>(
             onInvoke: (_) {
               _openCommandPalette();
+              return null;
+            },
+          ),
+          _OpenUpgradeIntent: CallbackAction<_OpenUpgradeIntent>(
+            onInvoke: (_) {
+              unawaited(showUpgradeDialog(context));
               return null;
             },
           ),
@@ -576,7 +620,10 @@ class _AppShellState extends State<AppShell> {
                   )
                 : null,
             bottomNavigationBar: mobile
-                ? _MobileBottomNavigation(activePath: widget.location)
+                ? _MobileBottomNavigation(
+                    activePath: widget.location,
+                    onMore: () => _scaffoldKey.currentState?.openDrawer(),
+                  )
                 : null,
             body: mobile
                 ? Column(
@@ -649,7 +696,7 @@ class SidebarNavigation extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final compact = mobile ? false : collapsed;
-    final usuarioActualAsync = ref.watch(usuarioActualControllerProvider);
+    final currentUserAsync = ref.watch(currentUserControllerProvider);
 
     Future<void> logout() async {
       try {
@@ -658,33 +705,33 @@ class SidebarNavigation extends ConsumerWidget {
         if (context.mounted) {
           ToastHelper.showError(
             context,
-            buildActionErrorMessage(error, 'No se pudo cerrar la sesión.'),
+            buildActionErrorMessage(error, 'Could not sign out.'),
           );
         }
       } finally {
         ref.invalidate(workspaceStatusProvider);
-        ref.invalidate(usuarioActualControllerProvider);
-        ref.invalidate(empresaPerfilControllerProvider);
+        ref.invalidate(currentUserControllerProvider);
+        ref.invalidate(companyProfileControllerProvider);
         if (context.mounted) {
           context.go(RoutePaths.login);
         }
       }
     }
 
-    final usuario = usuarioActualAsync.value;
-    final displayName = usuario == null
-        ? trText('Cuenta')
-        : (usuario.nombre.trim().isNotEmpty
-              ? usuario.nombre.trim()
-              : (usuario.correo.trim().isNotEmpty
-                    ? usuario.correo.trim()
-                    : trText('Cuenta')));
-    final roleLabel = usuario == null ? '' : userRoleLabel(usuario.rol);
+    final user = currentUserAsync.value;
+    final displayName = user == null
+        ? trText('Account')
+        : (user.name.trim().isNotEmpty
+              ? user.name.trim()
+              : (user.email.trim().isNotEmpty
+                    ? user.email.trim()
+                    : trText('Account')));
+    final roleLabel = user == null ? '' : userRoleLabel(user.role);
 
     Widget navItem(int index) {
       final entry = appNavEntries[index];
       return Padding(
-        padding: EdgeInsets.only(bottom: compact ? 6 : 2),
+        padding: EdgeInsets.only(bottom: compact ? 6 : 4),
         child: _NavItem(
           entry: entry,
           compact: compact,
@@ -730,7 +777,7 @@ class SidebarNavigation extends ConsumerWidget {
               children: [
                 if (compact)
                   Tooltip(
-                    message: trText('Expandir menú'),
+                    message: trText('Expand menu'),
                     child: InkWell(
                       hoverDuration: const Duration(milliseconds: 240),
                       borderRadius: BorderRadius.circular(12),
@@ -738,7 +785,7 @@ class SidebarNavigation extends ConsumerWidget {
                       child: Padding(
                         padding: EdgeInsets.all(8),
                         child: Image.asset(
-                          'assets/img/cotimax-favicon.png',
+                          'assets/img/invoicevelo-favicon.png',
                           width: 30,
                           height: 30,
                           fit: BoxFit.contain,
@@ -755,7 +802,7 @@ class SidebarNavigation extends ConsumerWidget {
                           child: Align(
                             alignment: Alignment.centerLeft,
                             child: Image.asset(
-                              'assets/img/cotimax-logo.png',
+                              'assets/img/invoicevelo-logo.png',
                               height: 30,
                               fit: BoxFit.contain,
                             ),
@@ -763,7 +810,7 @@ class SidebarNavigation extends ConsumerWidget {
                         ),
                         if (!mobile)
                           IconButton(
-                            tooltip: trText('Contraer menú'),
+                            tooltip: trText('Collapse menu'),
                             onPressed: onToggleCollapsed,
                             icon: Icon(CupertinoIcons.sidebar_left, size: 20),
                           ),
@@ -779,17 +826,21 @@ class SidebarNavigation extends ConsumerWidget {
                     child: ListView(
                       padding: EdgeInsets.zero,
                       children: [
-                        if (!compact) _SidebarSectionLabel('Comercial'),
-                        ...primaryNavIndexes.map(navItem),
-                        Padding(
-                          padding: EdgeInsets.symmetric(
-                            vertical: 10,
-                            horizontal: compact ? 22 : 8,
-                          ),
-                          child: Container(height: 1, color: AppColors.border),
-                        ),
-                        if (!compact) _SidebarSectionLabel('Administración'),
-                        ...secondaryNavIndexes.map(navItem),
+                        if (compact) ...[
+                          ...primaryNavIndexes.map(navItem),
+                          ...secondaryNavIndexes.map(navItem),
+                        ] else
+                          for (final group in appNavGroups)
+                            if (group.$1 == null)
+                              ...group.$3.map(navItem)
+                            else
+                              _NavGroup(
+                                label: group.$1!,
+                                icon: group.$2!,
+                                items: group.$3,
+                                activePath: activePath,
+                                closeAfterTap: mobile,
+                              ),
                         SizedBox(height: 6),
                         _QuickCreateButton(
                           compact: compact,
@@ -800,6 +851,7 @@ class SidebarNavigation extends ConsumerWidget {
                   ),
                 ),
                 SizedBox(height: 8),
+                SidebarPlanCard(compact: compact),
                 accountMenu,
               ],
             ),
@@ -835,27 +887,6 @@ class _SidebarViewport extends StatelessWidget {
   }
 }
 
-class _SidebarSectionLabel extends StatelessWidget {
-  const _SidebarSectionLabel(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(12, 4, 12, 8),
-      child: Text(
-        trText(label),
-        style: TextStyle(
-          color: AppColors.textMuted,
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-    );
-  }
-}
-
 /// "+" square in the rail: opens a quick-create popover (Muse new-item button).
 class _QuickCreateButton extends StatelessWidget {
   const _QuickCreateButton({required this.compact, this.closeAfterTap = false});
@@ -870,7 +901,7 @@ class _QuickCreateButton extends StatelessWidget {
         .toList(growable: false);
 
     return PopupMenuButton<String>(
-      tooltip: trText('Crear nuevo'),
+      tooltip: trText('Create new'),
       position: PopupMenuPosition.over,
       offset: Offset(compact ? 64 : 0, 0),
       onSelected: (path) {
@@ -894,7 +925,7 @@ class _QuickCreateButton extends StatelessWidget {
       child: _RailIconSurface(
         compact: compact,
         icon: Icons.add_box_outlined,
-        label: trText('Crear nuevo'),
+        label: trText('Create new'),
         selected: false,
       ),
     );
@@ -920,16 +951,16 @@ class _AccountMenuButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<String>(
-      tooltip: trText('Cuenta'),
+      tooltip: trText('Account'),
       position: PopupMenuPosition.over,
       offset: Offset(compact ? 64 : 0, -8),
       onSelected: (value) {
         if (closeAfterTap) Navigator.of(context).pop();
         switch (value) {
           case 'settings':
-            context.go(RoutePaths.configuracion);
+            context.go(RoutePaths.settings);
           case 'users':
-            context.go(RoutePaths.usuarios);
+            context.go(RoutePaths.users);
           case 'logout':
             onLogout();
         }
@@ -976,16 +1007,13 @@ class _AccountMenuButton extends StatelessWidget {
           height: 42,
           child: _MenuRow(
             icon: Icons.settings_outlined,
-            label: trText('Configuración'),
+            label: trText('Settings'),
           ),
         ),
         PopupMenuItem<String>(
           value: 'users',
           height: 42,
-          child: _MenuRow(
-            icon: Icons.group_outlined,
-            label: trText('Usuarios'),
-          ),
+          child: _MenuRow(icon: Icons.group_outlined, label: trText('Users')),
         ),
         PopupMenuDivider(height: 8),
         PopupMenuItem<String>(
@@ -993,7 +1021,7 @@ class _AccountMenuButton extends StatelessWidget {
           height: 42,
           child: _MenuRow(
             icon: Icons.logout_rounded,
-            label: trText('Cerrar sesión'),
+            label: trText('Sign out'),
           ),
         ),
       ],
@@ -1100,12 +1128,18 @@ class _RailIconSurface extends StatefulWidget {
     required this.icon,
     required this.label,
     required this.selected,
+    this.locked = false,
+    this.dense = false,
   });
 
   final bool compact;
   final IconData icon;
   final String label;
   final bool selected;
+  final bool dense;
+
+  /// Pro-only section on a Free company: shows a lock.
+  final bool locked;
 
   @override
   State<_RailIconSurface> createState() => _RailIconSurfaceState();
@@ -1113,65 +1147,113 @@ class _RailIconSurface extends StatefulWidget {
 
 class _RailIconSurfaceState extends State<_RailIconSurface> {
   bool _hovered = false;
+  bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
     final background = widget.selected
-        ? AppColors.muted
+        ? AppColors.ink
         : _hovered
         ? AppColors.hover
         : AppColors.hover.withValues(alpha: 0);
+    final foreground = widget.selected
+        ? AppColors.onInk
+        : AppColors.textPrimary;
     final surface = MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
-        duration: _microInteractionDuration,
-        curve: _microInteractionCurve,
-        width: widget.compact ? 50 : double.infinity,
-        height: widget.compact ? 50 : 44,
-        padding: EdgeInsets.symmetric(horizontal: widget.compact ? 0 : 12),
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(widget.compact ? 999 : 14),
-        ),
-        child: widget.compact
-            ? AnimatedScale(
-                scale: _hovered && !widget.selected ? 1.1 : 1,
-                duration: _microInteractionDuration,
-                curve: Curves.easeOutBack,
-                child: Icon(
-                  widget.icon,
-                  size: 23,
-                  color: AppColors.textPrimary,
-                ),
-              )
-            : Row(
-                children: [
-                  AnimatedScale(
+      onExit: (_) => setState(() {
+        _hovered = false;
+        _pressed = false;
+      }),
+      child: Listener(
+        onPointerDown: (_) => setState(() => _pressed = true),
+        onPointerUp: (_) => setState(() => _pressed = false),
+        onPointerCancel: (_) => setState(() => _pressed = false),
+        child: AnimatedScale(
+          scale: _pressed ? 0.96 : 1,
+          duration: Duration(milliseconds: _pressed ? 90 : 240),
+          curve: _pressed ? Curves.easeOut : Curves.easeOutBack,
+          child: AnimatedContainer(
+            duration: _microInteractionDuration,
+            curve: _microInteractionCurve,
+            width: widget.compact ? 50 : double.infinity,
+            height: widget.compact ? 50 : (widget.dense ? 44 : 52),
+            padding: EdgeInsets.symmetric(
+              horizontal: widget.compact ? 0 : (widget.dense ? 12 : 16),
+            ),
+            decoration: BoxDecoration(
+              color: background,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: widget.compact
+                ? AnimatedScale(
                     scale: _hovered && !widget.selected ? 1.1 : 1,
                     duration: _microInteractionDuration,
                     curve: Curves.easeOutBack,
-                    child: Icon(
-                      widget.icon,
-                      size: 21,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      widget.label,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w500,
-                        fontSize: 15,
+                    child: Icon(widget.icon, size: 23, color: foreground),
+                  )
+                : Row(
+                    children: [
+                      AnimatedScale(
+                        scale: _hovered && !widget.selected ? 1.1 : 1,
+                        duration: _microInteractionDuration,
+                        curve: Curves.easeOutBack,
+                        child: Icon(
+                          widget.icon,
+                          size: widget.dense ? 19 : 22,
+                          color: foreground,
+                        ),
                       ),
-                    ),
+                      AnimatedContainer(
+                        duration: _microInteractionDuration,
+                        curve: Curves.easeOutCubic,
+                        width: _hovered && !widget.selected
+                            ? (widget.dense ? 15 : 19)
+                            : (widget.dense ? 12 : 16),
+                      ),
+                      Expanded(
+                        child: Text(
+                          widget.label,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: foreground,
+                            fontWeight: widget.selected
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            fontSize: widget.dense ? 15 : 16,
+                          ),
+                        ),
+                      ),
+                      if (widget.locked)
+                        Padding(
+                          padding: EdgeInsets.only(
+                            right: widget.selected ? 8 : 0,
+                          ),
+                          child: Icon(
+                            Icons.lock_outline_rounded,
+                            size: 16,
+                            color: widget.selected
+                                ? foreground
+                                : AppColors.textMuted,
+                          ),
+                        ),
+                      if (widget.selected)
+                        AppPopIn(
+                          trigger: widget.label,
+                          child: Container(
+                            width: 9,
+                            height: 9,
+                            decoration: BoxDecoration(
+                              color: AppColors.navDot,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                ],
-              ),
+          ),
+        ),
       ),
     );
     return widget.compact ? Center(child: surface) : surface;
@@ -1217,19 +1299,19 @@ class _TopbarPillState extends State<_TopbarPill> {
           padding: widget.circular
               ? EdgeInsets.zero
               : EdgeInsets.symmetric(horizontal: 16),
-          alignment: Alignment.center,
+          // Text pills hug their content (centering would stretch them).
+          alignment: widget.circular ? Alignment.center : null,
           decoration: BoxDecoration(
             color: _hovered ? AppColors.hover : AppColors.container,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
-            boxShadow: AppColors.softShadow,
+            borderRadius: BorderRadius.circular(widget.circular ? 999 : 14),
+            border: Border.all(color: AppColors.border),
           ),
           child: widget.child,
         ),
       ),
     );
     pill = AnimatedScale(
-      scale: _hovered && widget.onTap != null ? 1.03 : 1,
+      scale: _hovered && widget.onTap != null ? 1.04 : 1,
       duration: _microInteractionDuration,
       curve: Curves.easeOutCubic,
       child: pill,
@@ -1274,38 +1356,48 @@ class Topbar extends ConsumerWidget {
       padding: EdgeInsets.symmetric(horizontal: mobile ? 12 : 24),
       child: Row(
         children: [
-          _TopbarPill(
-            onTap: onMenuTap,
-            tooltip: mobile
-                ? null
-                : (sidebarExpanded
-                      ? trText('Contraer menú')
-                      : trText('Expandir menú')),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.menu_rounded,
-                  size: 20,
-                  color: AppColors.textPrimary,
-                ),
-                SizedBox(width: 10),
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: mobile ? 150 : 260),
-                  child: Text(
-                    sectionLabel,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _TopbarPill(
+                onTap: onMenuTap,
+                tooltip: mobile
+                    ? null
+                    : (sidebarExpanded
+                          ? trText('Collapse menu')
+                          : trText('Expand menu')),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.menu_rounded,
+                      size: 20,
                       color: AppColors.textPrimary,
                     ),
-                  ),
+                    SizedBox(width: 10),
+                    Flexible(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: mobile ? 150 : 260,
+                        ),
+                        child: Text(
+                          sectionLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
-          Spacer(),
+          SizedBox(width: 10),
           if (!compact)
             _TopbarPill(
               onTap: onSearchTap,
@@ -1321,7 +1413,7 @@ class Topbar extends ConsumerWidget {
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        trText('Buscar'),
+                        trText('Search'),
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.textMuted,
@@ -1338,7 +1430,7 @@ class Topbar extends ConsumerWidget {
             _TopbarPill(
               circular: true,
               onTap: onSearchTap,
-              tooltip: trText('Buscar'),
+              tooltip: trText('Search'),
               child: Icon(
                 Icons.search_rounded,
                 size: 20,
@@ -1346,10 +1438,11 @@ class Topbar extends ConsumerWidget {
               ),
             ),
           SizedBox(width: 10),
+          if (!mobile) const TopbarUpgradeButton(),
           _TopbarPill(
             onTap: () {
               ref.invalidate(pendingTeamInvitesProvider);
-              showCotimaxDialog(
+              showAppDialog(
                 context: context,
                 builder: (_) => TeamInvitesDialog(),
               );
@@ -1389,7 +1482,7 @@ class Topbar extends ConsumerWidget {
                   Text(
                     pendingInvitesCount > 0
                         ? '${trText('Invitaciones')} · ${pendingInvitesCount > 99 ? '99+' : pendingInvitesCount}'
-                        : trText('Invitaciones'),
+                        : trText('Invitations'),
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
@@ -1412,11 +1505,8 @@ class _CommandPaletteShortcutHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: AppColors.muted,
-        borderRadius: BorderRadius.circular(8),
-      ),
+      padding: EdgeInsets.zero,
+      decoration: BoxDecoration(color: Colors.transparent),
       child: Text(
         '⌘K',
         style: TextStyle(
@@ -1456,6 +1546,198 @@ class BreadCrumbs extends StatelessWidget {
 }
 
 /// Muse page header: big bold title, calm gray subtitle, pill actions.
+/// Large headline that always ends with a period ("Welcome back.").
+String headlineText(String value) {
+  final t = value.trim();
+  if (t.isEmpty) return t;
+  final last = t[t.length - 1];
+  return '.!?'.contains(last) ? t : '$t.';
+}
+
+const _bentoValueStyle = TextStyle(
+  color: Colors.white,
+  fontSize: 44,
+  height: 1,
+  fontWeight: FontWeight.w500,
+  letterSpacing: -1.2,
+);
+
+/// Solid colour bento tile: white icon + title, big number, white caption.
+class BentoTile extends StatelessWidget {
+  const BentoTile({
+    required this.color,
+    required this.title,
+    required this.value,
+    this.icon,
+    this.caption,
+    this.onTap,
+    this.minHeight = 168,
+    this.countUp = true,
+    super.key,
+  });
+
+  /// Animate the number in [value] counting up from zero.
+  final bool countUp;
+  final Color color;
+  final String title;
+  final String value;
+  final IconData? icon;
+  final String? caption;
+  final VoidCallback? onTap;
+  final double minHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final tile = Container(
+      constraints: BoxConstraints(minHeight: minHeight),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              if (icon != null) ...[
+                Icon(icon, color: Colors.white, size: 20),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: Text(
+                  trText(title),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: countUp
+                ? AnimatedNumberText(value, style: _bentoValueStyle)
+                : Text(value, style: _bentoValueStyle),
+          ),
+          if (caption != null && caption!.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              trText(caption!),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.92),
+                fontSize: 13.5,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+    if (onTap == null) return AppHoverRise(child: tile);
+    return AppPressable(onTap: onTap, child: tile);
+  }
+}
+
+/// Colored rounded square with a white number (step badges).
+class StepBadge extends StatelessWidget {
+  const StepBadge(this.number, {this.color, this.size = 32, super.key});
+
+  final int number;
+  final Color? color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: color ?? AppColors.tileBlue,
+        borderRadius: BorderRadius.circular(size * 0.28),
+      ),
+      child: Text(
+        '$number',
+        style: TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w700,
+          fontSize: size * 0.44,
+        ),
+      ),
+    );
+  }
+}
+
+/// Gray info note without border (lock icon + text).
+class InfoNote extends StatelessWidget {
+  const InfoNote({
+    required this.text,
+    this.icon = Icons.lock_outline_rounded,
+    this.trailing,
+    super.key,
+  });
+
+  final String text;
+  final IconData icon;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF2F2F2),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final message = Row(
+            children: [
+              Icon(icon, size: 18, color: AppColors.textPrimary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  trText(text),
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13.5,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+              if (trailing != null && box.maxWidth >= 440) ...[
+                const SizedBox(width: 8),
+                trailing!,
+              ],
+            ],
+          );
+          if (trailing == null || box.maxWidth >= 440) return message;
+          // Narrow: the action goes under the text.
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              message,
+              const SizedBox(height: 6),
+              Align(alignment: Alignment.centerRight, child: trailing),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
 class PageHeader extends StatelessWidget {
   PageHeader({
     required this.title,
@@ -1472,12 +1754,12 @@ class PageHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final mobile = MediaQuery.sizeOf(context).width < 900;
     final titleText = Text(
-      trText(title),
+      headlineText(trText(title)),
       style: TextStyle(
-        fontSize: mobile ? 30 : 40,
-        fontWeight: FontWeight.w700,
-        letterSpacing: mobile ? -0.6 : -0.9,
-        height: 1.05,
+        fontSize: mobile ? 34 : 52,
+        fontWeight: FontWeight.w500,
+        letterSpacing: mobile ? -1.0 : -1.8,
+        height: 1.04,
         color: AppColors.textPrimary,
       ),
     );
@@ -1496,9 +1778,33 @@ class PageHeader extends StatelessWidget {
     final heading = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        titleText,
-        if (subtitleText != null) ...[SizedBox(height: 10), subtitleText],
+        AppStaggered(
+          key: ValueKey('title-$title'),
+          offset: const Offset(0, 18),
+          child: titleText,
+        ),
+        if (subtitleText != null) ...[
+          SizedBox(height: 12),
+          AppStaggered(
+            key: ValueKey('subtitle-$title'),
+            index: 1,
+            step: const Duration(milliseconds: 80),
+            child: subtitleText,
+          ),
+        ],
       ],
+    );
+    Widget actionsWrap() => AppStaggered(
+      key: ValueKey('actions-$title'),
+      index: 2,
+      step: const Duration(milliseconds: 80),
+      offset: const Offset(0, 10),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        alignment: mobile ? WrapAlignment.start : WrapAlignment.end,
+        children: actions!,
+      ),
     );
 
     return Padding(
@@ -1508,19 +1814,21 @@ class PageHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 heading,
-                if (actions != null) ...[
-                  SizedBox(height: 16),
-                  Wrap(spacing: 8, runSpacing: 8, children: actions!),
-                ],
+                if (actions != null) ...[SizedBox(height: 16), actionsWrap()],
               ],
             )
           : Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Expanded(child: heading),
                 if (actions != null) ...[
                   SizedBox(width: 16),
-                  Wrap(spacing: 8, runSpacing: 8, children: actions!),
+                  Flexible(
+                    child: Align(
+                      alignment: Alignment.bottomRight,
+                      child: actionsWrap(),
+                    ),
+                  ),
                 ],
               ],
             ),
@@ -1537,24 +1845,18 @@ List<Widget> buildImportExportHeaderActions(
     OutlinedButton.icon(
       onPressed: () => ToastHelper.show(
         context,
-        tr(
-          'Importar $entityLabel disponible pronto.',
-          'Import for $translatedEntityLabel coming soon.',
-        ),
+        'Import for $translatedEntityLabel coming soon.',
       ),
       icon: Icon(Icons.file_upload_outlined),
-      label: Text(trText('Importar')),
+      label: Text(trText('Import')),
     ),
     OutlinedButton.icon(
       onPressed: () => ToastHelper.show(
         context,
-        tr(
-          'Exportar $entityLabel disponible pronto.',
-          'Export for $translatedEntityLabel coming soon.',
-        ),
+        'Export for $translatedEntityLabel coming soon.',
       ),
       icon: Icon(Icons.file_download_outlined),
-      label: Text(trText('Exportar')),
+      label: Text(trText('Export')),
     ),
   ];
 }
@@ -1564,71 +1866,25 @@ class KpiStatCard extends StatelessWidget {
     required this.label,
     required this.value,
     required this.delta,
+    this.color,
+    this.icon,
     super.key,
   });
 
   final String label;
   final String value;
   final String delta;
+  final Color? color;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
-    final positive = delta.startsWith('+');
-    final color = positive ? AppColors.success : AppColors.error;
-
-    return SectionCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          Spacer(),
-          Text(
-            value,
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 28,
-              letterSpacing: -0.6,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          SizedBox(height: 8),
-          Container(
-            padding: EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: positive ? AppColors.successSoft : AppColors.errorSoft,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  positive
-                      ? Icons.arrow_outward_rounded
-                      : Icons.south_east_rounded,
-                  size: 13,
-                  color: color,
-                ),
-                SizedBox(width: 4),
-                Text(
-                  delta,
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    return BentoTile(
+      color: color ?? AppColors.tileBlue,
+      icon: icon,
+      title: label,
+      value: value,
+      caption: delta,
     );
   }
 }
@@ -1636,82 +1892,57 @@ class KpiStatCard extends StatelessWidget {
 String? resolveContainerHelpText(String title) {
   final normalized = title.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
   const helpByTitle = <String, String>{
-    'configuración general':
-        'Aquí defines la base visual de la cotización: plantilla, formato de página, tipografías, paleta de color y reglas de presentación.',
-    'cliente':
-        'Controla qué datos visibles del cliente se muestran en el documento final para mantener claridad y contexto comercial.',
-    'diseño de cotización':
-        'Agrupa los ajustes de identidad visual y estructura del PDF para que la cotización mantenga consistencia en todos los folios.',
-    'apariencia':
-        'Configura el tema visual general de la plataforma, incluyendo estilo, contraste y comportamiento de la interfaz.',
-    'zona peligrosa':
-        'Incluye acciones sensibles o irreversibles; revisa cuidadosamente antes de confirmar cualquier cambio en esta sección.',
-    'detalles de empresa':
-        'Concentra la información fiscal, legal y de contacto que se reutiliza en documentos comerciales y configuraciones globales.',
-    'valores por defecto de cotización':
-        'Define los valores iniciales con los que se crean nuevas cotizaciones para ahorrar captura repetitiva y estandarizar salidas.',
-    'localización':
-        'Ajusta idioma, zona horaria, formato de fecha y moneda para que los datos se muestren con el estándar de tu operación.',
-    'impuestos':
-        'Administra tasas y comportamiento fiscal que se aplican en cálculos y totales de documentos comerciales.',
-    'resumen de cuenta':
-        'Muestra la información principal de la cuenta y el estado operativo de la empresa.',
-    'actividad actual':
-        'Resume el volumen actual de clientes, productos, materiales y cotizaciones sin límites de uso.',
-    'indicadores clave':
-        'Resume señales de salud financiera y operativa en métricas de lectura rápida para seguimiento ejecutivo.',
-    'impacto de gastos vinculados':
-        'Relaciona gastos con ingresos asociados para medir cobertura, retorno y efecto real sobre la rentabilidad.',
-    'escenarios y lectura':
-        'Compara escenarios conservador, base y expansivo para evaluar sensibilidad y tomar decisiones con contexto de riesgo.',
-    'pulso semanal':
-        'Visualiza comportamiento reciente semana a semana para detectar cambios de tendencia en etapas tempranas.',
-    'cierre mensual':
-        'Consolida resultados del periodo mensual para evaluar desempeño, desviaciones y cumplimiento de objetivos.',
-    'proyeccion operativa':
-        'Estimación de ingresos, gastos y resultado neto en el horizonte seleccionado con base en comportamiento histórico.',
-    'tabla de resultados':
-        'Desglose tabular de métricas y variaciones para análisis puntual, validación y comparación entre periodos.',
-    'ingresos totales':
-        'Presenta el acumulado de ingresos del periodo seleccionado y su evolución para evaluar crecimiento comercial.',
-    'gastos totales':
-        'Presenta el acumulado de egresos del periodo seleccionado para controlar consumo y disciplina presupuestal.',
-    'acciones rápidas':
-        'Atajos para ejecutar tareas frecuentes sin cambiar de pantalla y acelerar la operación diaria.',
-    'acciones rapidas':
-        'Atajos para ejecutar tareas frecuentes sin cambiar de pantalla y acelerar la operación diaria.',
-    'cotizaciones prioritarias':
-        'Lista oportunidades que requieren atención inmediata por monto, antigüedad o estado comercial.',
-    'top productos por utilidad':
-        'Ranking de productos que más contribuyen a la utilidad para orientar estrategia comercial y de margen.',
-    'rentabilidad por cliente':
-        'Compara utilidad por cliente para identificar cuentas más valiosas y oportunidades de mejora.',
-    'concentracion de ingresos':
-        'Mide dependencia de pocos clientes o líneas de negocio para gestionar riesgo de concentración.',
-    'ultimos ingresos':
-        'Registro reciente de ingresos para verificar captura, origen y comportamiento inmediato del flujo.',
-    'ultimos gastos':
-        'Registro reciente de gastos para revisar salidas de efectivo y detectar variaciones atípicas.',
-    'cotizaciones aprobadas con utilidad':
-        'Monitorea cotizaciones confirmadas con margen positivo para evaluar calidad del cierre comercial.',
-    'previsualizacion pdf':
-        'Muestra una vista previa del documento para validar diseño, estructura y legibilidad antes de compartir.',
-    'clientes':
-        'Gestiona el catálogo de clientes con su información comercial para cotizar y analizar desempeño por cuenta.',
-    'proveedores':
-        'Administra proveedores y condiciones para mejorar compras, costos y abastecimiento.',
-    'productos':
-        'Organiza productos, precios y atributos que se usan en cotizaciones y análisis de rentabilidad.',
-    'materiales':
-        'Controla materiales, costos y unidades para estimaciones y cálculo preciso de propuestas.',
-    'cotizaciones':
-        'Da seguimiento al ciclo comercial de cada propuesta desde creación hasta aprobación o cierre.',
-    'ingresos':
-        'Registra entradas de dinero y su clasificación para medir salud financiera y flujo de caja.',
-    'gastos':
-        'Registra salidas de dinero, categorías y recurrencia para mantener control del costo operativo.',
-    'analítica':
-        'Consolida métricas históricas y proyecciones para decisiones basadas en datos.',
+    'general settings':
+        'Set the look of your documents: template, page size, fonts, colors and layout rules.',
+    'cliente': 'Choose which customer details appear on the PDF.',
+    'document design':
+        'Visual identity and PDF layout settings, so every estimate and invoice looks consistent.',
+    'apariencia': 'Configure the app theme.',
+    'danger zone':
+        'Irreversible actions. Review carefully before confirming anything here.',
+    'company details':
+        'Legal, tax and contact details used on your estimates and invoices.',
+    'document defaults': 'Default text used on new estimates and invoices.',
+    'localization': 'Set your time zone, date format and currency.',
+    'taxes': 'Manage the sales tax rates applied to estimates and invoices.',
+    'account summary': 'Account overview and company status.',
+    'current activity':
+        'How many customers, products, materials and documents you have. No usage limits.',
+    'key indicators': 'Key financial health metrics at a glance.',
+    'linked expense impact': 'Links expenses with the income they produced.',
+    'scenarios and interpretation':
+        'Compares conservative, base and growth scenarios.',
+    'weekly pulse': 'Week-by-week trend to catch changes early.',
+    'monthly close': 'Monthly results at a glance.',
+    'operating projection':
+        'Projected income, expenses and net result for the selected horizon, based on history.',
+    'results table': 'Metrics and changes by period.',
+    'total income': 'Total income for the selected period and how it changed.',
+    'total expenses': 'Total expenses for the selected period.',
+    'quick actions': 'Shortcuts for common tasks.',
+    'priority estimates':
+        'Estimates that need attention because of amount, age or status.',
+    'top products by profit': 'Products that contribute the most profit.',
+    'profit by customer':
+        'Compares profit by customer to find your most valuable accounts.',
+    'income concentration': 'Shows how much you depend on a few customers.',
+    'latest income': 'Recent income.',
+    'latest expenses': 'Recent expenses.',
+    'profitable accepted estimates':
+        'Accepted estimates with a positive margin.',
+    'pdf preview': 'Preview the document before sharing it.',
+    'customers':
+        'Manage customers, billing and shipping addresses, payment terms and tax exemptions.',
+    'vendors': 'Manage vendors, W-9 details and 1099 eligibility.',
+    'products':
+        'Products and services with prices, SKUs and taxability for estimates and invoices.',
+    'materials':
+        'Track materials, costs and units to price your work accurately.',
+    'estimates': 'Follow each estimate from draft to acceptance.',
+    'income entries': 'Payments received and other income, by category.',
+    'expense entries':
+        'Business expenses by Schedule C category, vendor and payment method.',
+    'analytics': 'Historical metrics and projections in one place.',
   };
   return helpByTitle[normalized];
 }
@@ -1725,18 +1956,10 @@ class ContainerHelpTooltip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: trText(message),
-      child: Container(
-        width: 26,
-        height: 26,
-        decoration: BoxDecoration(
-          color: AppColors.muted,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          Icons.question_mark_rounded,
-          size: 14,
-          color: AppColors.textSecondary,
-        ),
+      child: Icon(
+        Icons.help_outline_rounded,
+        size: 18,
+        color: AppColors.textMuted,
       ),
     );
   }
@@ -1768,47 +1991,34 @@ class SectionCard extends StatelessWidget {
     Widget header() => Row(
       children: [
         if (titleIcon != null) ...[
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: AppColors.muted,
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(
-                color: AppColors.border.withValues(alpha: 0.6),
-              ),
-            ),
-            child: Icon(titleIcon, size: 15, color: AppColors.textPrimary),
-          ),
-          SizedBox(width: 12),
+          Icon(titleIcon, size: 20, color: AppColors.primary),
+          SizedBox(width: 10),
         ],
         Expanded(
           child: Text(
             trText(title!),
             style: TextStyle(
               fontWeight: FontWeight.w600,
-              fontSize: 17,
-              letterSpacing: -0.2,
+              fontSize: 19,
+              letterSpacing: -0.3,
               color: AppColors.textPrimary,
             ),
           ),
         ),
         if (trailing != null) ...[
-          trailing!,
+          SizedBox(width: 8),
+          Flexible(
+            child: Align(alignment: Alignment.centerRight, child: trailing!),
+          ),
           if (helpText != null) SizedBox(width: 8),
         ],
         if (helpText != null) ContainerHelpTooltip(message: helpText),
       ],
     );
 
-    return CotimaxEntrance(
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.container,
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-          border: Border.all(color: AppColors.border),
-          boxShadow: AppColors.softShadow,
-        ),
+    return AppEntrance(
+      offset: 12,
+      child: _HoverSurface(
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
           child: hasHeaderDivider
@@ -1816,24 +2026,62 @@ class SectionCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Padding(
-                      padding: EdgeInsets.fromLTRB(20, 16, 20, 16),
+                      padding: EdgeInsets.fromLTRB(24, 22, 24, 18),
                       child: header(),
                     ),
                     Container(height: 1, color: AppColors.border),
-                    Padding(padding: EdgeInsets.all(20), child: child),
+                    Padding(padding: EdgeInsets.all(24), child: child),
                   ],
                 )
               : Padding(
-                  padding: EdgeInsets.all(20),
+                  padding: EdgeInsets.all(24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (title != null) ...[header(), SizedBox(height: 16)],
+                      if (title != null) ...[header(), SizedBox(height: 18)],
                       child,
                     ],
                   ),
                 ),
         ),
+      ),
+    );
+  }
+}
+
+/// White card surface whose hairline darkens softly on hover.
+class _HoverSurface extends StatefulWidget {
+  const _HoverSurface({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_HoverSurface> createState() => _HoverSurfaceState();
+}
+
+class _HoverSurfaceState extends State<_HoverSurface> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          color: AppColors.container,
+          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
+          border: Border.all(
+            color: _hovered
+                ? (AppColors.isDark
+                      ? AppColors.mutedStrong
+                      : const Color(0xFFD2D2D2))
+                : AppColors.border,
+          ),
+        ),
+        child: widget.child,
       ),
     );
   }
@@ -1854,24 +2102,13 @@ class MusePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (background, borderColor) = switch (tone) {
-      MusePanelTone.neutral => (AppColors.muted, AppColors.border),
-      MusePanelTone.success => (
-        AppColors.successSoft,
-        AppColors.success.withValues(alpha: 0.18),
-      ),
-      MusePanelTone.error => (
-        AppColors.errorSoft,
-        AppColors.error.withValues(alpha: 0.18),
-      ),
-    };
+    // Flat gray note: no tinted fills and no borders, whatever the tone.
     return Container(
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor),
+        color: AppColors.isDark ? AppColors.muted : const Color(0xFFF2F2F2),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: child,
     );
@@ -1881,8 +2118,8 @@ class MusePanel extends StatelessWidget {
 enum MusePanelTone { neutral, success, error }
 
 /// iOS-style switch with the smooth native Cupertino spring animation.
-class CotimaxSwitch extends StatelessWidget {
-  const CotimaxSwitch({required this.value, this.onChanged, super.key});
+class AppSwitch extends StatelessWidget {
+  const AppSwitch({required this.value, this.onChanged, super.key});
 
   final bool value;
   final ValueChanged<bool>? onChanged;
@@ -1902,8 +2139,8 @@ class CotimaxSwitch extends StatelessWidget {
 }
 
 /// Pill-shaped tab (Muse settings list / segmented selection).
-class CotimaxTabPill extends StatelessWidget {
-  const CotimaxTabPill({
+class AppTabPill extends StatelessWidget {
+  const AppTabPill({
     required this.label,
     required this.selected,
     this.onTap,
@@ -1923,17 +2160,14 @@ class CotimaxTabPill extends StatelessWidget {
       child: InkWell(
         hoverDuration: const Duration(milliseconds: 240),
         onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(10),
         child: AnimatedContainer(
           duration: _microInteractionDuration,
           curve: _microInteractionCurve,
           padding: EdgeInsets.symmetric(horizontal: 16, vertical: 9),
           decoration: BoxDecoration(
-            color: selected ? AppColors.container : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: selected ? AppColors.border : Colors.transparent,
-            ),
+            color: selected ? AppColors.onInk : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -1942,9 +2176,7 @@ class CotimaxTabPill extends StatelessWidget {
                 Icon(
                   icon,
                   size: 17,
-                  color: selected
-                      ? AppColors.textPrimary
-                      : AppColors.textSecondary,
+                  color: selected ? AppColors.ink : AppColors.onInk,
                 ),
                 SizedBox(width: 8),
               ],
@@ -1952,8 +2184,8 @@ class CotimaxTabPill extends StatelessWidget {
                 trText(label),
                 style: TextStyle(
                   color: selected
-                      ? AppColors.textPrimary
-                      : AppColors.textSecondary,
+                      ? AppColors.ink
+                      : AppColors.onInk.withValues(alpha: 0.85),
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                   fontSize: 14,
                 ),
@@ -1966,24 +2198,88 @@ class CotimaxTabPill extends StatelessWidget {
   }
 }
 
-/// Muted track that hosts [CotimaxTabPill]s (Muse "Available / Connected").
-class CotimaxTabTrack extends StatelessWidget {
-  const CotimaxTabTrack({required this.children, super.key});
+/// Muted track that hosts [AppTabPill]s (Muse "Available / Connected").
+/// Dark tab track. On narrow screens it scrolls sideways and fades the edge
+/// that has more tabs, so a cut-off tab reads as "swipe for more".
+class AppTabTrack extends StatefulWidget {
+  const AppTabTrack({required this.children, super.key});
 
   final List<Widget> children;
 
   @override
+  State<AppTabTrack> createState() => _AppTabTrackState();
+}
+
+class _AppTabTrackState extends State<AppTabTrack> {
+  final _controller = ScrollController();
+  bool _moreLeft = false;
+  bool _moreRight = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_update);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _update());
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _update() {
+    if (!mounted || !_controller.hasClients) return;
+    final p = _controller.position;
+    final left = p.pixels > 1;
+    final right = p.pixels < p.maxScrollExtent - 1;
+    if (left != _moreLeft || right != _moreRight) {
+      setState(() {
+        _moreLeft = left;
+        _moreRight = right;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final track = NotificationListener<ScrollMetricsNotification>(
+      onNotification: (_) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _update());
+        return false;
+      },
+      child: SingleChildScrollView(
+        controller: _controller,
+        scrollDirection: Axis.horizontal,
+        child: Row(mainAxisSize: MainAxisSize.min, children: widget.children),
+      ),
+    );
     return Container(
       padding: EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: AppColors.muted,
-        borderRadius: BorderRadius.circular(999),
+        color: AppColors.ink,
+        borderRadius: BorderRadius.circular(14),
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(mainAxisSize: MainAxisSize.min, children: children),
-      ),
+      child: (!_moreLeft && !_moreRight)
+          ? track
+          : ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (rect) => LinearGradient(
+                colors: [
+                  _moreLeft ? Colors.transparent : Colors.black,
+                  Colors.black,
+                  Colors.black,
+                  _moreRight ? Colors.transparent : Colors.black,
+                ],
+                stops: [
+                  0,
+                  (28 / rect.width).clamp(0.0, 0.5),
+                  1 - (28 / rect.width).clamp(0.0, 0.5),
+                  1,
+                ],
+              ).createShader(rect),
+              child: track,
+            ),
     );
   }
 }
@@ -2045,10 +2341,7 @@ class SearchField extends StatelessWidget {
         enabledBorder: pill,
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(999),
-          borderSide: BorderSide(
-            color: AppColors.primary.withValues(alpha: 0.5),
-            width: 1.4,
-          ),
+          borderSide: BorderSide(color: AppColors.ink, width: 1.5),
         ),
       ),
     );
@@ -2066,17 +2359,46 @@ class FilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: AppSpacing.sm,
-      runSpacing: AppSpacing.sm,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: children,
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth >= 600 || !box.hasBoundedWidth) {
+          return Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: children,
+          );
+        }
+        // Phones: search takes the full row, fixed-width filters share rows
+        // two by two, and buttons/chips keep their natural size.
+        final half = ((box.maxWidth - AppSpacing.sm) / 2).floorToDouble();
+        final sized = [
+          for (final child in children)
+            if (child is SizedBox && child.width != null)
+              SizedBox(
+                key: child.key,
+                width: child.child is SearchField || child.width! >= 280
+                    ? box.maxWidth
+                    : half,
+                height: child.height,
+                child: child.child,
+              )
+            else
+              child,
+        ];
+        return Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          crossAxisAlignment: WrapCrossAlignment.end,
+          children: sized,
+        );
+      },
     );
   }
 }
 
 class InlineEmptyMessage extends StatelessWidget {
-  InlineEmptyMessage({this.message = 'No hay datos que mostrar.', super.key});
+  InlineEmptyMessage({this.message = 'No data to display.', super.key});
 
   final String message;
 
@@ -2106,7 +2428,7 @@ class EmptyFieldState extends StatelessWidget {
     required this.message,
     required this.buttonLabel,
     required this.onPressed,
-    this.hintText = 'No hay datos.',
+    this.hintText = 'No data.',
     super.key,
   });
 
@@ -2125,6 +2447,7 @@ class EmptyFieldState extends StatelessWidget {
           decoration: InputDecoration(
             hintText: trText(hintText),
             helperText: trText(message),
+            helperMaxLines: 3,
           ),
         ),
         SizedBox(height: 8),
@@ -2162,7 +2485,11 @@ class EmptyStateWidget extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _MuseEmptyIcon(icon: Icons.inbox_outlined),
+                AppPopIn(
+                  child: AppFloat(
+                    child: _MuseEmptyIcon(icon: Icons.inbox_outlined),
+                  ),
+                ),
                 SizedBox(height: 20),
                 Text(
                   trText(title),
@@ -2202,17 +2529,7 @@ class _MuseEmptyIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 76,
-      height: 76,
-      decoration: BoxDecoration(
-        color: AppColors.container,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppColors.softShadow,
-      ),
-      child: Icon(icon, size: 32, color: color ?? AppColors.textSecondary),
-    );
+    return Icon(icon, size: 40, color: color ?? AppColors.primary);
   }
 }
 
@@ -2246,7 +2563,7 @@ class ErrorStateWidget extends StatelessWidget {
                 ),
                 SizedBox(height: 20),
                 Text(
-                  trText('Ocurrio un error'),
+                  trText('An error occurred'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
@@ -2282,7 +2599,7 @@ class ErrorStateWidget extends StatelessWidget {
                 OutlinedButton.icon(
                   onPressed: onRetry,
                   icon: Icon(Icons.refresh_rounded, size: 18),
-                  label: Text(trText('Reintentar')),
+                  label: Text(trText('Retry')),
                 ),
               ],
             ),
@@ -2520,7 +2837,9 @@ class _ConfirmDialogState extends State<ConfirmDialog> {
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            trText('Revisando relaciones antes de eliminar...'),
+                            trText(
+                              'Checking linked records before deleting...',
+                            ),
                           ),
                         ),
                       ],
@@ -2535,7 +2854,7 @@ class _ConfirmDialogState extends State<ConfirmDialog> {
           onPressed: _isSubmitting
               ? null
               : () => Navigator.of(context).pop(false),
-          child: Text(trText('Cancelar')),
+          child: Text(trText('Cancel')),
         ),
         ElevatedButton(
           onPressed: _isLoadingDependencies ? null : _handleConfirm,
@@ -2545,7 +2864,7 @@ class _ConfirmDialogState extends State<ConfirmDialog> {
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : Text(trText('Confirmar')),
+              : Text(trText('Confirm')),
         ),
       ],
     );
@@ -2562,23 +2881,89 @@ Future<bool> showDeleteConfirmation(
   List<String> dependencyIds = const <String>[],
 }) async {
   final translatedEntityLabel = trText(entityLabel);
-  final confirmed = await showCotimaxDialog<bool>(
+  final confirmed = await showAppDialog<bool>(
     context: context,
     builder: (_) => ConfirmDialog(
-      title:
-          title ?? tr('Eliminar $entityLabel', 'Delete $translatedEntityLabel'),
+      title: title ?? 'Delete $translatedEntityLabel',
       message:
           message ??
-          tr(
-            '¿Estás seguro que quieres eliminar este $entityLabel?',
-            'Are you sure you want to delete this $translatedEntityLabel?',
-          ),
+          'Are you sure you want to delete this $translatedEntityLabel?',
       onConfirmAsync: onConfirmAsync,
       dependencyEntityType: dependencyEntityType,
       dependencyIds: dependencyIds,
     ),
   );
   return confirmed ?? false;
+}
+
+/// Two form fields side by side; stacked on phones so neither gets cramped.
+class ResponsiveFieldPair extends StatelessWidget {
+  const ResponsiveFieldPair({
+    required this.first,
+    required this.second,
+    this.breakpoint = 420,
+    super.key,
+  });
+
+  final Widget first;
+  final Widget second;
+  final double breakpoint;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth < breakpoint) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [first, const SizedBox(height: 12), second],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: first),
+            const SizedBox(width: 12),
+            Expanded(child: second),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Cancel + primary action at the bottom of a form. Right-aligned on wide
+/// screens; on phones both buttons share the full width.
+class FormFooterActions extends StatelessWidget {
+  const FormFooterActions({
+    required this.cancel,
+    required this.primary,
+    super.key,
+  });
+
+  final Widget cancel;
+  final Widget primary;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth < 480) {
+          return Row(
+            children: [
+              Expanded(child: SizedBox(height: 48, child: cancel)),
+              const SizedBox(width: 10),
+              Expanded(flex: 2, child: SizedBox(height: 48, child: primary)),
+            ],
+          );
+        }
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [cancel, const SizedBox(width: 10), primary],
+        );
+      },
+    );
+  }
 }
 
 class ModalBase extends StatelessWidget {
@@ -2602,35 +2987,50 @@ class ModalBase extends StatelessWidget {
         : size.height * 0.82;
     final maxWidth = size.width * 0.94;
     final minWidth = size.width < 1200 ? size.width * 0.9 : size.width * 0.84;
+    // Phones: the form takes the whole screen.
+    final phone = size.width < 600;
     return Dialog(
-      insetPadding: EdgeInsets.all(16),
+      insetPadding: phone ? EdgeInsets.zero : EdgeInsets.all(16),
       backgroundColor: AppColors.container,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppSpacing.dialogRadius),
+        borderRadius: BorderRadius.circular(
+          phone ? 0 : AppSpacing.dialogRadius,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minWidth: minWidth.clamp(340.0, 1240.0).toDouble(),
-          maxWidth: maxWidth.clamp(980.0, 1480.0).toDouble(),
-          minHeight: minHeight.clamp(420.0, 980.0).toDouble(),
-          maxHeight: maxHeight,
-        ),
+        constraints: phone
+            ? BoxConstraints.tight(size)
+            : BoxConstraints(
+                minWidth: minWidth.clamp(340.0, 1240.0).toDouble(),
+                maxWidth: maxWidth.clamp(980.0, 1480.0).toDouble(),
+                minHeight: minHeight.clamp(420.0, 980.0).toDouble(),
+                maxHeight: maxHeight,
+              ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(28, 22, 18, 16),
+              padding: phone
+                  ? EdgeInsets.fromLTRB(
+                      16,
+                      12 + MediaQuery.paddingOf(context).top,
+                      8,
+                      12,
+                    )
+                  : EdgeInsets.fromLTRB(28, 22, 18, 16),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
                       trText(title),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        fontSize: 28,
+                        fontSize: phone ? 22 : 28,
                         letterSpacing: -0.4,
                         color: AppColors.textPrimary,
                       ),
@@ -2642,7 +3042,7 @@ class ModalBase extends StatelessWidget {
                       icon: Icons.close_rounded,
                       size: 38,
                       iconSize: 19,
-                      baseColor: AppColors.muted,
+                      baseColor: Colors.transparent,
                       hoverColor: AppColors.hover,
                       baseIconColor: AppColors.textPrimary,
                       hoverIconColor: AppColors.textPrimary,
@@ -2653,7 +3053,14 @@ class ModalBase extends StatelessWidget {
             Container(height: 1, color: AppColors.border),
             Expanded(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(28, 20, 28, 24),
+                padding: phone
+                    ? EdgeInsets.fromLTRB(
+                        16,
+                        14,
+                        16,
+                        12 + MediaQuery.paddingOf(context).bottom,
+                      )
+                    : EdgeInsets.fromLTRB(28, 20, 28, 24),
                 child: FocusTraversalGroup(
                   policy: WidgetOrderTraversalPolicy(),
                   child: SizedBox.expand(child: child),
@@ -2716,7 +3123,7 @@ class FormFieldWrapper extends StatelessWidget {
 class CurrencyInput extends StatelessWidget {
   CurrencyInput({
     required this.controller,
-    this.label = 'Monto',
+    this.label = 'Amount',
     this.focusNode,
     this.textInputAction,
     this.onSubmitted,
@@ -2776,16 +3183,14 @@ class DatePickerField extends StatelessWidget {
         onTap: onTap,
         child: InputDecorator(
           decoration: InputDecoration(),
-          child: Text(
-            DateFormat('dd/MM/yyyy', currentIntlLocale()).format(value),
-          ),
+          child: Text(formatAppDate(value)),
         ),
       ),
     );
   }
 }
 
-Future<DateTime?> showCotimaxDatePicker({
+Future<DateTime?> showAppDatePicker({
   required BuildContext context,
   required DateTime initialDate,
   required DateTime firstDate,
@@ -2818,7 +3223,7 @@ Future<DateTime?> showCotimaxDatePicker({
             borderRadius: BorderRadius.circular(20),
             side: BorderSide(color: scheme.outline.withValues(alpha: 0.65)),
           ),
-          headerBackgroundColor: scheme.primary.withValues(alpha: 0.10),
+          headerBackgroundColor: scheme.surface,
           headerForegroundColor: scheme.onSurface,
           dayForegroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.selected)) {
@@ -2874,7 +3279,7 @@ class SelectField<T> extends StatelessWidget {
   final List<T> options;
   final ValueChanged<T?>? onChanged;
 
-  /// Etiqueta visible de cada opción. Por defecto, el nombre de enum o el texto.
+  /// Visible label of each option. Defaults to the enum name or the text.
   final String Function(T option)? labelOf;
 
   String _label(T option) {
@@ -2885,81 +3290,63 @@ class SelectField<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Si la opción seleccionada ya no existe (p. ej. se borró un cliente),
-    // se muestra la primera en lugar de romper el dropdown.
+    // If the selected option no longer exists (e.g. a customer was deleted),
+    // show the first one instead of breaking the dropdown.
     final effectiveValue = options.contains(value)
         ? value
         : (options.isEmpty ? null : options.first);
     return FormFieldWrapper(
       label: label,
-      child: DropdownButtonFormField<T>(
-        key: ValueKey('select-$label-$effectiveValue-${options.length}'),
-        initialValue: effectiveValue,
-        isExpanded: true,
-        menuMaxHeight: 320,
-        borderRadius: cotimaxMenuBorderRadius,
-        dropdownColor: AppColors.muted,
-        elevation: 0,
-        icon: cotimaxDropdownIcon,
-        style: cotimaxDropdownTextStyle,
-        decoration: cotimaxDropdownDecoration(),
-        items: options
-            .map(
-              (option) => DropdownMenuItem<T>(
-                value: option,
-                child: Text(
-                  _label(option),
-                  overflow: TextOverflow.ellipsis,
-                  style: cotimaxDropdownTextStyle,
-                ),
-              ),
-            )
-            .toList(),
-        onChanged: onChanged,
+      child: AppSearchableDropdown<T>(
+        value: effectiveValue,
+        options: options,
+        labelOf: _label,
+        searchable: options.length > 7,
+        onChanged: onChanged == null ? null : (v) => onChanged!(v),
       ),
     );
   }
 }
 
-/// Opciones estándar del filtro de fecha en listados.
-const String dateFilterAll = 'Todas las fechas';
+/// Standard date filter options for lists.
+const String dateFilterAll = 'All dates';
 const List<String> dateFilterOptions = [
   dateFilterAll,
-  'Hoy',
-  'Últimos 7 días',
-  'Últimos 30 días',
-  'Últimos 60 días',
-  'Últimos 90 días',
-  'Este mes',
-  'Este año',
+  'Today',
+  'Last 7 days',
+  'Last 30 days',
+  'Last 60 days',
+  'Last 90 days',
+  'This month',
+  'This year',
 ];
 
-/// true si [date] cae dentro del rango elegido en [option].
+/// True when [date] falls inside the range picked in [option].
 bool matchesDateFilter(DateTime date, String option) {
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
   final day = DateTime(date.year, date.month, date.day);
   switch (option) {
-    case 'Hoy':
+    case 'Today':
       return day == today;
-    case 'Últimos 7 días':
+    case 'Last 7 days':
       return !day.isBefore(today.subtract(Duration(days: 6)));
-    case 'Últimos 30 días':
+    case 'Last 30 days':
       return !day.isBefore(today.subtract(Duration(days: 29)));
-    case 'Últimos 60 días':
+    case 'Last 60 days':
       return !day.isBefore(today.subtract(Duration(days: 59)));
-    case 'Últimos 90 días':
+    case 'Last 90 days':
       return !day.isBefore(today.subtract(Duration(days: 89)));
-    case 'Este mes':
+    case 'This month':
       return day.year == today.year && day.month == today.month;
-    case 'Este año':
+    case 'This year':
       return day.year == today.year;
     default:
       return true;
   }
 }
 
-/// Valor centinela "sin filtro" para selects con opciones dinámicas (ids).
+/// "No filter" sentinel for selects with dynamic options (ids).
 const String filterAllId = '__todos__';
 
 class MultiSelectField extends StatelessWidget {
@@ -2998,42 +3385,41 @@ class MultiSelectField extends StatelessWidget {
 class StatusBadge extends StatelessWidget {
   StatusBadge({required this.status, super.key});
 
-  final QuoteStatus status;
+  final DocumentStatus status;
 
   @override
   Widget build(BuildContext context) {
-    final map = {
-      QuoteStatus.borrador: (AppColors.textSecondary, 'Borrador'),
-      QuoteStatus.enviada: (AppColors.primary, 'Enviada'),
-      QuoteStatus.aprobada: (AppColors.success, 'Aprobada'),
-      QuoteStatus.pagada: (AppColors.success, 'Pagada'),
-      QuoteStatus.rechazada: (AppColors.error, 'Rechazada'),
-    };
-    final style = map[status]!;
+    final style = (documentStatusColor(status), status.label);
 
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: status == QuoteStatus.borrador
-            ? AppColors.muted
-            : style.$1.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(999),
-      ),
+      padding: EdgeInsets.zero,
+      decoration: BoxDecoration(color: Colors.transparent),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(color: style.$1, shape: BoxShape.circle),
+          AppPopIn(
+            trigger: status,
+            child: AnimatedContainer(
+              duration: _microInteractionDuration,
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(
+                color: style.$1,
+                borderRadius: BorderRadius.circular(1.5),
+              ),
+            ),
           ),
-          SizedBox(width: 6),
-          Text(
-            trText(style.$2),
-            style: TextStyle(
-              color: style.$1,
-              fontWeight: FontWeight.w600,
-              fontSize: 12,
+          SizedBox(width: 7),
+          Flexible(
+            child: Text(
+              trText(style.$2),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w500,
+                fontSize: 12.5,
+              ),
             ),
           ),
         ],
@@ -3050,13 +3436,13 @@ class PdfPreviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SectionCard(
-      title: 'Previsualizacion PDF',
+      title: 'PDF preview',
       child: SizedBox(
         height: 230,
         child: MusePanel(
           child: Center(
             child: Text(
-              'Documento $folio',
+              'Document $folio',
               style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
             ),
           ),
@@ -3092,7 +3478,7 @@ class RowActionMenu extends StatelessWidget {
     return PopupMenuButton<String>(
       itemBuilder: (_) => actions,
       onSelected: onSelected,
-      tooltip: 'Más acciones',
+      tooltip: 'More actions',
       padding: EdgeInsets.zero,
       position: PopupMenuPosition.under,
       offset: Offset(0, 6),
@@ -3143,7 +3529,7 @@ class PaginationWidget extends StatelessWidget {
             borderRadius: BorderRadius.circular(999),
           ),
           child: Text(
-            '${trText('Página')} $page / $totalPages',
+            '${trText('Page')} $page / $totalPages',
             style: TextStyle(
               fontWeight: FontWeight.w500,
               fontSize: 13,
@@ -3164,15 +3550,15 @@ class PaginationWidget extends StatelessWidget {
   }
 }
 
-class CotimaxDataTable extends StatelessWidget {
-  CotimaxDataTable({
+class AppDataTable extends StatelessWidget {
+  AppDataTable({
     required this.columns,
     required this.rows,
     this.title,
     this.trailing,
     this.toolbar,
-    this.emptyTitle = 'Sin registros para mostrar.',
-    this.emptySubtitle = 'Ajusta el rango o agrega datos para ver actividad.',
+    this.emptyTitle = 'No records to display.',
+    this.emptySubtitle = 'Adjust the range or add data to see activity.',
     super.key,
   });
 
@@ -3184,8 +3570,49 @@ class CotimaxDataTable extends StatelessWidget {
   final String emptyTitle;
   final String emptySubtitle;
 
+  /// Phones show one card per row once the table has more than three data
+  /// columns (small summary tables still fit as a table).
+  bool get _useCards =>
+      columns
+          .where((c) => !_isCheckboxColumn(c) && !_isActionsColumn(c))
+          .length >
+      3;
+
   @override
   Widget build(BuildContext context) {
+    // Phones: the row cards stand on their own, without the outer card.
+    if (rows.isNotEmpty &&
+        _useCards &&
+        MediaQuery.sizeOf(context).width < 600) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title != null || trailing != null) ...[
+            Row(
+              children: [
+                if (title != null)
+                  Expanded(
+                    child: Text(
+                      trText(title!),
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  )
+                else
+                  const Spacer(),
+                if (trailing != null) trailing!,
+              ],
+            ),
+            SizedBox(height: 12),
+          ],
+          if (toolbar != null) ...[toolbar!, SizedBox(height: 12)],
+          _MobileTableCards(columns: columns, rows: rows),
+        ],
+      );
+    }
     return SectionCard(
       title: title,
       trailing: trailing,
@@ -3198,22 +3625,38 @@ class CotimaxDataTable extends StatelessWidget {
           else
             LayoutBuilder(
               builder: (context, constraints) {
+                if (constraints.maxWidth < 600 && _useCards) {
+                  return _MobileTableCards(columns: columns, rows: rows);
+                }
                 final columnCount = columns.isEmpty ? 1 : columns.length;
                 const horizontalMargin = 10.0;
                 const columnSpacing = 14.0;
                 final availableWidth =
                     constraints.maxWidth - (horizontalMargin * 2);
-                final baseCellWidth =
-                    ((availableWidth - (columnSpacing * (columnCount - 1))) /
-                            columnCount)
-                        .clamp(84.0, 180.0)
-                        .toDouble();
+                final cellsWidth =
+                    availableWidth - (columnSpacing * (columnCount - 1));
+                // Narrow summary tables: the name column gets more room and
+                // the value columns share the rest.
+                final narrow = constraints.maxWidth < 600 && columnCount >= 2;
+                final firstCellWidth = narrow
+                    ? (cellsWidth * 0.42).clamp(96.0, 220.0).toDouble()
+                    : null;
+                final baseCellWidth = narrow
+                    ? ((cellsWidth - firstCellWidth!) / (columnCount - 1))
+                          .clamp(56.0, 180.0)
+                          .toDouble()
+                    : (cellsWidth / columnCount).clamp(84.0, 180.0).toDouble();
                 final normalizedRows = rows
+                    .asMap()
+                    .entries
                     .map(
-                      (row) => _normalizeDataRow(
-                        row,
+                      (e) => _normalizeDataRow(
+                        e.value,
+                        rowIndex: e.key,
                         columnCount: columnCount,
                         baseCellWidth: baseCellWidth,
+                        firstCellWidth: firstCellWidth,
+                        lastIsActions: _isActionsColumn(columns.last),
                       ),
                     )
                     .toList(growable: false);
@@ -3228,6 +3671,9 @@ class CotimaxDataTable extends StatelessWidget {
                       ),
                       child: DataTable(
                         headingRowHeight: 44,
+                        // Rows open on tap; selection uses the explicit
+                        // checkbox column, so no automatic one.
+                        showCheckboxColumn: false,
                         columns: columns,
                         rows: normalizedRows,
                         horizontalMargin: horizontalMargin,
@@ -3245,17 +3691,207 @@ class CotimaxDataTable extends StatelessWidget {
   }
 }
 
+String _columnLabel(DataColumn column) {
+  final label = column.label;
+  if (label is Text) return label.data ?? '';
+  return '';
+}
+
+bool _isCheckboxColumn(DataColumn column) => column.label is Checkbox;
+
+bool _isActionsColumn(DataColumn column) {
+  final label = _columnLabel(column).trim().toLowerCase();
+  return label == 'actions' || label == trText('Actions').toLowerCase();
+}
+
+/// Phone layout of [AppDataTable]: one card per row. The first data column
+/// is the card title, the checkbox and actions sit in its header and the
+/// other columns become label/value pairs in two columns.
+class _MobileTableCards extends StatelessWidget {
+  const _MobileTableCards({required this.columns, required this.rows});
+
+  final List<DataColumn> columns;
+  final List<DataRow> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final checkboxIndex = columns.indexWhere(_isCheckboxColumn);
+    final actionsIndex = columns.lastIndexWhere(_isActionsColumn);
+    final titleIndex = List.generate(columns.length, (i) => i).firstWhere(
+      (i) => i != checkboxIndex && i != actionsIndex,
+      orElse: () => 0,
+    );
+    final selectAll = checkboxIndex >= 0
+        ? columns[checkboxIndex].label as Checkbox
+        : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (selectAll != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              children: [
+                selectAll,
+                const SizedBox(width: 4),
+                Text(
+                  trText('Select all'),
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        for (var r = 0; r < rows.length; r++) ...[
+          if (r > 0) const SizedBox(height: 10),
+          AppStaggered(
+            index: r,
+            step: const Duration(milliseconds: 35),
+            duration: const Duration(milliseconds: 360),
+            offset: const Offset(0, 8),
+            child: _card(
+              rows[r],
+              checkboxIndex: checkboxIndex,
+              actionsIndex: actionsIndex,
+              titleIndex: titleIndex,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _card(
+    DataRow row, {
+    required int checkboxIndex,
+    required int actionsIndex,
+    required int titleIndex,
+  }) {
+    final cells = row.cells;
+    Widget? cellAt(int i) => i >= 0 && i < cells.length ? cells[i].child : null;
+    final fields = <int>[
+      for (var i = 0; i < cells.length && i < columns.length; i++)
+        if (i != checkboxIndex && i != actionsIndex && i != titleIndex) i,
+    ];
+    final onTap = row.onSelectChanged == null
+        ? null
+        : () => row.onSelectChanged!(!row.selected);
+
+    return Material(
+      color: row.selected ? AppColors.hover : AppColors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        onLongPress: row.onLongPress,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 6, 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  if (cellAt(checkboxIndex) != null) ...[
+                    SizedBox(width: 36, child: cellAt(checkboxIndex)),
+                    const SizedBox(width: 4),
+                  ] else
+                    const SizedBox(width: 4),
+                  Expanded(
+                    child: DefaultTextStyle.merge(
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: cellAt(titleIndex) ?? const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                  if (cellAt(actionsIndex) != null) cellAt(actionsIndex)!,
+                ],
+              ),
+              if (fields.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, right: 6),
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final half = ((box.maxWidth - 14) / 2).floorToDouble();
+                      return Wrap(
+                        spacing: 14,
+                        runSpacing: 10,
+                        children: [
+                          for (final i in fields)
+                            SizedBox(
+                              width: half,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _columnLabel(columns[i]),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: AppColors.textMuted,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  DefaultTextStyle.merge(
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 13.5),
+                                    child: cells[i].child,
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 DataRow _normalizeDataRow(
   DataRow row, {
+  required int rowIndex,
   required int columnCount,
   required double baseCellWidth,
+  double? firstCellWidth,
+  bool lastIsActions = true,
 }) {
   return DataRow(
     key: row.key,
     selected: row.selected,
     onSelectChanged: row.onSelectChanged,
     onLongPress: row.onLongPress,
-    color: row.color,
+    color:
+        row.color ??
+        WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.hovered) ? AppColors.hover : null,
+        ),
     mouseCursor: row.mouseCursor,
     cells: row.cells
         .asMap()
@@ -3263,9 +3899,12 @@ DataRow _normalizeDataRow(
         .map(
           (entry) => _normalizeDataCell(
             entry.value,
+            rowIndex: rowIndex,
             columnIndex: entry.key,
             columnCount: columnCount,
             baseCellWidth: baseCellWidth,
+            firstCellWidth: firstCellWidth,
+            lastIsActions: lastIsActions,
           ),
         )
         .toList(growable: false),
@@ -3274,20 +3913,38 @@ DataRow _normalizeDataRow(
 
 DataCell _normalizeDataCell(
   DataCell cell, {
+  required int rowIndex,
   required int columnIndex,
   required int columnCount,
   required double baseCellWidth,
+  double? firstCellWidth,
+  bool lastIsActions = true,
 }) {
-  final isLastColumn = columnIndex == columnCount - 1;
+  // Only the actions column is narrow; a last column with values (amounts)
+  // keeps the normal width.
+  final isLastColumn = lastIsActions && columnIndex == columnCount - 1;
   final child = isLastColumn
       ? SizedBox(
           width: 44,
           child: Align(alignment: Alignment.centerLeft, child: cell.child),
         )
-      : _normalizeDataCellChild(cell.child, maxWidth: baseCellWidth);
+      : _normalizeDataCellChild(
+          cell.child,
+          maxWidth: columnIndex == 0 && firstCellWidth != null
+              ? firstCellWidth
+              : baseCellWidth,
+        );
 
   return DataCell(
-    child,
+    // Rows cascade in on first build (first ~14 rows; later ones appear
+    // together).
+    AppStaggered(
+      index: rowIndex,
+      step: const Duration(milliseconds: 35),
+      duration: const Duration(milliseconds: 360),
+      offset: const Offset(0, 8),
+      child: child,
+    ),
     placeholder: cell.placeholder,
     showEditIcon: cell.showEditIcon,
     onTap: cell.onTap,
@@ -3366,9 +4023,20 @@ Widget _normalizeDataCellChild(Widget child, {required double maxWidth}) {
     );
   }
 
+  // Any other cell content (two-line columns, custom widgets): its texts stay
+  // on one line with an ellipsis, so a long email or name can never grow the
+  // cell past the fixed row height.
   return SizedBox(
     width: maxWidth,
-    child: Align(alignment: Alignment.centerLeft, child: child),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: DefaultTextStyle.merge(
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+        child: child,
+      ),
+    ),
   );
 }
 
@@ -3395,8 +4063,8 @@ class TableSelectionToolbar extends StatelessWidget {
     final singular = trText(entityLabel);
     final plural = trText(pluralLabel ?? '${entityLabel}s');
     final label = count == 1
-        ? tr('1 $entityLabel seleccionado', '1 $singular selected')
-        : tr('$count $plural seleccionados', '$count $plural selected');
+        ? '1 $singular selected'
+        : '$count $plural selected';
 
     return Container(
       width: double.infinity,
@@ -3425,17 +4093,17 @@ class TableSelectionToolbar extends StatelessWidget {
             _InkToolbarButton(
               onTap: onEdit!,
               icon: Icons.edit_outlined,
-              label: trText('Editar'),
+              label: trText('Edit'),
             ),
           _InkToolbarButton(
             onTap: onDelete,
             icon: Icons.delete_outline_rounded,
-            label: trText('Eliminar'),
+            label: trText('Delete'),
           ),
           _InkToolbarButton(
             onTap: onClear,
             icon: Icons.close_rounded,
-            label: trText('Limpiar'),
+            label: trText('Clear'),
           ),
         ],
       ),
@@ -3499,17 +4167,11 @@ class _InlineEmptyTableState extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: 20, vertical: 36),
       child: Column(
         children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: AppColors.muted,
-              borderRadius: BorderRadius.circular(18),
-            ),
+          AppFloat(
             child: Icon(
               Icons.insights_outlined,
-              size: 24,
-              color: AppColors.textSecondary,
+              size: 32,
+              color: AppColors.primary,
             ),
           ),
           SizedBox(height: 14),
@@ -3545,10 +4207,14 @@ class _NavItem extends ConsumerWidget {
     required this.selected,
     required this.showCreate,
     this.closeAfterTap = false,
+    this.dense = false,
   });
 
   final (String label, IconData icon, String path) entry;
   final bool compact;
+
+  /// Item inside a group: shorter row, smaller icon.
+  final bool dense;
   final bool selected;
   final bool showCreate;
   final bool closeAfterTap;
@@ -3561,6 +4227,12 @@ class _NavItem extends ConsumerWidget {
       context.go(entry.$3);
     }
 
+    final lockedFeature = switch (entry.$3) {
+      RoutePaths.reports => ProFeature.reports,
+      RoutePaths.analytics => ProFeature.analytics,
+      _ => null,
+    };
+    final locked = lockedFeature != null && ref.watch(isProProvider) == false;
     final surface = GestureDetector(
       onTap: go,
       child: _RailIconSurface(
@@ -3568,6 +4240,8 @@ class _NavItem extends ConsumerWidget {
         icon: entry.$2,
         label: entry.$1,
         selected: selected,
+        locked: locked,
+        dense: dense,
       ),
     );
 
@@ -3580,8 +4254,11 @@ class _NavItem extends ConsumerWidget {
       );
     }
 
-    if (!showCreate) return surface;
+    return surface;
+  }
 
+  // ignore: unused_element
+  Widget _legacyCreateOverlay(BuildContext context, Widget surface) {
     return Stack(
       alignment: Alignment.centerRight,
       children: [
@@ -3607,13 +4284,196 @@ class _NavItem extends ConsumerWidget {
   }
 }
 
-class _MobileBottomNavigation extends ConsumerWidget {
-  _MobileBottomNavigation({required this.activePath});
+/// Collapsible sidebar group (e.g. "Sales" with Estimates, Invoices and
+/// Customers). Opens by itself when it holds the current page.
+class _NavGroup extends ConsumerWidget {
+  const _NavGroup({
+    required this.label,
+    required this.icon,
+    required this.items,
+    required this.activePath,
+    this.closeAfterTap = false,
+  });
 
+  final String label;
+  final IconData icon;
+  final List<int> items;
   final String activePath;
+  final bool closeAfterTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final holdsActive = items.any(
+      (i) => activePath.startsWith(appNavEntries[i].$3),
+    );
+    final override = ref.watch(navGroupOverridesProvider)[label];
+    final expanded = override ?? holdsActive;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _NavGroupHeader(
+            label: label,
+            icon: icon,
+            expanded: expanded,
+            // Closed group with the current page inside: mark it.
+            holdsActive: holdsActive && !expanded,
+            onTap: () => ref
+                .read(navGroupOverridesProvider.notifier)
+                .set(label, !expanded),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: expanded
+                ? Padding(
+                    padding: const EdgeInsets.only(left: 26, top: 2),
+                    child: Container(
+                      padding: const EdgeInsets.only(left: 8),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          left: BorderSide(color: AppColors.border, width: 1.5),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final i in items)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 2),
+                              child: _NavItem(
+                                entry: appNavEntries[i],
+                                compact: false,
+                                dense: true,
+                                selected: activePath.startsWith(
+                                  appNavEntries[i].$3,
+                                ),
+                                showCreate: creatablePaths.contains(
+                                  appNavEntries[i].$3,
+                                ),
+                                closeAfterTap: closeAfterTap,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NavGroupHeader extends StatefulWidget {
+  const _NavGroupHeader({
+    required this.label,
+    required this.icon,
+    required this.expanded,
+    required this.holdsActive,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool expanded;
+  final bool holdsActive;
+  final VoidCallback onTap;
+
+  @override
+  State<_NavGroupHeader> createState() => _NavGroupHeaderState();
+}
+
+class _NavGroupHeaderState extends State<_NavGroupHeader> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final strong = widget.holdsActive;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: Semantics(
+          button: true,
+          expanded: widget.expanded,
+          label: trText(widget.label),
+          child: AnimatedContainer(
+            duration: _microInteractionDuration,
+            curve: _microInteractionCurve,
+            height: 52,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              color: _hovered
+                  ? AppColors.hover
+                  : AppColors.hover.withValues(alpha: 0),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                Icon(widget.icon, size: 22, color: AppColors.textPrimary),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(
+                    trText(widget.label),
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppColors.textPrimary,
+                      fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+                if (strong) ...[
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: AppColors.navDot,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                AnimatedRotation(
+                  turns: widget.expanded ? 0.5 : 0,
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutCubic,
+                  child: Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 20,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Phone tab bar: the four most used sections plus "More", which opens the
+/// full menu. Every slot has the same width, so nothing is cut off.
+class _MobileBottomNavigation extends ConsumerWidget {
+  _MobileBottomNavigation({required this.activePath, required this.onMore});
+
+  final String activePath;
+  final VoidCallback onMore;
+
+  static const _tabs = <int>[0, 1, 2, 5];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final inTabs = _tabs.any((i) => activePath.startsWith(appNavEntries[i].$3));
     return Container(
       decoration: BoxDecoration(
         color: AppColors.container,
@@ -3623,51 +4483,94 @@ class _MobileBottomNavigation extends ConsumerWidget {
         top: false,
         child: SizedBox(
           height: 64,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            children: primaryNavIndexes.map((index) {
-              final entry = appNavEntries[index];
-              final selected = activePath.startsWith(entry.$3);
-              return Padding(
-                padding: EdgeInsets.only(right: 4),
-                child: InkWell(
-                  hoverDuration: const Duration(milliseconds: 240),
-                  borderRadius: BorderRadius.circular(999),
-                  onTap: () {
-                    if (!context.mounted) return;
-                    context.go(entry.$3);
-                  },
-                  child: AnimatedContainer(
-                    duration: _microInteractionDuration,
-                    padding: EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? AppColors.muted
-                          : AppColors.muted.withValues(alpha: 0),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(entry.$2, size: 21, color: AppColors.textPrimary),
-                        if (selected) ...[
-                          SizedBox(width: 8),
-                          Text(
-                            entry.$1,
-                            style: TextStyle(
-                              color: AppColors.textPrimary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(
+              children: [
+                for (final index in _tabs)
+                  Expanded(
+                    child: _MobileTab(
+                      icon: appNavEntries[index].$2,
+                      label: appNavEntries[index].$1,
+                      selected: activePath.startsWith(appNavEntries[index].$3),
+                      onTap: () {
+                        if (!context.mounted) return;
+                        context.go(appNavEntries[index].$3);
+                      },
                     ),
                   ),
+                Expanded(
+                  child: _MobileTab(
+                    icon: Icons.menu_rounded,
+                    label: 'More',
+                    selected: !inTabs,
+                    onTap: onMore,
+                  ),
                 ),
-              );
-            }).toList(),
+              ],
+            ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MobileTab extends StatelessWidget {
+  const _MobileTab({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppPressable(
+      onTap: onTap,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: trText(label),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedContainer(
+              duration: _microInteractionDuration,
+              curve: _microInteractionCurve,
+              width: 44,
+              height: 30,
+              decoration: BoxDecoration(
+                color: selected
+                    ? AppColors.ink
+                    : AppColors.ink.withValues(alpha: 0),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                icon,
+                size: 20,
+                color: selected ? AppColors.onInk : AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              trText(label),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: selected
+                    ? AppColors.textPrimary
+                    : AppColors.textSecondary,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -3732,17 +4635,38 @@ class _HoverCircleButtonState extends State<_HoverCircleButton> {
 }
 
 class ToastHelper {
+  /// Installed by the billing feature: plan-limit errors open the upgrade
+  /// modal instead of an error toast.
+  static void Function(
+    BuildContext context,
+    ProFeature feature,
+    String message,
+  )?
+  planLimitHandler;
+
   static void show(
     BuildContext context,
     String message, {
-    ToastVariant variant = ToastVariant.exito,
+    ToastVariant variant = ToastVariant.success,
   }) {
+    if (variant != ToastVariant.success) {
+      final planError = PlanLimitException.tryParse(message);
+      final handler = planLimitHandler;
+      if (planError != null && handler != null && context.mounted) {
+        handler(
+          context,
+          planError.feature,
+          PlanLimitException.cleanMessage(message),
+        );
+        return;
+      }
+    }
     final host = ToastViewport.maybeOf(context) ?? ToastViewportState.current;
     host?.show(trText(message), variant: variant);
   }
 
   static void showSuccess(BuildContext context, String message) {
-    show(context, message, variant: ToastVariant.exito);
+    show(context, message, variant: ToastVariant.success);
   }
 
   static void showError(BuildContext context, String message) {
@@ -3750,11 +4674,11 @@ class ToastHelper {
   }
 
   static void showWarning(BuildContext context, String message) {
-    show(context, message, variant: ToastVariant.advertencia);
+    show(context, message, variant: ToastVariant.warning);
   }
 }
 
-enum ToastVariant { exito, error, advertencia }
+enum ToastVariant { success, error, warning }
 
 class ToastViewport extends StatefulWidget {
   ToastViewport({required this.child, super.key});
@@ -3882,12 +4806,9 @@ class _ToastCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (accent, iconData) = switch (variant) {
-      ToastVariant.exito => (AppColors.success, Icons.check_rounded),
+      ToastVariant.success => (AppColors.success, Icons.check_rounded),
       ToastVariant.error => (AppColors.error, Icons.close_rounded),
-      ToastVariant.advertencia => (
-        AppColors.warning,
-        Icons.priority_high_rounded,
-      ),
+      ToastVariant.warning => (AppColors.warning, Icons.priority_high_rounded),
     };
 
     return Material(
@@ -3905,15 +4826,7 @@ class _ToastCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: accent,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(iconData, color: Colors.white, size: 17),
-                ),
+                Icon(iconData, color: accent, size: 22),
                 SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -3949,8 +4862,8 @@ class _ToastCard extends StatelessWidget {
   }
 }
 
-Future<void> showCotimaxCommandPalette(BuildContext context) {
-  return showCotimaxDialog<void>(
+Future<void> showAppCommandPalette(BuildContext context) {
+  return showAppDialog<void>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.34),
     builder: (_) => _CommandPaletteDialog(originContext: context),
@@ -4033,7 +4946,7 @@ class _CommandPaletteDialogState extends State<_CommandPaletteDialog> {
                       ),
                       decoration: InputDecoration(
                         filled: false,
-                        hintText: trText('Buscar'),
+                        hintText: trText('Search'),
                         hintStyle: TextStyle(
                           fontSize: 20,
                           color: AppColors.textMuted,
@@ -4058,9 +4971,9 @@ class _CommandPaletteDialogState extends State<_CommandPaletteDialog> {
                   ? Padding(
                       padding: EdgeInsets.all(18),
                       child: _InlineEmptyTableState(
-                        title: 'No encontramos coincidencias.',
+                        title: 'No matches found.',
                         subtitle:
-                            'Prueba con un cliente, un folio, un producto o una acción rápida.',
+                            'Try a customer, a folio, a product, or a quick action.',
                       ),
                     )
                   : ListView(
@@ -4072,8 +4985,8 @@ class _CommandPaletteDialogState extends State<_CommandPaletteDialog> {
                           child: Text(
                             tr(
                               _query.trim().isEmpty
-                                  ? 'Sugerencias'
-                                  : '${matches.length} resultados',
+                                  ? 'Suggestions'
+                                  : '${matches.length} results',
                               _query.trim().isEmpty
                                   ? 'Suggestions'
                                   : '${matches.length} results',
@@ -4104,6 +5017,10 @@ class _CommandPaletteDialogState extends State<_CommandPaletteDialog> {
     Navigator.of(context).pop();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!widget.originContext.mounted) return;
+      if (entry.route == _upgradeCommandRoute) {
+        unawaited(showUpgradeDialog(widget.originContext));
+        return;
+      }
       widget.originContext.go(entry.route);
       if (entry.feedbackMessage != null) {
         ToastHelper.show(widget.originContext, entry.feedbackMessage!);
@@ -4197,21 +5114,21 @@ class _CommandPaletteTileState extends State<_CommandPaletteTile> {
   }
 }
 
-enum _CommandPaletteKind { action, module, cliente, cotizacion, producto }
+enum _CommandPaletteKind { action, module, customer, estimate, product }
 
 extension on _CommandPaletteKind {
   String get label {
     switch (this) {
       case _CommandPaletteKind.action:
-        return 'Acción';
+        return 'Action';
       case _CommandPaletteKind.module:
-        return 'Módulo';
-      case _CommandPaletteKind.cliente:
-        return 'Cliente';
-      case _CommandPaletteKind.cotizacion:
-        return 'Cotización';
-      case _CommandPaletteKind.producto:
-        return 'Producto';
+        return 'Module';
+      case _CommandPaletteKind.customer:
+        return 'Customer';
+      case _CommandPaletteKind.estimate:
+        return 'Estimate';
+      case _CommandPaletteKind.product:
+        return 'Product';
     }
   }
 }
@@ -4242,13 +5159,26 @@ class _CommandPaletteEntry {
   final bool pinned;
 }
 
+const _upgradeCommandRoute = '#upgrade';
+
 List<_CommandPaletteEntry> _buildCommandPaletteEntries() {
   final entries = <_CommandPaletteEntry>[
+    _CommandPaletteEntry(
+      kind: _CommandPaletteKind.action,
+      title: 'Upgrade to Pro',
+      subtitle: 'Unlimited documents, reports and more · ⌘U',
+      icon: Icons.workspace_premium_outlined,
+      color: AppColors.tileBlue,
+      route: _upgradeCommandRoute,
+      searchTerms: const ['upgrade', 'pro', 'plan', 'pricing', 'billing'],
+      priority: 90,
+      pinned: true,
+    ),
     ...appNavEntries.map(
       (entry) => _CommandPaletteEntry(
         kind: _CommandPaletteKind.module,
         title: entry.$1,
-        subtitle: 'Abrir módulo ${entry.$1.toLowerCase()}',
+        subtitle: 'Open ${entry.$1.toLowerCase()}',
         icon: entry.$2,
         color: AppColors.primary,
         route: entry.$3,
@@ -4259,77 +5189,92 @@ List<_CommandPaletteEntry> _buildCommandPaletteEntries() {
     ),
     _CommandPaletteEntry(
       kind: _CommandPaletteKind.action,
-      title: 'Nuevo cliente',
-      subtitle: 'Crear un nuevo cliente desde cualquier vista',
+      title: 'New customer',
+      subtitle: 'Create a new customer from anywhere',
       icon: FontAwesomeIcons.users.data,
       color: AppColors.accent,
       route: Uri(
-        path: RoutePaths.clientes,
+        path: RoutePaths.customers,
         queryParameters: const {'create': '1'},
       ).toString(),
-      searchTerms: const ['nuevo cliente', 'crear cliente', 'cliente'],
+      searchTerms: const ['new customer', 'create customer', 'client'],
       priority: 100,
-      feedbackMessage: 'Abrimos el flujo para crear un cliente.',
+      feedbackMessage: 'Opening the new customer form.',
       pinned: true,
     ),
     _CommandPaletteEntry(
       kind: _CommandPaletteKind.action,
-      title: 'Nueva cotización',
-      subtitle: 'Ir directo al formulario comercial',
+      title: 'New estimate',
+      subtitle: 'Go straight to the form',
       icon: FontAwesomeIcons.fileInvoiceDollar.data,
       color: AppColors.accent,
       route: Uri(
-        path: RoutePaths.cotizaciones,
+        path: RoutePaths.estimates,
         queryParameters: const {'create': '1'},
       ).toString(),
-      searchTerms: const ['nueva cotizacion', 'crear cotizacion', 'cotizacion'],
+      searchTerms: const ['new estimate', 'create estimate', 'quote'],
       priority: 100,
-      feedbackMessage: 'Abrimos el flujo para crear una cotización.',
+      feedbackMessage: 'Opening the new estimate form.',
       pinned: true,
     ),
     _CommandPaletteEntry(
       kind: _CommandPaletteKind.action,
-      title: 'Nuevo producto',
-      subtitle: 'Agregar un producto o servicio',
+      title: 'New invoice',
+      subtitle: 'Bill a customer',
+      icon: FontAwesomeIcons.fileInvoice.data,
+      color: AppColors.primary,
+      route: Uri(
+        path: RoutePaths.invoices,
+        queryParameters: const {'create': '1'},
+      ).toString(),
+      searchTerms: const ['new invoice', 'create invoice', 'bill'],
+      priority: 101,
+      feedbackMessage: 'Opening the new invoice form.',
+      pinned: true,
+    ),
+    _CommandPaletteEntry(
+      kind: _CommandPaletteKind.action,
+      title: 'New product',
+      subtitle: 'Add a product or service',
       icon: FontAwesomeIcons.boxOpen.data,
       color: AppColors.accent,
       route: Uri(
-        path: RoutePaths.productos,
+        path: RoutePaths.products,
         queryParameters: const {'create': '1'},
       ).toString(),
-      searchTerms: const ['nuevo producto', 'crear producto', 'servicio'],
+      searchTerms: const ['new product', 'create product', 'service'],
       priority: 98,
-      feedbackMessage: 'Abrimos el flujo para crear un producto.',
+      feedbackMessage: 'Opening the new product form.',
       pinned: true,
     ),
     _CommandPaletteEntry(
       kind: _CommandPaletteKind.action,
-      title: 'Registrar ingreso',
-      subtitle: 'Capturar un cobro nuevo',
+      title: 'Record income',
+      subtitle: 'Record new income',
       icon: FontAwesomeIcons.wallet.data,
       color: AppColors.success,
       route: Uri(
-        path: RoutePaths.ingresos,
+        path: RoutePaths.incomes,
         queryParameters: const {'create': '1'},
       ).toString(),
-      searchTerms: const ['registrar ingreso', 'nuevo ingreso', 'cobro'],
+      searchTerms: const ['record income', 'new income', 'payment received'],
       priority: 94,
-      feedbackMessage: 'Abrimos el flujo para registrar un ingreso.',
+      feedbackMessage: 'Opening the new income form.',
       pinned: true,
     ),
     _CommandPaletteEntry(
       kind: _CommandPaletteKind.action,
-      title: 'Registrar gasto',
-      subtitle: 'Capturar un gasto nuevo',
+      title: 'Record expense',
+      subtitle: 'Record a new expense',
       icon: FontAwesomeIcons.receipt.data,
       color: AppColors.warning,
       route: Uri(
-        path: RoutePaths.gastos,
+        path: RoutePaths.expenses,
         queryParameters: const {'create': '1'},
       ).toString(),
-      searchTerms: const ['registrar gasto', 'nuevo gasto', 'egreso'],
+      searchTerms: const ['record expense', 'new expense', 'spend'],
       priority: 94,
-      feedbackMessage: 'Abrimos el flujo para registrar un gasto.',
+      feedbackMessage: 'Opening the new expense form.',
       pinned: true,
     ),
   ];
@@ -4388,7 +5333,7 @@ class ImageUploadField extends StatelessWidget {
       child: OutlinedButton.icon(
         onPressed: () {},
         icon: Icon(Icons.upload_file),
-        label: Text(trText('Subir imagen')),
+        label: Text(trText('Upload image')),
       ),
     );
   }
@@ -4444,7 +5389,7 @@ class SummaryCards extends StatelessWidget {
       itemCount: items.length,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: columns,
-        mainAxisExtent: 116,
+        mainAxisExtent: 132,
         crossAxisSpacing: 14,
         mainAxisSpacing: 14,
       ),
@@ -4482,14 +5427,14 @@ class SummaryCards extends StatelessWidget {
 }
 
 // =============================================================================
-// Movimiento: entradas, hover y diálogos suaves
+// Motion: entrances, hover and soft dialogs
 // =============================================================================
 
 const Duration _entranceDuration = Duration(milliseconds: 380);
 
-/// Aparece con fundido y sube unos píxeles al montarse (solo la primera vez).
-class CotimaxEntrance extends StatelessWidget {
-  const CotimaxEntrance({required this.child, this.offset = 6, super.key});
+/// Fades in and rises a few pixels when first mounted.
+class AppEntrance extends StatelessWidget {
+  const AppEntrance({required this.child, this.offset = 6, super.key});
 
   final Widget child;
   final double offset;
@@ -4512,9 +5457,9 @@ class CotimaxEntrance extends StatelessWidget {
   }
 }
 
-/// Elemento clicable que se eleva suavemente al pasar el mouse.
-class CotimaxHoverLift extends StatefulWidget {
-  const CotimaxHoverLift({
+/// Clickable element that lifts slightly on hover.
+class AppHoverLift extends StatefulWidget {
+  const AppHoverLift({
     required this.child,
     this.lift = 2,
     this.scale = 1.01,
@@ -4526,10 +5471,10 @@ class CotimaxHoverLift extends StatefulWidget {
   final double scale;
 
   @override
-  State<CotimaxHoverLift> createState() => _CotimaxHoverLiftState();
+  State<AppHoverLift> createState() => _AppHoverLiftState();
 }
 
-class _CotimaxHoverLiftState extends State<CotimaxHoverLift> {
+class _AppHoverLiftState extends State<AppHoverLift> {
   bool _hovered = false;
 
   @override
@@ -4552,9 +5497,9 @@ class _CotimaxHoverLiftState extends State<CotimaxHoverLift> {
   }
 }
 
-/// Igual que showDialog, pero el diálogo entra con fundido y un ligero zoom
-/// (96% → 100%) y sale suavemente, en lugar de aparecer de golpe.
-Future<T?> showCotimaxDialog<T>({
+/// Like showDialog, but the dialog fades and zooms in slightly (96% → 100%)
+/// and leaves smoothly instead of popping.
+Future<T?> showAppDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool barrierDismissible = true,
@@ -4587,4 +5532,27 @@ Future<T?> showCotimaxDialog<T>({
       );
     },
   );
+}
+
+/// Brand color for each document status (lists, badges, kanban).
+Color documentStatusColor(DocumentStatus status, {bool overdue = false}) {
+  if (overdue) return AppColors.error;
+  switch (status) {
+    case DocumentStatus.draft:
+      return AppColors.textSecondary;
+    case DocumentStatus.sent:
+    case DocumentStatus.viewed:
+      return AppColors.primary;
+    case DocumentStatus.accepted:
+    case DocumentStatus.converted:
+    case DocumentStatus.paid:
+      return AppColors.success;
+    case DocumentStatus.partiallyPaid:
+      return AppColors.warning;
+    case DocumentStatus.declined:
+    case DocumentStatus.voided:
+      return AppColors.error;
+    case DocumentStatus.expired:
+      return AppColors.textMuted;
+  }
 }

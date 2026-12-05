@@ -1,12 +1,13 @@
-import 'package:cotimax/core/constants/app_colors.dart';
-import 'package:cotimax/core/constants/app_spacing.dart';
-import 'package:cotimax/core/localization/app_localization.dart';
-import 'package:cotimax/core/platform/logo_picker.dart';
-import 'package:cotimax/core/routing/route_paths.dart';
-import 'package:cotimax/features/configuracion/application/configuracion_controller.dart';
-import 'package:cotimax/features/workspace/application/workspace_controller.dart';
-import 'package:cotimax/shared/widgets/cotimax_widgets.dart';
+import 'package:invoicevelo/core/constants/app_colors.dart';
+import 'package:invoicevelo/core/platform/logo_picker.dart';
+import 'package:invoicevelo/core/routing/route_paths.dart';
+import 'package:invoicevelo/features/auth/presentation/auth_layout.dart';
+import 'package:invoicevelo/shared/enums/app_enums.dart';
+import 'package:invoicevelo/features/settings/application/settings_controller.dart';
+import 'package:invoicevelo/features/workspace/application/workspace_controller.dart';
+import 'package:invoicevelo/shared/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:invoicevelo/shared/widgets/searchable_dropdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -23,6 +24,7 @@ class _WorkspaceSetupPageState extends ConsumerState<WorkspaceSetupPage> {
   int _tabIndex = 0;
   bool _isSubmitting = false;
   String _logoDataUrl = '';
+  String _state = '';
 
   String? _safeRedirectTo() {
     final raw =
@@ -60,15 +62,19 @@ class _WorkspaceSetupPageState extends ConsumerState<WorkspaceSetupPage> {
 
   Future<void> _refreshWorkspace() async {
     ref.invalidate(workspaceStatusProvider);
-    ref.invalidate(empresaPerfilControllerProvider);
+    ref.invalidate(companyProfileControllerProvider);
     ref.invalidate(companyInvitationCodeProvider);
     await ref.read(workspaceStatusProvider.future);
   }
 
   Future<void> _createCompany() async {
-    final nombreEmpresa = _companyNameController.text.trim();
-    if (nombreEmpresa.isEmpty) {
-      ToastHelper.showWarning(context, 'Ingresa el nombre de la empresa.');
+    final companyName = _companyNameController.text.trim();
+    if (companyName.isEmpty) {
+      ToastHelper.showWarning(context, 'Enter the company name.');
+      return;
+    }
+    if (_state.isEmpty) {
+      ToastHelper.showWarning(context, 'Select your state.');
       return;
     }
 
@@ -78,12 +84,13 @@ class _WorkspaceSetupPageState extends ConsumerState<WorkspaceSetupPage> {
       await ref
           .read(workspaceRepositoryProvider)
           .createInitialCompany(
-            nombreEmpresa: nombreEmpresa,
+            companyName: companyName,
             logoUrl: _logoDataUrl,
+            state: _state,
           );
       await _refreshWorkspace();
       if (!mounted) return;
-      ToastHelper.showSuccess(context, 'Empresa creada correctamente.');
+      ToastHelper.showSuccess(context, 'Company created.');
       if (redirectTo != null && redirectTo.isNotEmpty) {
         context.go(redirectTo);
       } else {
@@ -93,7 +100,7 @@ class _WorkspaceSetupPageState extends ConsumerState<WorkspaceSetupPage> {
       if (!mounted) return;
       ToastHelper.showError(
         context,
-        buildActionErrorMessage(error, 'No se pudo crear la empresa.'),
+        buildActionErrorMessage(error, 'Could not create the company.'),
       );
     } finally {
       if (mounted) {
@@ -105,7 +112,7 @@ class _WorkspaceSetupPageState extends ConsumerState<WorkspaceSetupPage> {
   Future<void> _joinCompany() async {
     final code = _inviteCodeController.text.trim().toUpperCase();
     if (code.isEmpty) {
-      ToastHelper.showWarning(context, 'Ingresa el código de invitación.');
+      ToastHelper.showWarning(context, 'Enter the invitation code.');
       return;
     }
 
@@ -115,7 +122,7 @@ class _WorkspaceSetupPageState extends ConsumerState<WorkspaceSetupPage> {
       await ref.read(workspaceRepositoryProvider).joinByInvitationCode(code);
       await _refreshWorkspace();
       if (!mounted) return;
-      ToastHelper.showSuccess(context, 'Te uniste al equipo correctamente.');
+      ToastHelper.showSuccess(context, 'You joined the team.');
       if (redirectTo != null && redirectTo.isNotEmpty) {
         context.go(redirectTo);
       } else {
@@ -125,10 +132,7 @@ class _WorkspaceSetupPageState extends ConsumerState<WorkspaceSetupPage> {
       if (!mounted) return;
       ToastHelper.showError(
         context,
-        buildActionErrorMessage(
-          error,
-          'No se pudo usar el código de invitación.',
-        ),
+        buildActionErrorMessage(error, 'Could not use the invitation code.'),
       );
     } finally {
       if (mounted) {
@@ -141,279 +145,150 @@ class _WorkspaceSetupPageState extends ConsumerState<WorkspaceSetupPage> {
   Widget build(BuildContext context) {
     final statusAsync = ref.watch(workspaceStatusProvider);
     final isCreateMode = _tabIndex == 0;
-    final shellRadius = BorderRadius.circular(AppSpacing.dialogRadius);
 
     return PopScope(
       canPop: false,
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        body: Stack(
-          children: [
-            Positioned.fill(
-              child: Image.asset('assets/img/hero.png', fit: BoxFit.cover),
-            ),
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      AppColors.background.withValues(alpha: 0.97),
-                      AppColors.background.withValues(alpha: 0.97),
-                    ],
-                  ),
+      child: AuthSplitLayout(
+        maxFormWidth: 520,
+        child: statusAsync.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.all(48),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (_, __) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Set up your company.',
+                style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 44,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: -1.5,
                 ),
               ),
-            ),
-            Positioned(
-              top: -80,
-              left: -80,
-              child: _WorkspaceGlow(size: 220, color: Colors.transparent),
-            ),
-            Positioned(
-              right: -70,
-              bottom: -40,
-              child: _WorkspaceGlow(size: 240, color: Colors.transparent),
-            ),
-            SafeArea(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: 980),
-                  child: Padding(
-                    padding: EdgeInsets.all(18),
-                    child: ClipRRect(
-                      borderRadius: shellRadius,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: AppColors.container,
-                          borderRadius: shellRadius,
-                          border: Border.all(color: AppColors.border),
-                          boxShadow: AppColors.floatingShadow,
-                        ),
-                        child: statusAsync.when(
-                          loading: () => Padding(
-                            padding: EdgeInsets.all(48),
-                            child: Center(child: CircularProgressIndicator()),
-                          ),
-                          error: (_, __) => Padding(
-                            padding: EdgeInsets.all(28),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  tr(
-                                    'Configura tu empresa',
-                                    'Set up your company',
-                                  ),
-                                  style: TextStyle(
-                                    color: AppColors.textPrimary,
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                SizedBox(height: 12),
-                                Text(
-                                  tr(
-                                    'No se pudo validar el espacio de trabajo. Reintenta para continuar.',
-                                    'Could not validate the workspace. Retry to continue.',
-                                  ),
-                                  style: TextStyle(
-                                    color: AppColors.textSecondary,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                                SizedBox(height: 20),
-                                FilledButton(
-                                  onPressed: () =>
-                                      ref.invalidate(workspaceStatusProvider),
-                                  child: Text(tr('Reintentar', 'Retry')),
-                                ),
-                              ],
-                            ),
-                          ),
-                          data: (status) {
-                            if (status.hasCompany) {
-                              return SizedBox(
-                                height: 220,
-                                child: Center(
-                                  child: CircularProgressIndicator(),
-                                ),
-                              );
-                            }
-
-                            return LayoutBuilder(
-                              builder: (context, constraints) {
-                                final stacked = constraints.maxWidth < 820;
-                                final introPanel = _buildIntroPanel(
-                                  stacked: stacked,
-                                );
-                                final formPanel = _buildFormPanel(
-                                  isCreateMode: isCreateMode,
-                                );
-
-                                if (stacked) {
-                                  return SingleChildScrollView(
-                                    padding: EdgeInsets.all(20),
-                                    child: Column(
-                                      children: [
-                                        introPanel,
-                                        SizedBox(height: 18),
-                                        formPanel,
-                                      ],
-                                    ),
-                                  );
-                                }
-
-                                return Row(
-                                  children: [
-                                    Expanded(flex: 9, child: introPanel),
-                                    Container(
-                                      width: 1,
-                                      color: AppColors.border,
-                                    ),
-                                    Expanded(flex: 11, child: formPanel),
-                                  ],
-                                );
-                              },
-                            );
-                          },
-                        ),
-                      ),
-                    ),
+              const SizedBox(height: 12),
+              Text(
+                'Could not load your workspace. Try again.',
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: () => ref.invalidate(workspaceStatusProvider),
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+          data: (status) {
+            if (status.hasCompany) {
+              return const SizedBox(
+                height: 220,
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Set up your company.',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 52,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: -1.8,
+                    height: 1.04,
                   ),
                 ),
-              ),
-            ),
-          ],
+                const SizedBox(height: 14),
+                Text(
+                  'Create your business profile, or join your team with an invitation code.',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 16,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _buildFormPanel(isCreateMode: isCreateMode),
+              ],
+            );
+          },
         ),
-      ),
-    );
-  }
-
-  Widget _buildIntroPanel({required bool stacked}) {
-    return Container(
-      padding: EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        borderRadius: stacked
-            ? BorderRadius.circular(18)
-            : BorderRadius.only(
-                topLeft: Radius.circular(18),
-                bottomLeft: Radius.circular(18),
-              ),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AppColors.container,
-            Color.alphaBlend(
-              AppColors.primary.withValues(alpha: 0.05),
-              AppColors.background,
-            ),
-          ],
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.apartment_rounded, color: AppColors.primary, size: 34),
-          SizedBox(height: 18),
-          Text(
-            tr('Configura tu empresa', 'Set up your company'),
-            style: TextStyle(
-              color: AppColors.textPrimary,
-              fontSize: 30,
-              fontWeight: FontWeight.w700,
-              height: 1.05,
-            ),
-          ),
-          SizedBox(height: 10),
-          Text(
-            tr(
-              'Este paso es obligatorio para activar el espacio de trabajo. Puedes registrar una empresa nueva o vincularte con un equipo existente.',
-              'This step is required to activate the workspace. You can create a new company or connect to an existing team.',
-            ),
-            style: TextStyle(
-              color: AppColors.textSecondary,
-              fontWeight: FontWeight.w500,
-              height: 1.5,
-            ),
-          ),
-          SizedBox(height: 24),
-          _WorkspaceBullet(
-            icon: Icons.verified_user_outlined,
-            text: tr(
-              'El acceso queda bloqueado hasta terminar la configuración.',
-              'Access stays locked until setup is completed.',
-            ),
-          ),
-          SizedBox(height: 12),
-          _WorkspaceBullet(
-            icon: Icons.badge_outlined,
-            text: tr(
-              'El código de invitación se usa para unir miembros al equipo.',
-              'The invitation code is used to link team members.',
-            ),
-          ),
-          SizedBox(height: 12),
-          _WorkspaceBullet(
-            icon: Icons.image_outlined,
-            text: tr(
-              'Puedes cargar el logo desde este mismo paso.',
-              'You can upload the logo from this step.',
-            ),
-          ),
-        ],
       ),
     );
   }
 
   Widget _buildFormPanel({required bool isCreateMode}) {
     return Padding(
-      padding: EdgeInsets.all(24),
+      padding: const EdgeInsets.symmetric(vertical: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            tr('Elige cómo continuar', 'Choose how to continue'),
-            style: TextStyle(
-              color: AppColors.textPrimary,
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-            ),
+          Row(
+            children: [
+              const AppPopIn(child: StepBadge(1, size: 28)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Choose how to continue',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ),
           SizedBox(height: 14),
-          _WorkspaceModeButton(
-            label: tr('Crear empresa', 'Create company'),
-            description: tr(
-              'Registra la empresa principal y comienza desde cero.',
-              'Register the main company and start from scratch.',
+          AppStaggered(
+            index: 1,
+            child: _WorkspaceModeButton(
+              label: 'Create company',
+              description: 'Register the main company and start from scratch.',
+              icon: Icons.add_business_rounded,
+              selected: isCreateMode,
+              fillColor: AppColors.tileBlue,
+              onTap: () => setState(() => _tabIndex = 0),
             ),
-            icon: Icons.add_business_rounded,
-            selected: isCreateMode,
-            fillColor: AppColors.primary,
-            onTap: () => setState(() => _tabIndex = 0),
           ),
           SizedBox(height: 10),
-          _WorkspaceModeButton(
-            label: tr('Unirse por invitación', 'Join by invitation'),
-            description: tr(
-              'Vincúlate a una empresa existente con un código único.',
-              'Connect to an existing company with a unique code.',
+          AppStaggered(
+            index: 2,
+            child: _WorkspaceModeButton(
+              label: 'Join by invitation',
+              description: 'Connect to an existing company with a unique code.',
+              icon: Icons.key_rounded,
+              selected: !isCreateMode,
+              fillColor: AppColors.tileBlue,
+              onTap: () => setState(() => _tabIndex = 1),
             ),
-            icon: Icons.key_rounded,
-            selected: !isCreateMode,
-            fillColor: AppColors.accent,
-            onTap: () => setState(() => _tabIndex = 1),
           ),
           SizedBox(height: 22),
-          AnimatedSwitcher(
-            duration: Duration(milliseconds: 220),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeOutCubic,
-            child: isCreateMode ? _buildCreateCard() : _buildJoinCard(),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 320),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 320),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, a) => FadeTransition(
+                opacity: a,
+                child: SlideTransition(
+                  position: Tween(
+                    begin: Offset(isCreateMode ? -0.04 : 0.04, 0),
+                    end: Offset.zero,
+                  ).animate(a),
+                  child: child,
+                ),
+              ),
+              layoutBuilder: (current, previous) => Stack(
+                alignment: Alignment.topCenter,
+                children: [...previous, ?current],
+              ),
+              child: isCreateMode ? _buildCreateCard() : _buildJoinCard(),
+            ),
           ),
         ],
       ),
@@ -423,17 +298,17 @@ class _WorkspaceSetupPageState extends ConsumerState<WorkspaceSetupPage> {
   Widget _buildCreateCard() {
     return Container(
       key: ValueKey('create-company-card'),
-      padding: EdgeInsets.all(20),
+      padding: EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(18),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(28),
         border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            tr('Nueva empresa', 'New company'),
+            'New company',
             style: TextStyle(
               color: AppColors.textPrimary,
               fontSize: 17,
@@ -449,7 +324,6 @@ class _WorkspaceSetupPageState extends ConsumerState<WorkspaceSetupPage> {
                   color: AppColors.white,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: AppColors.border),
-                  boxShadow: AppColors.softShadow,
                 ),
                 child: SizedBox(
                   width: 96,
@@ -466,23 +340,15 @@ class _WorkspaceSetupPageState extends ConsumerState<WorkspaceSetupPage> {
           ],
           SizedBox(
             width: double.infinity,
-            child: FilledButton.icon(
+            child: OutlinedButton.icon(
               onPressed: _isSubmitting ? null : _pickLogo,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: AppColors.white,
-              ),
               icon: Icon(Icons.upload_file_rounded),
-              label: Text(
-                _logoDataUrl.isEmpty
-                    ? tr('Cargar logo', 'Upload logo')
-                    : tr('Cambiar logo', 'Change logo'),
-              ),
+              label: Text(_logoDataUrl.isEmpty ? 'Upload logo' : 'Change logo'),
             ),
           ),
           SizedBox(height: 16),
           Text(
-            tr('Nombre de la empresa', 'Company name'),
+            'Company name',
             style: TextStyle(
               color: AppColors.textSecondary,
               fontWeight: FontWeight.w600,
@@ -494,35 +360,44 @@ class _WorkspaceSetupPageState extends ConsumerState<WorkspaceSetupPage> {
             controller: _companyNameController,
             enabled: !_isSubmitting,
             decoration: InputDecoration(
-              hintText: tr(
-                'Escribe el nombre comercial',
-                'Enter the trade name',
-              ),
+              hintText: 'e.g. Velo Home Services LLC',
             ),
             textInputAction: TextInputAction.done,
             onFieldSubmitted: (_) => _createCompany(),
           ),
+          const SizedBox(height: 16),
+          Text(
+            'State where your business is based',
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 8),
+          AppSearchableDropdown<String>(
+            value: _state.isEmpty ? null : _state,
+            options: [for (final s in usStates) s.code],
+            labelOf: usStateName,
+            subtitleOf: (code) => code,
+            hint: 'Select a state',
+            searchHint: 'Search states…',
+            leadingIcon: Icons.location_on_outlined,
+            onChanged: _isSubmitting ? null : (v) => setState(() => _state = v),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Used for your address and to suggest a starting sales tax setup.',
+            style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+          ),
           SizedBox(height: 18),
           Align(
             alignment: Alignment.centerRight,
-            child: FilledButton.icon(
-              onPressed: _isSubmitting ? null : _createCompany,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: AppColors.white,
-              ),
-              icon: _isSubmitting
-                  ? SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Icon(Icons.add_rounded),
-              label: Text(
-                _isSubmitting
-                    ? tr('Creando...', 'Creating...')
-                    : tr('Crear empresa', 'Create company'),
-              ),
+            child: AppArrowButton(
+              label: _isSubmitting ? 'Creating...' : 'Create company',
+              loading: _isSubmitting,
+              height: 50,
+              onPressed: _createCompany,
             ),
           ),
         ],
@@ -533,17 +408,17 @@ class _WorkspaceSetupPageState extends ConsumerState<WorkspaceSetupPage> {
   Widget _buildJoinCard() {
     return Container(
       key: ValueKey('join-company-card'),
-      padding: EdgeInsets.all(20),
+      padding: EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(18),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(28),
         border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            tr('Código de invitación', 'Invitation code'),
+            'Invitation code',
             style: TextStyle(
               color: AppColors.textPrimary,
               fontSize: 17,
@@ -552,7 +427,7 @@ class _WorkspaceSetupPageState extends ConsumerState<WorkspaceSetupPage> {
           ),
           SizedBox(height: 14),
           Text(
-            tr('Código único del equipo', 'Team invitation code'),
+            'Team invitation code',
             style: TextStyle(
               color: AppColors.textSecondary,
               fontWeight: FontWeight.w600,
@@ -564,33 +439,18 @@ class _WorkspaceSetupPageState extends ConsumerState<WorkspaceSetupPage> {
             controller: _inviteCodeController,
             enabled: !_isSubmitting,
             textCapitalization: TextCapitalization.characters,
-            decoration: InputDecoration(
-              hintText: tr('Ej. TEAM-4F8K2P', 'Example: TEAM-4F8K2P'),
-            ),
+            decoration: InputDecoration(hintText: 'Example: TEAM-4F8K2P'),
             textInputAction: TextInputAction.done,
             onFieldSubmitted: (_) => _joinCompany(),
           ),
           SizedBox(height: 18),
           Align(
             alignment: Alignment.centerRight,
-            child: FilledButton.icon(
-              onPressed: _isSubmitting ? null : _joinCompany,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                foregroundColor: AppColors.white,
-              ),
-              icon: _isSubmitting
-                  ? SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Icon(Icons.group_add_rounded),
-              label: Text(
-                _isSubmitting
-                    ? tr('Uniendo...', 'Joining...')
-                    : tr('Unirse al equipo', 'Join team'),
-              ),
+            child: AppArrowButton(
+              label: _isSubmitting ? 'Joining...' : 'Join team',
+              loading: _isSubmitting,
+              height: 50,
+              onPressed: _joinCompany,
             ),
           ),
         ],
@@ -618,106 +478,88 @@ class _WorkspaceModeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final background = selected ? fillColor : fillColor.withValues(alpha: 0.08);
+    final background = selected ? fillColor : Colors.white;
     final foreground = selected ? AppColors.white : AppColors.textPrimary;
 
-    return InkWell(
-      hoverDuration: const Duration(milliseconds: 240),
+    return AppPressable(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
+      lift: 2,
+      hoverScale: 1.01,
+      pressScale: 0.98,
       child: AnimatedContainer(
-        duration: Duration(milliseconds: 180),
+        duration: Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
         width: double.infinity,
-        padding: EdgeInsets.all(16),
+        padding: EdgeInsets.all(18),
         decoration: BoxDecoration(
           color: background,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: selected ? fillColor : fillColor.withValues(alpha: 0.18),
-          ),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: selected ? fillColor : AppColors.border),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: selected ? AppColors.white : fillColor, size: 22),
+            AnimatedScale(
+              scale: selected ? 1.15 : 1,
+              duration: const Duration(milliseconds: 360),
+              curve: Curves.elasticOut,
+              child: AnimatedRotation(
+                turns: selected ? -0.03 : 0,
+                duration: const Duration(milliseconds: 360),
+                curve: Curves.easeOutBack,
+                child: Icon(
+                  icon,
+                  color: selected ? AppColors.white : fillColor,
+                  size: 22,
+                ),
+              ),
+            ),
             SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    label,
+                  AnimatedDefaultTextStyle(
+                    duration: const Duration(milliseconds: 220),
                     style: TextStyle(
                       color: foreground,
                       fontWeight: FontWeight.w700,
                       fontSize: 15,
                     ),
+                    child: Text(label),
                   ),
                   SizedBox(height: 4),
-                  Text(
-                    description,
+                  AnimatedDefaultTextStyle(
+                    duration: const Duration(milliseconds: 220),
                     style: TextStyle(
                       color: selected
                           ? AppColors.white.withValues(alpha: 0.92)
                           : AppColors.textSecondary,
                       fontWeight: FontWeight.w500,
                       height: 1.4,
+                      fontSize: 14,
                     ),
+                    child: Text(description),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _WorkspaceBullet extends StatelessWidget {
-  _WorkspaceBullet({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 20, color: AppColors.primary),
-        SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            text,
-            style: TextStyle(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w500,
-              height: 1.45,
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 320),
+              transitionBuilder: (c, a) => ScaleTransition(
+                scale: CurvedAnimation(parent: a, curve: Curves.elasticOut),
+                child: FadeTransition(opacity: a, child: c),
+              ),
+              child: selected
+                  ? const Icon(
+                      Icons.check_circle_rounded,
+                      key: ValueKey('on'),
+                      color: Colors.white,
+                      size: 22,
+                    )
+                  : const SizedBox(key: ValueKey('off'), width: 22, height: 22),
             ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _WorkspaceGlow extends StatelessWidget {
-  _WorkspaceGlow({required this.size, required this.color});
-
-  final double size;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(colors: [color, color.withValues(alpha: 0)]),
+          ],
         ),
       ),
     );

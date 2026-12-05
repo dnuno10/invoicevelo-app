@@ -3,8 +3,8 @@
 import 'dart:async';
 import 'dart:html' as html;
 
-/// Lado mayor máximo del logo guardado. A su tamaño impreso en el PDF
-/// equivale a más de 300 dpi; más grande solo vuelve lentos los PDF.
+/// Longest side of the stored logo. At its printed size on the PDF this is
+/// over 300 dpi; anything larger only slows PDFs down.
 const int _maxLogoSide = 1200;
 
 Future<String?> pickLogoDataUrl() async {
@@ -36,8 +36,8 @@ Future<String?> pickLogoDataUrl() async {
   return _downscaleIfNeeded(dataUrl);
 }
 
-/// Reduce el logo a [_maxLogoSide] conservando la transparencia (PNG).
-/// Si no se puede procesar (p. ej. SVG), se devuelve tal cual.
+/// Scales the logo down to [_maxLogoSide], keeping transparency (PNG).
+/// Files that cannot be processed (e.g. SVG) are returned unchanged.
 Future<String> _downscaleIfNeeded(String dataUrl) async {
   if (dataUrl.startsWith('data:image/svg')) return dataUrl;
   try {

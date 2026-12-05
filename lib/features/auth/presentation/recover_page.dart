@@ -1,14 +1,14 @@
-import 'package:cotimax/core/constants/app_colors.dart';
-import 'package:cotimax/core/constants/app_spacing.dart';
-import 'package:cotimax/core/localization/app_localization.dart';
-import 'package:cotimax/features/auth/application/auth_controller.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:invoicevelo/core/constants/app_colors.dart';
+import 'package:invoicevelo/core/routing/route_paths.dart';
+import 'package:invoicevelo/features/auth/application/auth_controller.dart';
+import 'package:invoicevelo/features/auth/presentation/auth_layout.dart';
+import 'package:invoicevelo/shared/widgets/app_widgets.dart';
 
 class RecoverPage extends ConsumerStatefulWidget {
-  RecoverPage({super.key});
+  const RecoverPage({super.key});
 
   @override
   ConsumerState<RecoverPage> createState() => _RecoverPageState();
@@ -16,6 +16,7 @@ class RecoverPage extends ConsumerStatefulWidget {
 
 class _RecoverPageState extends ConsumerState<RecoverPage> {
   final _emailController = TextEditingController();
+  bool _sent = false;
 
   @override
   void dispose() {
@@ -23,159 +24,99 @@ class _RecoverPageState extends ConsumerState<RecoverPage> {
     super.dispose();
   }
 
+  Future<void> _send() async {
+    final email = _emailController.text.trim();
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      ToastHelper.showWarning(context, 'Enter a valid email.');
+      return;
+    }
+    await ref.read(authControllerProvider.notifier).recoverPassword(email);
+    if (!mounted) return;
+    if (ref.read(authControllerProvider).error == null) {
+      setState(() => _sent = true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Stack(
+    return AuthSplitLayout(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Positioned.fill(
-            child: Image.asset('assets/img/hero.png', fit: BoxFit.cover),
+          Text(
+            _sent ? 'Check your inbox.' : 'Can\'t get in?',
+            style: TextStyle(
+              fontSize: 52,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textPrimary,
+              letterSpacing: -1.8,
+              height: 1.04,
+            ),
           ),
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    AppColors.background.withValues(alpha: 0.97),
-                    AppColors.background.withValues(alpha: 0.97),
-                  ],
+          const SizedBox(height: 14),
+          Text(
+            _sent
+                ? 'If an account exists for ${_emailController.text.trim()}, you\'ll receive sign-in instructions in a few minutes. Check your spam folder too.'
+                : 'Enter the email you use for InvoiceVelo and we\'ll send you instructions to regain access.',
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 16,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 32),
+          if (!_sent) ...[
+            TextField(
+              controller: _emailController,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              onSubmitted: (_) => _send(),
+              decoration: InputDecoration(
+                labelText: 'Work email',
+                prefixIcon: Icon(
+                  Icons.mail_outline_rounded,
+                  size: 18,
+                  color: AppColors.textMuted,
                 ),
               ),
             ),
-          ),
-          Positioned(
-            top: -80,
-            right: -80,
-            child: _Glow(size: 220, color: Colors.transparent),
-          ),
-          Positioned(
-            left: -70,
-            bottom: -40,
-            child: _Glow(size: 240, color: Colors.transparent),
-          ),
-          SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: 430),
-                child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Container(
-                    padding: EdgeInsets.all(28),
-                    decoration: BoxDecoration(
-                      color: AppColors.container,
-                      borderRadius: BorderRadius.circular(
-                        AppSpacing.dialogRadius,
-                      ),
-                      border: Border.all(color: AppColors.border),
-                      boxShadow: AppColors.floatingShadow,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Image.asset(
-                          'assets/img/cotimax-logo.png',
-                          height: 48,
-                          fit: BoxFit.contain,
+            const SizedBox(height: 20),
+            SizedBox(
+              height: 48,
+              child: ElevatedButton(
+                onPressed: auth.isLoading ? null : _send,
+                child: auth.isLoading
+                    ? SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: AppColors.white,
                         ),
-                        SizedBox(height: 18),
-                        Text(
-                          'Recuperar acceso',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 28,
-                            color: AppColors.textPrimary,
-                            height: 1,
-                          ),
-                        ),
-                        SizedBox(height: 8),
-                        Text(
-                          'Te enviaremos un enlace para restablecer tu contrasena.',
-                          style: TextStyle(
-                            color: AppColors.textSecondary,
-                            fontWeight: FontWeight.w500,
-                            fontSize: 13,
-                          ),
-                        ),
-                        SizedBox(height: 20),
-                        TextField(
-                          controller: _emailController,
-                          decoration: InputDecoration(
-                            labelText: 'Correo',
-                            prefixIcon: Padding(
-                              padding: EdgeInsets.only(left: 14, right: 10),
-                              child: Icon(
-                                FontAwesomeIcons.envelope.data,
-                                size: 14,
-                                color: AppColors.textMuted,
-                              ),
-                            ),
-                          ),
-                        ),
-                        SizedBox(height: 18),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            onPressed: auth.isLoading
-                                ? null
-                                : () => ref
-                                      .read(authControllerProvider.notifier)
-                                      .recoverPassword(
-                                        _emailController.text.trim(),
-                                      ),
-                            child: Text(trText('Enviar enlace')),
-                          ),
-                        ),
-                        if (auth.error != null) ...[
-                          SizedBox(height: 10),
-                          Text(
-                            auth.error!,
-                            style: TextStyle(
-                              color: AppColors.error,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                        SizedBox(height: 10),
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton(
-                            onPressed: context.pop,
-                            child: Text(trText('Volver al login')),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                      )
+                    : const Text('Send instructions'),
               ),
             ),
+            if (auth.error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                auth.error!,
+                style: TextStyle(
+                  color: AppColors.error,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ],
+          const SizedBox(height: 12),
+          TextButton.icon(
+            onPressed: () => context.go(RoutePaths.login),
+            icon: const Icon(Icons.arrow_back_rounded, size: 16),
+            label: const Text('Back to sign in'),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _Glow extends StatelessWidget {
-  _Glow({required this.size, required this.color});
-
-  final double size;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(colors: [color, Colors.transparent]),
       ),
     );
   }

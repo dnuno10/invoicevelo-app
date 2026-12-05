@@ -1,24 +1,27 @@
-import 'package:cotimax/core/services/app_repositories.dart';
-import 'package:cotimax/core/services/backend_providers.dart';
-import 'package:cotimax/shared/models/domain_models.dart';
+import 'package:invoicevelo/core/services/app_repositories.dart';
+import 'package:invoicevelo/core/services/backend_providers.dart';
+import 'package:invoicevelo/core/services/data_backend.dart';
+import 'package:invoicevelo/core/services/supabase_repositories.dart';
+import 'package:invoicevelo/shared/models/domain_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-final gastosRepositoryProvider = Provider<GastosRepository>((ref) {
-  ref.watch(authSessionUserIdProvider);
-  return SupabaseGastosRepository(ref.watch(supabaseClientProvider));
+final expensesRepositoryProvider = Provider<ExpensesRepository>((ref) {
+  ref.watch(sessionEpochProvider);
+  return DataBackend.usesSupabase
+      ? SupabaseExpensesRepository(DataBackend.client!)
+      : LocalExpensesRepository(ref.watch(localDatabaseProvider));
 });
 
-final gastosControllerProvider = FutureProvider<List<Gasto>>((ref) async {
-  return ref.watch(gastosRepositoryProvider).getAll();
+final expensesControllerProvider = FutureProvider<List<Expense>>((ref) async {
+  return ref.watch(expensesRepositoryProvider).getAll();
 });
 
-final gastoCategoriasControllerProvider = FutureProvider<List<GastoCategoria>>((
-  ref,
-) async {
-  return ref.watch(gastosRepositoryProvider).getCategorias();
-});
+final expenseCategoriesControllerProvider =
+    FutureProvider<List<ExpenseCategory>>((ref) async {
+      return ref.watch(expensesRepositoryProvider).getCategories();
+    });
 
-final gastosRecurrentesControllerProvider =
-    FutureProvider<List<GastoRecurrente>>((ref) async {
-      return ref.watch(gastosRepositoryProvider).getRecurrentes();
+final recurringExpensesControllerProvider =
+    FutureProvider<List<RecurringExpense>>((ref) async {
+      return ref.watch(expensesRepositoryProvider).getRecurringItems();
     });

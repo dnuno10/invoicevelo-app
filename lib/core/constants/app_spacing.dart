@@ -6,10 +6,10 @@ class AppSpacing {
   static const double xl = 32;
 
   /// Base radius for inputs and small controls.
-  static const double radius = 14;
+  static const double radius = 12;
 
   /// Radius for cards and containers.
-  static const double cardRadius = 22;
+  static const double cardRadius = 28;
 
   /// Radius for dialogs, popovers and large floating surfaces.
   static const double dialogRadius = 28;

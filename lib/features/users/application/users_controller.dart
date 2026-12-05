@@ -1,15 +1,19 @@
-import 'package:cotimax/core/services/app_repositories.dart';
-import 'package:cotimax/core/services/backend_providers.dart';
-import 'package:cotimax/shared/models/domain_models.dart';
+import 'package:invoicevelo/core/services/app_repositories.dart';
+import 'package:invoicevelo/core/services/backend_providers.dart';
+import 'package:invoicevelo/core/services/data_backend.dart';
+import 'package:invoicevelo/core/services/supabase_repositories.dart';
+import 'package:invoicevelo/shared/models/domain_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-final usuariosRepositoryProvider = Provider<UsuariosRepository>((ref) {
-  ref.watch(authSessionUserIdProvider);
-  return SupabaseUsuariosRepository(ref.watch(supabaseClientProvider));
+final usersRepositoryProvider = Provider<UsersRepository>((ref) {
+  ref.watch(sessionEpochProvider);
+  return DataBackend.usesSupabase
+      ? SupabaseUsersRepository(DataBackend.client!)
+      : LocalUsersRepository(ref.watch(localDatabaseProvider));
 });
 
-final usuariosControllerProvider = FutureProvider<List<CompanyMember>>((
+final usersControllerProvider = FutureProvider<List<CompanyMember>>((
   ref,
 ) async {
-  return ref.watch(usuariosRepositoryProvider).getMembers();
+  return ref.watch(usersRepositoryProvider).getMembers();
 });

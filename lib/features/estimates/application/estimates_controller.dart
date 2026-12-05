@@ -1,24 +1,69 @@
-import 'package:cotimax/core/services/app_repositories.dart';
-import 'package:cotimax/core/services/backend_providers.dart';
-import 'package:cotimax/shared/models/domain_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:invoicevelo/core/services/app_repositories.dart';
+import 'package:invoicevelo/core/services/backend_providers.dart';
+import 'package:invoicevelo/core/services/data_backend.dart';
+import 'package:invoicevelo/core/services/supabase_repositories.dart';
+import 'package:invoicevelo/features/billing/application/subscription_controller.dart';
+import 'package:invoicevelo/shared/enums/app_enums.dart';
+import 'package:invoicevelo/shared/models/domain_models.dart';
 
-final cotizacionesRepositoryProvider = Provider<CotizacionesRepository>((ref) {
-  ref.watch(authSessionUserIdProvider);
-  return SupabaseCotizacionesRepository(ref.watch(supabaseClientProvider));
+/// Estimates and invoices share one repository.
+final documentsRepositoryProvider = Provider<DocumentsRepository>((ref) {
+  ref.watch(sessionEpochProvider);
+  return DataBackend.usesSupabase
+      ? SupabaseDocumentsRepository(DataBackend.client!)
+      : LocalDocumentsRepository(ref.watch(localDatabaseProvider));
 });
-final cotizacionesSearchProvider = StateProvider<String>((ref) => '');
 
-final cotizacionesControllerProvider = FutureProvider<List<Cotizacion>>((
+final estimatesSearchProvider = StateProvider<String>((ref) => '');
+final invoicesSearchProvider = StateProvider<String>((ref) => '');
+
+final estimatesControllerProvider = FutureProvider<List<SalesDocument>>((
   ref,
 ) async {
   return ref
-      .watch(cotizacionesRepositoryProvider)
-      .getAll(query: ref.watch(cotizacionesSearchProvider));
+      .watch(documentsRepositoryProvider)
+      .getAll(
+        kind: DocumentKind.estimate,
+        query: ref.watch(estimatesSearchProvider),
+      );
 });
 
-final detalleCotizacionesControllerProvider =
-    FutureProvider<List<DetalleCotizacion>>((ref) async {
-      return ref.watch(cotizacionesRepositoryProvider).getDetalles();
-    });
+final invoicesControllerProvider = FutureProvider<List<SalesDocument>>((
+  ref,
+) async {
+  return ref
+      .watch(documentsRepositoryProvider)
+      .getAll(
+        kind: DocumentKind.invoice,
+        query: ref.watch(invoicesSearchProvider),
+      );
+});
+
+/// Every estimate and invoice (dashboard, analytics, reports).
+final documentsControllerProvider = FutureProvider<List<SalesDocument>>((
+  ref,
+) async {
+  ref.watch(estimatesControllerProvider);
+  ref.watch(invoicesControllerProvider);
+  return ref.watch(documentsRepositoryProvider).getAll();
+});
+
+final estimateLinesControllerProvider = FutureProvider<List<DocumentLine>>((
+  ref,
+) async {
+  ref.watch(estimatesControllerProvider);
+  ref.watch(invoicesControllerProvider);
+  return ref.watch(documentsRepositoryProvider).getLines();
+});
+
+/// Call after any change to estimates, invoices or payments.
+void invalidateDocuments(WidgetRef ref) {
+  ref.invalidate(estimatesControllerProvider);
+  ref.invalidate(invoicesControllerProvider);
+  ref.invalidate(documentsControllerProvider);
+  ref.invalidate(estimateLinesControllerProvider);
+  // Document usage counts toward the Free monthly limit.
+  ref.invalidate(subscriptionProvider);
+}

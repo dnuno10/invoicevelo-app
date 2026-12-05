@@ -1,132 +1,132 @@
-import 'package:cotimax/features/cotizaciones/application/quote_pdf_engine.dart';
-import 'package:cotimax/shared/models/domain_models.dart';
+import 'package:invoicevelo/core/services/data_backend.dart';
+import 'package:invoicevelo/core/services/supabase_repositories.dart';
+import 'package:invoicevelo/features/estimates/application/document_pdf_engine.dart';
+import 'package:invoicevelo/shared/models/domain_models.dart';
 import 'package:flutter/services.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:invoicevelo/core/data/local_database.dart';
 
-/// Punto de entrada del PDF de cotizaciones dentro de la app.
+/// Entry point for estimate and invoice PDFs inside the app.
 ///
-/// Todo el diseño vive en [QuotePdfEngine] (Dart puro, compartido con el
-/// servidor). Esta clase solo instala el cargador de la app (Supabase, Google
-/// Fonts vía `printing`, imágenes de red y assets) y delega.
-class CotizacionPdfService {
-  static final QuotePdfAssets _appAssets = _AppQuotePdfAssets();
+/// All layout lives in [DocumentPdfEngine] (pure Dart). This class installs
+/// the app loader (local data, Google Fonts via `printing`, network/data-URL
+/// images and bundled assets) and delegates.
+class EstimatePdfService {
+  static final DocumentPdfAssets _appAssets = _AppDocumentPdfAssets();
 
   static void _ensureAssets() {
-    QuotePdfEngine.assets = _appAssets;
+    DocumentPdfEngine.assets = _appAssets;
   }
 
   static void invalidateCompanyCache() {
     _ensureAssets();
-    QuotePdfEngine.invalidateCompanyCache();
+    DocumentPdfEngine.invalidateCompanyCache();
   }
 
   static void prewarmFonts([String preferredFamily = 'Arimo']) {
     _ensureAssets();
-    QuotePdfEngine.prewarmFonts(preferredFamily);
+    DocumentPdfEngine.prewarmFonts(preferredFamily);
   }
 
   static Future<void> prewarmDefaultAssets() {
     _ensureAssets();
-    return QuotePdfEngine.prewarmDefaultAssets();
+    return DocumentPdfEngine.prewarmDefaultAssets();
   }
 
   static Future<Uint8List> prewarmPreview(
-    Cotizacion cotizacion, {
-    EmpresaPerfil? empresaOverride,
-    Map<String, dynamic>? disenoQuoteOverride,
-    Cliente? clienteOverride,
-    List<DetalleCotizacion>? detallesOverride,
+    SalesDocument estimate, {
+    CompanyProfile? companyOverride,
+    Map<String, dynamic>? documentDesignOverride,
+    Customer? customerOverride,
+    List<DocumentLine>? detailsOverride,
   }) {
     _ensureAssets();
-    return QuotePdfEngine.prewarmPreview(
-      cotizacion,
-      empresaOverride: empresaOverride,
-      disenoQuoteOverride: disenoQuoteOverride,
-      clienteOverride: clienteOverride,
-      detallesOverride: detallesOverride,
+    return DocumentPdfEngine.prewarmPreview(
+      estimate,
+      companyOverride: companyOverride,
+      documentDesignOverride: documentDesignOverride,
+      customerOverride: customerOverride,
+      detailsOverride: detailsOverride,
     );
   }
 
   static Future<Uint8List> prewarmFull(
-    Cotizacion cotizacion, {
-    EmpresaPerfil? empresaOverride,
-    Map<String, dynamic>? disenoQuoteOverride,
-    Cliente? clienteOverride,
-    List<DetalleCotizacion>? detallesOverride,
+    SalesDocument estimate, {
+    CompanyProfile? companyOverride,
+    Map<String, dynamic>? documentDesignOverride,
+    Customer? customerOverride,
+    List<DocumentLine>? detailsOverride,
   }) {
     _ensureAssets();
-    return QuotePdfEngine.prewarmFull(
-      cotizacion,
-      empresaOverride: empresaOverride,
-      disenoQuoteOverride: disenoQuoteOverride,
-      clienteOverride: clienteOverride,
-      detallesOverride: detallesOverride,
+    return DocumentPdfEngine.prewarmFull(
+      estimate,
+      companyOverride: companyOverride,
+      documentDesignOverride: documentDesignOverride,
+      customerOverride: customerOverride,
+      detailsOverride: detailsOverride,
     );
   }
 
   static Future<Uint8List> generate(
-    Cotizacion cotizacion, {
+    SalesDocument estimate, {
     bool useCache = true,
     bool fastPreview = false,
-    EmpresaPerfil? empresaOverride,
-    Map<String, dynamic>? disenoQuoteOverride,
-    Cliente? clienteOverride,
-    List<DetalleCotizacion>? detallesOverride,
+    CompanyProfile? companyOverride,
+    Map<String, dynamic>? documentDesignOverride,
+    Customer? customerOverride,
+    List<DocumentLine>? detailsOverride,
   }) {
     _ensureAssets();
-    return QuotePdfEngine.generate(
-      cotizacion,
+    return DocumentPdfEngine.generate(
+      estimate,
       useCache: useCache,
       fastPreview: fastPreview,
-      empresaOverride: empresaOverride,
-      disenoQuoteOverride: disenoQuoteOverride,
-      clienteOverride: clienteOverride,
-      detallesOverride: detallesOverride,
+      companyOverride: companyOverride,
+      documentDesignOverride: documentDesignOverride,
+      customerOverride: customerOverride,
+      detailsOverride: detailsOverride,
     );
   }
 }
 
-/// Cargador de la app: mismas consultas y tiempos de espera que tenía el
-/// servicio antes de separar el motor.
-class _AppQuotePdfAssets implements QuotePdfAssets {
+/// App loader backed by the local data store.
+class _AppDocumentPdfAssets implements DocumentPdfAssets {
   static const Duration _googleFontsTimeout = Duration(milliseconds: 850);
 
-  SupabaseClient get _client => Supabase.instance.client;
+  LocalDatabase get _db => LocalDatabase.instance;
 
   @override
-  Future<Map<String, dynamic>> loadEmpresaJson() async {
-    final raw = await _client.rpc('get_empresa_actual');
-    return (raw as Map).cast<String, dynamic>();
+  Future<CompanyProfile> loadCompany() async {
+    if (DataBackend.usesSupabase) return SupabasePdfSources.company();
+    final json = _db.company;
+    if (json == null) throw StateError('No company has been set up yet.');
+    return CompanyProfile.fromJson(json);
   }
 
   @override
-  Future<QuotePdfSourceRows> loadQuoteSourceRows(Cotizacion cotizacion) async {
-    dynamic clienteQuery = _client
-        .from('clientes')
-        .select()
-        .eq('id', cotizacion.clienteId);
-    if (cotizacion.empresaId.trim().isNotEmpty) {
-      clienteQuery = clienteQuery.eq('empresa_id', cotizacion.empresaId);
+  Future<DocumentPdfSource> loadDocumentSource(SalesDocument document) async {
+    if (DataBackend.usesSupabase) {
+      final customer = await SupabasePdfSources.customer(document.customerId);
+      final lines = await SupabasePdfSources.lines(document.id);
+      return DocumentPdfSource(
+        customer: customer,
+        lines: lines ?? document.lines,
+      );
     }
-    final clienteFuture = clienteQuery.maybeSingle();
-    final detalleFuture = _client.rpc(
-      'list_cotizacion_detalles',
-      params: {'p_cotizacion_id': cotizacion.id},
-    );
-    final parallelData = await Future.wait<dynamic>([
-      clienteFuture,
-      detalleFuture,
-    ]);
-    return QuotePdfSourceRows(
-      cliente: parallelData[0] as Map<String, dynamic>?,
-      detalles: parallelData[1] as List,
+    final customerRow = _db.find('customers', document.customerId);
+    final stored = _db.find('documents', document.id);
+    final lines = stored == null
+        ? document.lines
+        : SalesDocument.fromJson(stored).lines;
+    return DocumentPdfSource(
+      customer: customerRow == null ? null : Customer.fromJson(customerRow),
+      lines: lines,
     );
   }
 
   @override
-  Future<QuotePdfFonts> loadFonts(String family) {
+  Future<DocumentPdfFonts> loadFonts(String family) {
     switch (family.toLowerCase()) {
       case 'montserrat':
         return _loadGoogleFontBundle(
@@ -181,7 +181,7 @@ class _AppQuotePdfAssets implements QuotePdfAssets {
     }
   }
 
-  Future<QuotePdfFonts> _loadGoogleFontBundle({
+  Future<DocumentPdfFonts> _loadGoogleFontBundle({
     required Future<pw.Font> Function() regular,
     required Future<pw.Font> Function() bold,
     required Future<pw.Font> Function() italic,
@@ -194,14 +194,14 @@ class _AppQuotePdfAssets implements QuotePdfAssets {
         italic(),
         boldItalic(),
       ]).timeout(_googleFontsTimeout);
-      return QuotePdfFonts(
+      return DocumentPdfFonts(
         base: loaded[0],
         bold: loaded[1],
         italic: loaded[2],
         boldItalic: loaded[3],
       );
     } catch (_) {
-      return QuotePdfFonts.helvetica();
+      return DocumentPdfFonts.helvetica();
     }
   }
 

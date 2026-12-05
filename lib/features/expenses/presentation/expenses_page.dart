@@ -1,44 +1,46 @@
 import 'dart:math' as math;
 
-import 'package:cotimax/core/constants/app_colors.dart';
-import 'package:cotimax/core/localization/app_localization.dart';
-import 'package:cotimax/core/routing/route_paths.dart';
-import 'package:cotimax/features/gastos/application/gastos_controller.dart';
-import 'package:cotimax/features/ingresos/application/ingresos_controller.dart';
-import 'package:cotimax/features/proveedores/application/proveedores_controller.dart';
-import 'package:cotimax/shared/enums/app_enums.dart';
-import 'package:cotimax/shared/models/domain_models.dart';
-import 'package:cotimax/shared/widgets/cotimax_widgets.dart';
-import 'package:cotimax/shared/widgets/finance_icon_picker.dart';
-import 'package:cotimax/shared/widgets/recurrence_fields.dart';
+import 'package:invoicevelo/core/constants/app_colors.dart';
+import 'package:invoicevelo/core/localization/app_localization.dart';
+import 'package:invoicevelo/core/routing/route_paths.dart';
+import 'package:invoicevelo/features/expenses/application/expenses_controller.dart';
+import 'package:invoicevelo/features/incomes/application/incomes_controller.dart';
+import 'package:invoicevelo/features/vendors/application/vendors_controller.dart';
+import 'package:invoicevelo/shared/enums/app_enums.dart';
+import 'package:invoicevelo/shared/models/domain_models.dart';
+import 'package:invoicevelo/shared/widgets/app_widgets.dart';
+import 'package:invoicevelo/shared/widgets/finance_icon_picker.dart';
+import 'package:invoicevelo/shared/widgets/recurrence_fields.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:invoicevelo/features/billing/application/subscription_controller.dart';
+import 'package:invoicevelo/features/billing/presentation/upgrade_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-class GastosPage extends ConsumerStatefulWidget {
-  GastosPage({super.key});
+class ExpensesPage extends ConsumerStatefulWidget {
+  ExpensesPage({super.key});
 
   @override
-  ConsumerState<GastosPage> createState() => _GastosPageState();
+  ConsumerState<ExpensesPage> createState() => _ExpensesPageState();
 }
 
-class _GastosPageState extends ConsumerState<GastosPage> {
+class _ExpensesPageState extends ConsumerState<ExpensesPage> {
   bool _handledCreateRoute = false;
   bool _showProjection = false;
   bool _isProcessingRecurring = false;
   _ProjectionOption _selectedProjection = expenseProjectionOptions[2];
   DateTimeRange? _selectedDateRange;
-  final Set<String> _selectedGastoIds = <String>{};
-  String _categoriaFilter = filterAllId;
-  String _proveedorFilter = filterAllId;
-  String _fechaFilter = dateFilterAll;
+  final Set<String> _selectedExpenseIds = <String>{};
+  String _categoryFilter = filterAllId;
+  String _vendorFilter = filterAllId;
+  String _dateFilter = dateFilterAll;
 
-  Future<void> _pickDateRange(List<Gasto> gastos) async {
-    if (gastos.isEmpty) return;
-    final orderedDates = gastos.map((item) => item.fecha).toList()..sort();
+  Future<void> _pickDateRange(List<Expense> expenses) async {
+    if (expenses.isEmpty) return;
+    final orderedDates = expenses.map((item) => item.date).toList()..sort();
     final firstDate = DateUtils.dateOnly(orderedDates.first);
     final lastDate = DateUtils.dateOnly(orderedDates.last);
     final defaultStart = DateUtils.dateOnly(
@@ -57,8 +59,8 @@ class _GastosPageState extends ConsumerState<GastosPage> {
       lastDate: lastDate,
       initialDateRange: initialRange,
       currentDate: lastDate,
-      helpText: trText('Selecciona el rango'),
-      saveText: trText('Aplicar'),
+      helpText: trText('Select the range'),
+      saveText: trText('Apply'),
       locale: currentAppLocale(),
     );
     if (picked == null) return;
@@ -67,8 +69,8 @@ class _GastosPageState extends ConsumerState<GastosPage> {
 
   @override
   Widget build(BuildContext context) {
-    final gastosAsync = ref.watch(gastosControllerProvider);
-    final recurrentesAsync = ref.watch(gastosRecurrentesControllerProvider);
+    final expensesAsync = ref.watch(expensesControllerProvider);
+    final recurringItemsAsync = ref.watch(recurringExpensesControllerProvider);
     final shouldCreate =
         GoRouterState.of(context).uri.queryParameters['create'] == '1';
 
@@ -80,19 +82,22 @@ class _GastosPageState extends ConsumerState<GastosPage> {
         if (!mounted) return;
         _openForm(context);
         if (mounted) {
-          context.go(RoutePaths.gastos);
+          context.go(RoutePaths.expenses);
         }
       });
     }
 
-    return gastosAsync.when(
+    return expensesAsync.when(
       loading: () => ListView(
         children: [
           PageHeader(
-            title: 'Gastos',
+            title: 'Expenses',
             subtitle: '',
             actions: [
-              ...buildImportExportHeaderActions(context, entityLabel: 'gastos'),
+              ...buildImportExportHeaderActions(
+                context,
+                entityLabel: 'expense entries',
+              ),
               OutlinedButton.icon(
                 onPressed: _isProcessingRecurring
                     ? null
@@ -104,26 +109,29 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : Icon(Icons.sync_rounded),
-                label: Text(trText('Procesar recurrencias')),
+                label: Text(trText('Process recurring')),
               ),
               ElevatedButton.icon(
                 onPressed: () => _openForm(context),
                 icon: Icon(Icons.add),
-                label: Text(trText('Nuevo gasto')),
+                label: Text(trText('New expense')),
               ),
             ],
           ),
           SizedBox(height: 12),
-          LoadingStateWidget(message: 'Cargando gastos...'),
+          LoadingStateWidget(message: 'Loading expenses...'),
         ],
       ),
       error: (_, __) => ListView(
         children: [
           PageHeader(
-            title: 'Gastos',
+            title: 'Expenses',
             subtitle: '',
             actions: [
-              ...buildImportExportHeaderActions(context, entityLabel: 'gastos'),
+              ...buildImportExportHeaderActions(
+                context,
+                entityLabel: 'expense entries',
+              ),
               OutlinedButton.icon(
                 onPressed: _isProcessingRecurring
                     ? null
@@ -135,33 +143,33 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : Icon(Icons.sync_rounded),
-                label: Text(trText('Procesar recurrencias')),
+                label: Text(trText('Process recurring')),
               ),
               ElevatedButton.icon(
                 onPressed: () => _openForm(context),
                 icon: Icon(Icons.add),
-                label: Text(trText('Nuevo gasto')),
+                label: Text(trText('New expense')),
               ),
             ],
           ),
           SizedBox(height: 12),
           ErrorStateWidget(
-            message: 'No se pudieron cargar gastos.',
-            onRetry: () => ref.invalidate(gastosControllerProvider),
+            message: 'Could not load expenses.',
+            onRetry: () => ref.invalidate(expensesControllerProvider),
           ),
         ],
       ),
-      data: (gastos) {
-        if (gastos.isEmpty) {
+      data: (expenses) {
+        if (expenses.isEmpty) {
           return ListView(
             children: [
               PageHeader(
-                title: 'Gastos',
+                title: 'Expenses',
                 subtitle: '',
                 actions: [
                   ...buildImportExportHeaderActions(
                     context,
-                    entityLabel: 'gastos',
+                    entityLabel: 'expense entries',
                   ),
                   OutlinedButton.icon(
                     onPressed: _isProcessingRecurring
@@ -174,40 +182,39 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : Icon(Icons.sync_rounded),
-                    label: Text(trText('Procesar recurrencias')),
+                    label: Text(trText('Process recurring')),
                   ),
                   ElevatedButton.icon(
                     onPressed: () => _openForm(context),
                     icon: Icon(Icons.add),
-                    label: Text(trText('Nuevo gasto')),
+                    label: Text(trText('New expense')),
                   ),
                 ],
               ),
               SizedBox(height: 12),
               EmptyStateWidget(
-                title: 'Todavía no hay gastos',
-                subtitle:
-                    'Registra tu primer gasto para comenzar a ver resultados.',
+                title: 'No expenses yet',
+                subtitle: 'Record your first expense to see results.',
                 action: ElevatedButton.icon(
                   onPressed: () => _openForm(context),
                   icon: Icon(Icons.add),
-                  label: Text(trText('Nuevo gasto')),
+                  label: Text(trText('New expense')),
                 ),
               ),
             ],
           );
         }
 
-        final categoriasCatalogo =
-            ref.watch(gastoCategoriasControllerProvider).value ??
-            const <GastoCategoria>[];
-        final ingresosCatalogo =
-            ref.watch(ingresosControllerProvider).value ?? const <Ingreso>[];
-        final linkedIncomeByExpense = _incomeByLinkedExpense(ingresosCatalogo);
-        final categorias = {
-          for (final item in categoriasCatalogo) item.id: item,
+        final categoriesCatalog =
+            ref.watch(expenseCategoriesControllerProvider).value ??
+            const <ExpenseCategory>[];
+        final incomesCatalog =
+            ref.watch(incomesControllerProvider).value ?? const <Income>[];
+        final linkedIncomeByExpense = _incomeByLinkedExpense(incomesCatalog);
+        final categories = {
+          for (final item in categoriesCatalog) item.id: item,
         };
-        final orderedDates = gastos.map((item) => item.fecha).toList()..sort();
+        final orderedDates = expenses.map((item) => item.date).toList()..sort();
         final lastDate = DateUtils.dateOnly(orderedDates.last);
         final firstDate = DateUtils.dateOnly(orderedDates.first);
         final defaultRange = DateTimeRange(
@@ -217,58 +224,68 @@ class _GastosPageState extends ConsumerState<GastosPage> {
           end: lastDate,
         );
         final activeRange = _selectedDateRange ?? defaultRange;
-        final filteredGastos = _filterGastosByRange(gastos, activeRange);
-        final totalGastos = filteredGastos.fold<double>(
+        final filteredExpenses = _filterExpensesByRange(expenses, activeRange);
+        final totalExpenses = filteredExpenses.fold<double>(
           0,
-          (sum, item) => sum + item.monto,
+          (sum, item) => sum + item.amount,
         );
-        final totalIngresos = ingresosCatalogo.fold<double>(
+        final totalIncomes = incomesCatalog.fold<double>(
           0,
-          (sum, item) => sum + item.monto,
+          (sum, item) => sum + item.amount,
         );
-        final utilidad = totalIngresos - totalGastos;
-        final margen = totalIngresos == 0
-            ? 0.0
-            : (utilidad / totalIngresos) * 100;
-        final salud = margen >= 35
-            ? 'Sana'
-            : margen >= 20
-            ? 'Atencion'
-            : 'Riesgo';
-        final serie = _buildExpenseSeriesForRange(filteredGastos, activeRange);
-        final recurrentes = recurrentesAsync.value ?? const <GastoRecurrente>[];
-        final projectedSerie = _buildProjectedExpenseSeries(
-          gastos: filteredGastos,
-          recurrentes: recurrentes,
+        final profit = totalIncomes - totalExpenses;
+        final margin = totalIncomes == 0 ? 0.0 : (profit / totalIncomes) * 100;
+        final health = margin >= 35
+            ? 'Healthy'
+            : margin >= 20
+            ? 'Attention'
+            : 'Risk';
+        final series = _buildExpenseSeriesForRange(
+          filteredExpenses,
+          activeRange,
+        );
+        final recurringItems =
+            recurringItemsAsync.value ?? const <RecurringExpense>[];
+        final projectedSeries = _buildProjectedExpenseSeries(
+          expenses: filteredExpenses,
+          recurringItems: recurringItems,
           option: _selectedProjection,
         );
-        final chartValues = _showProjection ? projectedSerie.values : serie.$1;
-        final chartLabels = _showProjection ? projectedSerie.labels : serie.$2;
-        final chartTotal = _showProjection ? projectedSerie.total : totalGastos;
-        final rango = _selectedDateRange == null
-            ? trText('Ultimas 8 semanas')
+        final chartValues = _showProjection
+            ? projectedSeries.values
+            : series.$1;
+        final chartLabels = _showProjection
+            ? projectedSeries.labels
+            : series.$2;
+        final chartTotal = _showProjection
+            ? projectedSeries.total
+            : totalExpenses;
+        final range = _selectedDateRange == null
+            ? trText('Last 8 weeks')
             : _formatDateRange(activeRange);
         final baseLabel = _selectedDateRange == null
-            ? trText('Base ultimas 8 semanas')
-            : tr('Base $rango', 'Base $rango');
-        final gastosTabla = gastos.where((gasto) {
-          if (_categoriaFilter != filterAllId &&
-              gasto.gastoCategoriaId != _categoriaFilter) {
+            ? trText('Base last 8 weeks')
+            : 'Base $range';
+        final expensesTable = expenses.where((expense) {
+          if (_categoryFilter != filterAllId &&
+              expense.expenseCategoryId != _categoryFilter) {
             return false;
           }
-          if (_proveedorFilter != filterAllId &&
-              gasto.proveedor.trim() != _proveedorFilter) {
+          if (_vendorFilter != filterAllId &&
+              expense.vendor.trim() != _vendorFilter) {
             return false;
           }
-          return matchesDateFilter(gasto.fecha, _fechaFilter);
+          return matchesDateFilter(expense.date, _dateFilter);
         }).toList();
-        final rankingCategorias = _expenseByCategory(gastos, categorias);
-        final rankingProveedores = _expenseByProvider(gastos);
-        final linkedExpenseTotal = gastos.fold<double>(
+        final rankingCategories = _expenseByCategory(expenses, categories);
+        final rankingVendors = _expenseByProvider(expenses);
+        final linkedExpenseTotal = expenses.fold<double>(
           0,
-          (sum, gasto) =>
+          (sum, expense) =>
               sum +
-              (linkedIncomeByExpense.containsKey(gasto.id) ? gasto.monto : 0),
+              (linkedIncomeByExpense.containsKey(expense.id)
+                  ? expense.amount
+                  : 0),
         );
         final linkedIncomeTotal = linkedIncomeByExpense.values.fold<double>(
           0,
@@ -282,12 +299,12 @@ class _GastosPageState extends ConsumerState<GastosPage> {
         return ListView(
           children: [
             PageHeader(
-              title: 'Gastos',
+              title: 'Expenses',
               subtitle: '',
               actions: [
                 ...buildImportExportHeaderActions(
                   context,
-                  entityLabel: 'gastos',
+                  entityLabel: 'expense entries',
                 ),
                 OutlinedButton.icon(
                   onPressed: _isProcessingRecurring
@@ -300,19 +317,19 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : Icon(Icons.sync_rounded),
-                  label: Text(trText('Procesar recurrencias')),
+                  label: Text(trText('Process recurring')),
                 ),
                 ElevatedButton.icon(
                   onPressed: () => _openForm(context),
                   icon: Icon(Icons.add),
-                  label: Text(trText('Nuevo gasto')),
+                  label: Text(trText('New expense')),
                 ),
               ],
             ),
             SizedBox(height: 14),
             SectionCard(
-              title: 'Gastos totales',
-              trailing: _RangeLabel(label: _showProjection ? baseLabel : rango),
+              title: 'Total expenses',
+              trailing: _RangeLabel(label: _showProjection ? baseLabel : range),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -324,8 +341,8 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                         children: [
                           Text(
                             _showProjection
-                                ? trText('Escenario proyectado')
-                                : trText('Historico real'),
+                                ? trText('Projected scenario')
+                                : trText('Actual historical'),
                             style: TextStyle(
                               color: AppColors.textSecondary,
                               fontSize: 11,
@@ -335,7 +352,7 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                           ),
                           SizedBox(height: 6),
                           Text(
-                            formatMxn(chartTotal),
+                            formatMoney(chartTotal),
                             style: TextStyle(
                               color: AppColors.textPrimary,
                               fontWeight: FontWeight.w700,
@@ -350,14 +367,14 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                             children: [
                               _ChartMetaItem(
                                 icon: Icons.schedule_rounded,
-                                label: _showProjection ? baseLabel : rango,
+                                label: _showProjection ? baseLabel : range,
                                 accent: AppColors.accent,
                               ),
                               _ChartMetaItem(
                                 icon: Icons.receipt_long_outlined,
                                 label: _showProjection
-                                    ? 'Horizonte ${_selectedProjection.label}'
-                                    : '${filteredGastos.length} gastos registrados',
+                                    ? 'Horizon ${_selectedProjection.label}'
+                                    : '${filteredExpenses.length} expenses recorded',
                                 accent: AppColors.accent,
                               ),
                             ],
@@ -365,8 +382,8 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                           SizedBox(height: 10),
                           Text(
                             _showProjection
-                                ? 'Estimado con el historial reciente y, principalmente, los gastos recurrentes activos.'
-                                : 'Lectura historica de gastos registrados durante el periodo.',
+                                ? 'Estimated from recent history and active recurring expenses.'
+                                : 'Expenses recorded during the period.',
                             style: TextStyle(
                               color: AppColors.textSecondary,
                               fontSize: 12,
@@ -388,7 +405,7 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                               selectedOption: _selectedProjection,
                               options: expenseProjectionOptions,
                               accent: AppColors.accent,
-                              rangeLabel: rango,
+                              rangeLabel: range,
                               hasCustomRange: _selectedDateRange != null,
                               onToggleProjection: () {
                                 setState(
@@ -398,7 +415,7 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                               onOptionSelected: (value) {
                                 setState(() => _selectedProjection = value);
                               },
-                              onPickDateRange: () => _pickDateRange(gastos),
+                              onPickDateRange: () => _pickDateRange(expenses),
                               onClearDateRange: () {
                                 setState(() => _selectedDateRange = null);
                               },
@@ -417,7 +434,7 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                             selectedOption: _selectedProjection,
                             options: expenseProjectionOptions,
                             accent: AppColors.accent,
-                            rangeLabel: rango,
+                            rangeLabel: range,
                             hasCustomRange: _selectedDateRange != null,
                             onToggleProjection: () {
                               setState(
@@ -427,7 +444,7 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                             onOptionSelected: (value) {
                               setState(() => _selectedProjection = value);
                             },
-                            onPickDateRange: () => _pickDateRange(gastos),
+                            onPickDateRange: () => _pickDateRange(expenses),
                             onClearDateRange: () {
                               setState(() => _selectedDateRange = null);
                             },
@@ -449,10 +466,7 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                   SizedBox(height: 10),
                   if (_showProjection) ...[
                     Text(
-                      tr(
-                        'Base recurrente estimada: ${formatMxn(_selectedProjection.isWeekly ? _weeklyRecurringExpenseEstimate(recurrentes) : _monthlyRecurringExpenseEstimate(recurrentes))} por ${_selectedProjection.isWeekly ? 'semana' : 'mes'}.',
-                        'Estimated recurring base: ${formatMxn(_selectedProjection.isWeekly ? _weeklyRecurringExpenseEstimate(recurrentes) : _monthlyRecurringExpenseEstimate(recurrentes))} per ${_selectedProjection.isWeekly ? 'week' : 'month'}.',
-                      ),
+                      'Estimated recurring base: ${formatMoney(_selectedProjection.isWeekly ? _weeklyRecurringExpenseEstimate(recurringItems) : _monthlyRecurringExpenseEstimate(recurringItems))} per ${_selectedProjection.isWeekly ? 'week' : 'month'}.',
                       style: TextStyle(
                         color: AppColors.textPrimary,
                         fontWeight: FontWeight.w500,
@@ -462,11 +476,11 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                     ),
                   ] else ...[
                     Text(
-                      '${trText('Estado financiero')}: ${trText(salud)}',
+                      '${trText('Financial health')}: ${trText(health)}',
                       style: TextStyle(
-                        color: margen >= 35
+                        color: margin >= 35
                             ? AppColors.success
-                            : margen >= 20
+                            : margin >= 20
                             ? AppColors.warning
                             : AppColors.error,
                         fontWeight: FontWeight.w700,
@@ -475,7 +489,7 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                     ),
                     SizedBox(height: 8),
                     Text(
-                      '${trText('Margen actual')}: ${margen.toStringAsFixed(1)}%. ${trText(margen >= 20 ? 'El gasto se mantiene bajo control.' : 'Conviene revisar gastos para recuperar margen.')}',
+                      '${trText('Margen actual')}: ${margin.toStringAsFixed(1)}%. ${trText(margin >= 20 ? 'Spending remains under control.' : 'It is advisable to review expenses to recover margin.')}',
                       style: TextStyle(
                         color: AppColors.textPrimary,
                         fontWeight: FontWeight.w500,
@@ -489,27 +503,26 @@ class _GastosPageState extends ConsumerState<GastosPage> {
             ),
             SizedBox(height: 10),
             SectionCard(
-              title: 'Impacto de gastos vinculados',
+              title: 'Linked expense impact',
               child: Wrap(
                 spacing: 20,
                 runSpacing: 8,
                 children: [
                   _ChartMetaItem(
                     icon: Icons.account_tree_outlined,
-                    label:
-                        'Ingresos vinculados: ${formatMxn(linkedIncomeTotal)}',
+                    label: 'Linked income: ${formatMoney(linkedIncomeTotal)}',
                     accent: AppColors.primary,
                   ),
                   _ChartMetaItem(
                     icon: Icons.compare_arrows_rounded,
-                    label: 'Diferencia: ${formatMxn(linkedDelta)}',
+                    label: 'Difference: ${formatMoney(linkedDelta)}',
                     accent: linkedDelta >= 0
                         ? AppColors.success
                         : AppColors.error,
                   ),
                   _ChartMetaItem(
                     icon: Icons.track_changes_rounded,
-                    label: 'Cobertura: ${linkedCoverage.toStringAsFixed(2)}x',
+                    label: 'Coverage: ${linkedCoverage.toStringAsFixed(2)}x',
                     accent: AppColors.accent,
                   ),
                 ],
@@ -525,21 +538,21 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                     children: [
                       Expanded(
                         child: _CategoryDistributionCard(
-                          rows: rankingCategorias,
+                          rows: rankingCategories,
                         ),
                       ),
                       SizedBox(width: 10),
                       Expanded(
                         child: _RankingExpenseTable(
-                          title: 'Ranking de gastos por proveedor',
-                          rows: rankingProveedores,
+                          title: 'Expenses by vendor',
+                          rows: rankingVendors,
                         ),
                       ),
                       SizedBox(width: 10),
                       Expanded(
                         child: SectionCard(
-                          title: 'Gastos recurrentes',
-                          child: recurrentesAsync.when(
+                          title: 'Recurring expenses',
+                          child: recurringItemsAsync.when(
                             loading: LoadingSkeleton.new,
                             error: (_, __) => Text(trText('Error')),
                             data: (rows) => Column(
@@ -551,14 +564,14 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                                       leading: FinanceIconAvatar(
                                         iconKey: row.iconKey,
                                       ),
-                                      title: Text(row.nombre),
+                                      title: Text(row.name),
                                       subtitle: Text(
                                         _recurrenceDescription(
-                                          row.frecuencia,
-                                          row.diasSemana,
+                                          row.frequency,
+                                          row.daysWeek,
                                         ),
                                       ),
-                                      trailing: Text(formatMxn(row.monto)),
+                                      trailing: Text(formatMoney(row.amount)),
                                     ),
                                   )
                                   .toList(),
@@ -571,16 +584,16 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                 }
                 return Column(
                   children: [
-                    _CategoryDistributionCard(rows: rankingCategorias),
+                    _CategoryDistributionCard(rows: rankingCategories),
                     SizedBox(height: 10),
                     _RankingExpenseTable(
-                      title: 'Ranking de gastos por proveedor',
-                      rows: rankingProveedores,
+                      title: 'Expenses by vendor',
+                      rows: rankingVendors,
                     ),
                     SizedBox(height: 10),
                     SectionCard(
-                      title: 'Gastos recurrentes',
-                      child: recurrentesAsync.when(
+                      title: 'Recurring expenses',
+                      child: recurringItemsAsync.when(
                         loading: LoadingSkeleton.new,
                         error: (_, __) => Text(trText('Error')),
                         data: (rows) => Column(
@@ -592,14 +605,14 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                                   leading: FinanceIconAvatar(
                                     iconKey: row.iconKey,
                                   ),
-                                  title: Text(row.nombre),
+                                  title: Text(row.name),
                                   subtitle: Text(
                                     _recurrenceDescription(
-                                      row.frecuencia,
-                                      row.diasSemana,
+                                      row.frequency,
+                                      row.daysWeek,
                                     ),
                                   ),
-                                  trailing: Text(formatMxn(row.monto)),
+                                  trailing: Text(formatMoney(row.amount)),
                                 ),
                               )
                               .toList(),
@@ -616,53 +629,53 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                 SizedBox(
                   width: 220,
                   child: SelectField<String>(
-                    label: 'Categoría',
-                    value: _categoriaFilter,
+                    label: 'Category',
+                    value: _categoryFilter,
                     options: [
                       filterAllId,
-                      ...(categorias.values.toList()..sort(
-                            (a, b) => a.nombre.toLowerCase().compareTo(
-                              b.nombre.toLowerCase(),
+                      ...(categories.values.toList()..sort(
+                            (a, b) => a.name.toLowerCase().compareTo(
+                              b.name.toLowerCase(),
                             ),
                           ))
                           .map((item) => item.id),
                     ],
                     labelOf: (id) => id == filterAllId
-                        ? trText('Todas')
-                        : (categorias[id]?.nombre ?? id),
+                        ? trText('All')
+                        : (categories[id]?.name ?? id),
                     onChanged: (value) =>
-                        setState(() => _categoriaFilter = value ?? filterAllId),
+                        setState(() => _categoryFilter = value ?? filterAllId),
                   ),
                 ),
                 SizedBox(
                   width: 220,
                   child: SelectField<String>(
-                    label: 'Proveedor',
-                    value: _proveedorFilter,
+                    label: 'Vendor',
+                    value: _vendorFilter,
                     options: [
                       filterAllId,
                       ...({
-                        for (final gasto in gastos)
-                          if (gasto.proveedor.trim().isNotEmpty)
-                            gasto.proveedor.trim(),
+                        for (final expense in expenses)
+                          if (expense.vendor.trim().isNotEmpty)
+                            expense.vendor.trim(),
                       }.toList()..sort(
                         (a, b) => a.toLowerCase().compareTo(b.toLowerCase()),
                       )),
                     ],
                     labelOf: (value) =>
-                        value == filterAllId ? trText('Todos') : value,
+                        value == filterAllId ? trText('All') : value,
                     onChanged: (value) =>
-                        setState(() => _proveedorFilter = value ?? filterAllId),
+                        setState(() => _vendorFilter = value ?? filterAllId),
                   ),
                 ),
                 SizedBox(
                   width: 220,
                   child: SelectField<String>(
-                    label: 'Fecha',
-                    value: _fechaFilter,
+                    label: 'Date',
+                    value: _dateFilter,
                     options: dateFilterOptions,
                     onChanged: (value) =>
-                        setState(() => _fechaFilter = value ?? dateFilterAll),
+                        setState(() => _dateFilter = value ?? dateFilterAll),
                   ),
                 ),
               ],
@@ -670,29 +683,30 @@ class _GastosPageState extends ConsumerState<GastosPage> {
             SizedBox(height: 10),
             Builder(
               builder: (context) {
-                final gastos = gastosTabla;
-                final allSelected = _selectedGastoIds.length == gastos.length;
+                final expenses = expensesTable;
+                final allSelected =
+                    _selectedExpenseIds.length == expenses.length;
                 final partiallySelected =
-                    _selectedGastoIds.isNotEmpty && !allSelected;
+                    _selectedExpenseIds.isNotEmpty && !allSelected;
 
-                return CotimaxDataTable(
-                  toolbar: _selectedGastoIds.isEmpty
+                return AppDataTable(
+                  toolbar: _selectedExpenseIds.isEmpty
                       ? null
                       : TableSelectionToolbar(
-                          count: _selectedGastoIds.length,
-                          entityLabel: 'gasto',
-                          onEdit: _selectedGastoIds.length == 1
+                          count: _selectedExpenseIds.length,
+                          entityLabel: 'expense',
+                          onEdit: _selectedExpenseIds.length == 1
                               ? () {
-                                  final gasto = gastos.firstWhere(
+                                  final expense = expenses.firstWhere(
                                     (item) =>
-                                        item.id == _selectedGastoIds.first,
+                                        item.id == _selectedExpenseIds.first,
                                   );
-                                  _openForm(context, gasto);
+                                  _openForm(context, expense);
                                 }
                               : null,
-                          onDelete: _deleteSelectedGastos,
+                          onDelete: _deleteSelectedExpenses,
                           onClear: () =>
-                              setState(() => _selectedGastoIds.clear()),
+                              setState(() => _selectedExpenseIds.clear()),
                         ),
                   columns: [
                     DataColumn(
@@ -706,41 +720,41 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                         onChanged: (value) {
                           setState(() {
                             if (value ?? false) {
-                              _selectedGastoIds
+                              _selectedExpenseIds
                                 ..clear()
-                                ..addAll(gastos.map((item) => item.id));
+                                ..addAll(expenses.map((item) => item.id));
                             } else {
-                              _selectedGastoIds.clear();
+                              _selectedExpenseIds.clear();
                             }
                           });
                         },
                       ),
                     ),
-                    DataColumn(label: Text(trText('Categoria'))),
-                    DataColumn(label: Text(trText('Monto'))),
-                    DataColumn(label: Text(trText('Fecha'))),
-                    DataColumn(label: Text(trText('Proveedor'))),
-                    DataColumn(label: Text(trText('Referencia'))),
-                    DataColumn(label: Text(trText('Ingreso vinculado'))),
-                    DataColumn(label: Text(trText('Impacto'))),
-                    DataColumn(label: Text(trText('Descripcion'))),
-                    DataColumn(label: Text(trText('Notas'))),
-                    DataColumn(label: Text(trText('Acciones'))),
+                    DataColumn(label: Text(trText('Category'))),
+                    DataColumn(label: Text(trText('Amount'))),
+                    DataColumn(label: Text(trText('Date'))),
+                    DataColumn(label: Text(trText('Vendor'))),
+                    DataColumn(label: Text(trText('Reference'))),
+                    DataColumn(label: Text(trText('Linked income'))),
+                    DataColumn(label: Text(trText('Impact'))),
+                    DataColumn(label: Text(trText('Description'))),
+                    DataColumn(label: Text(trText('Notes'))),
+                    DataColumn(label: Text(trText('Actions'))),
                   ],
-                  rows: gastos
+                  rows: expenses
                       .map(
                         (item) => DataRow(
-                          selected: _selectedGastoIds.contains(item.id),
+                          selected: _selectedExpenseIds.contains(item.id),
                           cells: [
                             DataCell(
                               Checkbox(
-                                value: _selectedGastoIds.contains(item.id),
+                                value: _selectedExpenseIds.contains(item.id),
                                 onChanged: (value) {
                                   setState(() {
                                     if (value ?? false) {
-                                      _selectedGastoIds.add(item.id);
+                                      _selectedExpenseIds.add(item.id);
                                     } else {
-                                      _selectedGastoIds.remove(item.id);
+                                      _selectedExpenseIds.remove(item.id);
                                     }
                                   });
                                 },
@@ -756,40 +770,42 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                                   ),
                                   SizedBox(width: 8),
                                   Text(
-                                    categorias[item.gastoCategoriaId]?.nombre ??
-                                        item.gastoCategoriaId,
+                                    categories[item.expenseCategoryId]?.name ??
+                                        item.expenseCategoryId,
                                   ),
                                 ],
                               ),
                             ),
                             DataCell(
-                              AmountBadge(amount: item.monto, positive: false),
+                              AmountBadge(amount: item.amount, positive: false),
                             ),
                             DataCell(
                               Text(
                                 DateFormat(
-                                  'dd/MM/yyyy',
+                                  'MM/dd/yyyy',
                                   currentIntlLocale(),
-                                ).format(item.fecha),
+                                ).format(item.date),
                               ),
                             ),
-                            DataCell(Text(item.proveedor)),
-                            DataCell(Text(item.referencia)),
+                            DataCell(Text(item.vendor)),
+                            DataCell(Text(item.reference)),
                             DataCell(
                               Text(
-                                formatMxn(linkedIncomeByExpense[item.id] ?? 0),
+                                formatMoney(
+                                  linkedIncomeByExpense[item.id] ?? 0,
+                                ),
                               ),
                             ),
                             DataCell(
                               Text(
-                                formatMxn(
+                                formatMoney(
                                   (linkedIncomeByExpense[item.id] ?? 0) -
-                                      item.monto,
+                                      item.amount,
                                 ),
                                 style: TextStyle(
                                   color:
                                       ((linkedIncomeByExpense[item.id] ?? 0) -
-                                              item.monto) >=
+                                              item.amount) >=
                                           0
                                       ? AppColors.success
                                       : AppColors.error,
@@ -797,8 +813,8 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                                 ),
                               ),
                             ),
-                            DataCell(Text(item.descripcion)),
-                            DataCell(Text(item.notas)),
+                            DataCell(Text(item.description)),
+                            DataCell(Text(item.notes)),
                             DataCell(
                               RowActionMenu(
                                 onSelected: (action) => _onRowAction(
@@ -809,11 +825,11 @@ class _GastosPageState extends ConsumerState<GastosPage> {
                                 actions: [
                                   PopupMenuItem(
                                     value: 'edit',
-                                    child: Text(trText('Editar')),
+                                    child: Text(trText('Edit')),
                                   ),
                                   PopupMenuItem(
                                     value: 'delete',
-                                    child: Text(trText('Eliminar')),
+                                    child: Text(trText('Delete')),
                                   ),
                                 ],
                               ),
@@ -833,28 +849,27 @@ class _GastosPageState extends ConsumerState<GastosPage> {
 
   Future<void> _processRecurringExpenses() async {
     if (_isProcessingRecurring) return;
+    if (!await requirePro(context, ref, ProFeature.recurringExpenses)) return;
+    if (!mounted) return;
     setState(() => _isProcessingRecurring = true);
     try {
       final created = await ref
-          .read(gastosRepositoryProvider)
-          .processRecurrentes();
+          .read(expensesRepositoryProvider)
+          .processRecurringItems();
       if (!mounted) return;
-      ref.invalidate(gastosControllerProvider);
-      ref.invalidate(gastosRecurrentesControllerProvider);
+      ref.invalidate(expensesControllerProvider);
+      ref.invalidate(recurringExpensesControllerProvider);
       ToastHelper.showSuccess(
         context,
         created > 0
-            ? '$created gastos recurrentes generados.'
-            : 'No había gastos recurrentes pendientes.',
+            ? '$created recurring expenses generated.'
+            : 'There were no pending recurring expenses.',
       );
     } catch (error) {
       if (!mounted) return;
       ToastHelper.showError(
         context,
-        buildActionErrorMessage(
-          error,
-          'No se pudieron procesar los gastos recurrentes.',
-        ),
+        buildActionErrorMessage(error, 'Could not process recurring expenses.'),
       );
     } finally {
       if (mounted) {
@@ -863,19 +878,19 @@ class _GastosPageState extends ConsumerState<GastosPage> {
     }
   }
 
-  void _openForm(BuildContext context, [Gasto? item]) {
-    showCotimaxDialog<void>(
+  void _openForm(BuildContext context, [Expense? item]) {
+    showAppDialog<void>(
       context: context,
       builder: (_) => ModalBase(
-        title: item == null ? 'Nuevo gasto' : 'Editar gasto',
-        child: _GastoForm(item: item),
+        title: item == null ? 'New expense' : 'Edit expense',
+        child: _ExpenseForm(item: item),
       ),
     );
   }
 
   Future<void> _onRowAction(
     BuildContext context, {
-    required Gasto item,
+    required Expense item,
     required String action,
   }) async {
     if (action == 'edit') {
@@ -886,21 +901,21 @@ class _GastosPageState extends ConsumerState<GastosPage> {
     if (action == 'delete') {
       final confirmed = await showDeleteConfirmation(
         context,
-        entityLabel: 'gasto',
+        entityLabel: 'expense',
         dependencyEntityType: 'gasto',
         dependencyIds: [item.id],
         onConfirmAsync: () async {
           try {
-            await ref.read(gastosRepositoryProvider).delete(item.id);
+            await ref.read(expensesRepositoryProvider).delete(item.id);
             if (!context.mounted) return;
-            ref.invalidate(gastosControllerProvider);
-            ref.invalidate(ingresosControllerProvider);
-            ToastHelper.showSuccess(context, 'Gasto eliminado.');
+            ref.invalidate(expensesControllerProvider);
+            ref.invalidate(incomesControllerProvider);
+            ToastHelper.showSuccess(context, 'Expense deleted.');
           } catch (error) {
             if (!context.mounted) rethrow;
             ToastHelper.showError(
               context,
-              buildActionErrorMessage(error, 'No se pudo eliminar el gasto.'),
+              buildActionErrorMessage(error, 'Could not delete the expense.'),
             );
             rethrow;
           }
@@ -910,43 +925,38 @@ class _GastosPageState extends ConsumerState<GastosPage> {
     }
   }
 
-  Future<void> _deleteSelectedGastos() async {
-    final count = _selectedGastoIds.length;
+  Future<void> _deleteSelectedExpenses() async {
+    final count = _selectedExpenseIds.length;
     if (count == 0) return;
 
     final confirmed = await showDeleteConfirmation(
       context,
-      entityLabel: count == 1 ? 'gasto' : 'gastos seleccionados',
-      title: count == 1 ? 'Eliminar gasto' : 'Eliminar gastos',
+      entityLabel: count == 1 ? 'gasto' : 'selected expenses',
+      title: count == 1 ? 'Delete expense' : 'Delete expenses',
       message: count == 1
-          ? '¿Estás seguro que quieres eliminar este gasto?'
-          : '¿Estás seguro que quieres eliminar los $count gastos seleccionados?',
+          ? 'Delete this expense?'
+          : 'Delete the $count selected expenses?',
       dependencyEntityType: 'gasto',
-      dependencyIds: _selectedGastoIds.toList(),
+      dependencyIds: _selectedExpenseIds.toList(),
       onConfirmAsync: () async {
         try {
-          final ids = _selectedGastoIds.toList();
+          final ids = _selectedExpenseIds.toList();
           for (final id in ids) {
-            await ref.read(gastosRepositoryProvider).delete(id);
+            await ref.read(expensesRepositoryProvider).delete(id);
           }
           if (!mounted) return;
-          ref.invalidate(gastosControllerProvider);
-          ref.invalidate(ingresosControllerProvider);
-          setState(() => _selectedGastoIds.clear());
+          ref.invalidate(expensesControllerProvider);
+          ref.invalidate(incomesControllerProvider);
+          setState(() => _selectedExpenseIds.clear());
           ToastHelper.showSuccess(
             context,
-            count == 1
-                ? 'Gasto eliminado.'
-                : '$count gastos eliminados correctamente.',
+            count == 1 ? 'Expense deleted.' : '$count expenses deleted.',
           );
         } catch (error) {
           if (!mounted) rethrow;
           ToastHelper.showError(
             context,
-            buildActionErrorMessage(
-              error,
-              'No se pudieron eliminar los gastos.',
-            ),
+            buildActionErrorMessage(error, 'Could not delete the expenses.'),
           );
           rethrow;
         }
@@ -956,119 +966,132 @@ class _GastosPageState extends ConsumerState<GastosPage> {
   }
 }
 
-class _GastoForm extends ConsumerStatefulWidget {
-  _GastoForm({this.item});
+class _ExpenseForm extends ConsumerStatefulWidget {
+  _ExpenseForm({this.item});
 
-  final Gasto? item;
+  final Expense? item;
 
   @override
-  ConsumerState<_GastoForm> createState() => _GastoFormState();
+  ConsumerState<_ExpenseForm> createState() => _ExpenseFormState();
 }
 
-class _GastoFormState extends ConsumerState<_GastoForm> {
+class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
   late final ScrollController _scrollController;
-  late final TextEditingController _tituloController;
-  late final TextEditingController _montoController;
-  late final TextEditingController _fechaController;
-  late final TextEditingController _fechaInicioRecurrenciaController;
-  late final TextEditingController _referenciaController;
-  late final TextEditingController _descripcionController;
-  late final TextEditingController _notasController;
-  late final FocusNode _tituloFocusNode;
-  late final FocusNode _categoriaFocusNode;
-  late final FocusNode _montoFocusNode;
-  late final FocusNode _fechaFocusNode;
-  late final FocusNode _proveedorFocusNode;
-  late final FocusNode _referenciaFocusNode;
-  late final FocusNode _descripcionFocusNode;
-  late final FocusNode _notasFocusNode;
-  String _categoriaValue = '';
-  String _categoriaDisplayLabel = '';
-  String _proveedorIdValue = '';
-  String _proveedorDisplayLabel = '';
-  bool _recurrente = false;
-  RecurrenceFrequency _recurrencia = RecurrenceFrequency.ninguna;
-  final Set<int> _diasSemana = <int>{};
+  late final TextEditingController _titleController;
+  late final TextEditingController _amountController;
+  late final TextEditingController _dateController;
+  late final TextEditingController _recurrenceStartDateController;
+  late final TextEditingController _referenceController;
+  late final TextEditingController _descriptionController;
+  late final TextEditingController _notesController;
+  late final FocusNode _titleFocusNode;
+  late final FocusNode _categoryFocusNode;
+  late final FocusNode _amountFocusNode;
+  late final FocusNode _dateFocusNode;
+  late final FocusNode _vendorFocusNode;
+  late final FocusNode _referenceFocusNode;
+  late final FocusNode _descriptionFocusNode;
+  late final FocusNode _notesFocusNode;
+  String _categoryValue = '';
+  String _categoryDisplayLabel = '';
+  String _vendorIdValue = '';
+  String _vendorDisplayLabel = '';
+  bool _recurring = false;
+  RecurrenceFrequency _recurrence = RecurrenceFrequency.none;
+  final Set<int> _daysWeek = <int>{};
   String _iconKey = 'shopping_cart';
+  PaymentMethod _paymentMethod = PaymentMethod.ach;
   bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
     _scrollController = ScrollController();
-    _tituloFocusNode = FocusNode();
-    _categoriaFocusNode = FocusNode();
-    _montoFocusNode = FocusNode();
-    _fechaFocusNode = FocusNode();
-    _proveedorFocusNode = FocusNode();
-    _referenciaFocusNode = FocusNode();
-    _descripcionFocusNode = FocusNode();
-    _notasFocusNode = FocusNode();
+    _titleFocusNode = FocusNode();
+    _categoryFocusNode = FocusNode();
+    _amountFocusNode = FocusNode();
+    _dateFocusNode = FocusNode();
+    _vendorFocusNode = FocusNode();
+    _referenceFocusNode = FocusNode();
+    _descriptionFocusNode = FocusNode();
+    _notesFocusNode = FocusNode();
     final item = widget.item;
-    _categoriaValue = item?.gastoCategoriaId ?? '';
-    _proveedorIdValue = item?.proveedorId ?? '';
-    _proveedorDisplayLabel = item?.proveedor ?? '';
-    _tituloController = seededTextController(item?.titulo ?? '');
-    _montoController = seededTextController(
+    _categoryValue = item?.expenseCategoryId ?? '';
+    _vendorIdValue = item?.vendorId ?? '';
+    _vendorDisplayLabel = item?.vendor ?? '';
+    _titleController = seededTextController(item?.title ?? '');
+    _amountController = seededTextController(
       item == null
           ? '0.00'
-          : formatNumericValue(item.monto, decimalDigits: 2, useGrouping: true),
+          : formatNumericValue(
+              item.amount,
+              decimalDigits: 2,
+              useGrouping: true,
+            ),
     );
-    _fechaController = seededTextController(
-      DateFormat('yyyy-MM-dd').format(item?.fecha ?? DateTime.now()),
+    _dateController = seededTextController(
+      DateFormat('yyyy-MM-dd').format(item?.date ?? DateTime.now()),
     );
-    _fechaInicioRecurrenciaController = seededTextController(
+    _recurrenceStartDateController = seededTextController(
       DateFormat(
         'yyyy-MM-dd',
-      ).format(item?.fechaInicioRecurrencia ?? item?.fecha ?? DateTime.now()),
+      ).format(item?.recurrenceStartDate ?? item?.date ?? DateTime.now()),
     );
-    _referenciaController = seededTextController(item?.referencia);
-    _descripcionController = seededTextController(item?.descripcion ?? '');
-    _notasController = seededTextController(item?.notas);
-    _recurrente = item?.recurrente ?? false;
-    _recurrencia = item?.recurrencia ?? RecurrenceFrequency.ninguna;
-    _diasSemana
+    _referenceController = seededTextController(item?.reference);
+    _descriptionController = seededTextController(item?.description ?? '');
+    _notesController = seededTextController(item?.notes);
+    _recurring = item?.recurring ?? false;
+    _recurrence = item?.recurrence ?? RecurrenceFrequency.none;
+    _daysWeek
       ..clear()
-      ..addAll(item?.diasSemana ?? const <int>[]);
+      ..addAll(item?.daysWeek ?? const <int>[]);
     _iconKey = item?.iconKey ?? 'shopping_cart';
+    _paymentMethod = item?.paymentMethod ?? PaymentMethod.ach;
   }
 
   @override
   void dispose() {
     _scrollController.dispose();
-    _tituloController.dispose();
-    _montoController.dispose();
-    _fechaController.dispose();
-    _fechaInicioRecurrenciaController.dispose();
-    _referenciaController.dispose();
-    _descripcionController.dispose();
-    _notasController.dispose();
-    _tituloFocusNode.dispose();
-    _categoriaFocusNode.dispose();
-    _montoFocusNode.dispose();
-    _fechaFocusNode.dispose();
-    _proveedorFocusNode.dispose();
-    _referenciaFocusNode.dispose();
-    _descripcionFocusNode.dispose();
-    _notasFocusNode.dispose();
+    _titleController.dispose();
+    _amountController.dispose();
+    _dateController.dispose();
+    _recurrenceStartDateController.dispose();
+    _referenceController.dispose();
+    _descriptionController.dispose();
+    _notesController.dispose();
+    _titleFocusNode.dispose();
+    _categoryFocusNode.dispose();
+    _amountFocusNode.dispose();
+    _dateFocusNode.dispose();
+    _vendorFocusNode.dispose();
+    _referenceFocusNode.dispose();
+    _descriptionFocusNode.dispose();
+    _notesFocusNode.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final categoriasCatalogo =
-        ref.watch(gastoCategoriasControllerProvider).value ??
-        const <GastoCategoria>[];
-    final proveedoresAsync = ref.watch(proveedoresCatalogControllerProvider);
-    final categoriaOptions = categoriasCatalogo
-        .map((item) => _CategoryOption(value: item.id, label: item.nombre))
+    final categoriesCatalog =
+        ref.watch(expenseCategoriesControllerProvider).value ??
+        const <ExpenseCategory>[];
+    final vendorsAsync = ref.watch(vendorsCatalogControllerProvider);
+    final categoryOptions = categoriesCatalog
+        .map(
+          (item) => _CategoryOption(
+            value: item.id,
+            label: item.scheduleCLine.trim().isEmpty
+                ? item.name
+                : '${item.name} · Sch. C ${item.scheduleCLine}',
+          ),
+        )
         .toList();
-    final categoriaSelectOptions = _ensureSelectedCategoryOption(
-      options: categoriaOptions,
-      currentValue: _categoriaValue,
-      fallbackLabel: _categoriaDisplayLabel.isNotEmpty
-          ? _categoriaDisplayLabel
-          : _categoriaValue,
+    final categorySelectOptions = _ensureSelectedCategoryOption(
+      options: categoryOptions,
+      currentValue: _categoryValue,
+      fallbackLabel: _categoryDisplayLabel.isNotEmpty
+          ? _categoryDisplayLabel
+          : _categoryValue,
     );
 
     return FocusTraversalGroup(
@@ -1084,13 +1107,13 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
                 child: Column(
                   children: [
                     SectionCard(
-                      title: 'Datos del gasto',
+                      title: 'Expense details',
                       titleIcon: FontAwesomeIcons.receipt.data,
                       headerBackgroundColor: AppColors.background,
                       child: Column(
                         children: [
                           FormFieldWrapper(
-                            label: 'Icono del gasto',
+                            label: 'Expense icon',
                             child: Focus(
                               canRequestFocus: false,
                               skipTraversal: true,
@@ -1105,59 +1128,51 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
                           FocusTraversalOrder(
                             order: NumericFocusOrder(1),
                             child: FormFieldWrapper(
-                              label: 'Título',
+                              label: 'Title',
                               child: TextField(
-                                focusNode: _tituloFocusNode,
-                                controller: _tituloController,
+                                focusNode: _titleFocusNode,
+                                controller: _titleController,
                                 textInputAction: TextInputAction.next,
                                 decoration: InputDecoration(
-                                  hintText: trText('Título del gasto'),
+                                  hintText: trText('Expense title'),
                                 ),
                               ),
                             ),
                           ),
                           SizedBox(height: 12),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: FocusTraversalOrder(
-                                  order: NumericFocusOrder(2),
-                                  child: FormFieldWrapper(
-                                    label: 'Categoria',
-                                    child: _CategoryLookupField(
-                                      focusNode: _categoriaFocusNode,
-                                      value: _categoriaValue,
-                                      options: categoriaSelectOptions,
-                                      emptyLabel: 'Sin categoria',
-                                      hintText: 'Selecciona una categoria',
-                                      emptyStateMessage:
-                                          'No hay categorias de gasto registradas.',
-                                      buttonLabel: 'Agregar categoria',
-                                      onAddPressed: _createExpenseCategory,
-                                      onChanged: (value) => setState(() {
-                                        _categoriaValue = value;
-                                        _categoriaDisplayLabel = '';
-                                      }),
-                                    ),
-                                  ),
+                          ResponsiveFieldPair(
+                            first: FocusTraversalOrder(
+                              order: NumericFocusOrder(2),
+                              child: FormFieldWrapper(
+                                label: 'Category',
+                                child: _CategoryLookupField(
+                                  focusNode: _categoryFocusNode,
+                                  value: _categoryValue,
+                                  options: categorySelectOptions,
+                                  emptyLabel: 'Uncategorized',
+                                  hintText: 'Select a category',
+                                  emptyStateMessage:
+                                      'No expense categories yet.',
+                                  buttonLabel: 'Add category',
+                                  onAddPressed: _createExpenseCategory,
+                                  onChanged: (value) => setState(() {
+                                    _categoryValue = value;
+                                    _categoryDisplayLabel = '';
+                                  }),
                                 ),
                               ),
-                              SizedBox(width: 12),
-                              Expanded(
-                                child: FocusTraversalOrder(
-                                  order: NumericFocusOrder(3),
-                                  child: CurrencyInput(
-                                    controller: _montoController,
-                                    label: 'Monto',
-                                    focusNode: _montoFocusNode,
-                                    textInputAction: TextInputAction.next,
-                                  ),
-                                ),
+                            ),
+                            second: FocusTraversalOrder(
+                              order: NumericFocusOrder(3),
+                              child: CurrencyInput(
+                                controller: _amountController,
+                                label: 'Amount',
+                                focusNode: _amountFocusNode,
+                                textInputAction: TextInputAction.next,
                               ),
-                            ],
+                            ),
                           ),
-                          if (_categoriaValue.trim().isNotEmpty)
+                          if (_categoryValue.trim().isNotEmpty)
                             Align(
                               alignment: Alignment.centerLeft,
                               child: Wrap(
@@ -1169,7 +1184,7 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
                                     child: TextButton.icon(
                                       onPressed: _editExpenseCategory,
                                       icon: Icon(Icons.edit_rounded, size: 16),
-                                      label: Text(trText('Editar categoria')),
+                                      label: Text(trText('Edit category')),
                                     ),
                                   ),
                                   Focus(
@@ -1181,7 +1196,7 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
                                         Icons.delete_outline,
                                         size: 16,
                                       ),
-                                      label: Text(trText('Eliminar categoria')),
+                                      label: Text(trText('Delete category')),
                                     ),
                                   ),
                                 ],
@@ -1192,7 +1207,7 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
                     ),
                     SizedBox(height: 12),
                     SectionCard(
-                      title: 'Seguimiento',
+                      title: 'Follow-up',
                       titleIcon: FontAwesomeIcons.calendarCheck.data,
                       headerBackgroundColor: AppColors.background,
                       child: Column(
@@ -1201,14 +1216,14 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
                             left: FocusTraversalOrder(
                               order: NumericFocusOrder(4),
                               child: FormFieldWrapper(
-                                label: 'Fecha',
+                                label: 'Date',
                                 child: TextField(
-                                  focusNode: _fechaFocusNode,
-                                  controller: _fechaController,
+                                  focusNode: _dateFocusNode,
+                                  controller: _dateController,
                                   readOnly: true,
                                   onTap: _pickMovementDate,
                                   decoration: InputDecoration(
-                                    hintText: trText('AAAA-MM-DD'),
+                                    hintText: trText('YYYY-MM-DD'),
                                     suffixIcon: const Icon(
                                       Icons.calendar_month_rounded,
                                     ),
@@ -1219,8 +1234,8 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
                             right: FocusTraversalOrder(
                               order: NumericFocusOrder(5),
                               child: FormFieldWrapper(
-                                label: 'Proveedor',
-                                child: proveedoresAsync.when(
+                                label: 'Vendor',
+                                child: vendorsAsync.when(
                                   loading: () => SizedBox(
                                     height: 20,
                                     child: Align(
@@ -1235,77 +1250,74 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
                                     ),
                                   ),
                                   error: (_, __) => EmptyFieldState(
-                                    hintText:
-                                        'No fue posible cargar proveedores.',
+                                    hintText: 'Unable to load vendors.',
                                     message:
-                                        'Puedes dejar este campo vacío o intentar cargar los proveedores nuevamente.',
-                                    buttonLabel: 'Agregar proveedor',
+                                        'You can leave this field empty or try loading vendors again.',
+                                    buttonLabel: 'Add vendor',
                                     onPressed: _goToCreateProvider,
                                   ),
-                                  data: (proveedores) {
-                                    if (proveedores.isEmpty) {
+                                  data: (vendors) {
+                                    if (vendors.isEmpty) {
                                       return EmptyFieldState(
-                                        hintText:
-                                            'No hay proveedores registrados.',
+                                        hintText: 'No vendors registered.',
                                         message:
-                                            'Puedes dejar este campo vacío o registrar un proveedor para vincularlo a este gasto.',
-                                        buttonLabel: 'Agregar proveedor',
+                                            'Leave this empty, or add a vendor to link it to this expense.',
+                                        buttonLabel: 'Add vendor',
                                         onPressed: _goToCreateProvider,
                                       );
                                     }
 
-                                    final resolvedProveedorId =
-                                        _resolveProveedorId(proveedores);
+                                    final resolvedVendorId = _resolveVendorId(
+                                      vendors,
+                                    );
                                     return DropdownButtonFormField<String>(
-                                      focusNode: _proveedorFocusNode,
-                                      value: resolvedProveedorId ?? '',
+                                      focusNode: _vendorFocusNode,
+                                      value: resolvedVendorId ?? '',
                                       isExpanded: true,
                                       menuMaxHeight: 320,
-                                      borderRadius: cotimaxMenuBorderRadius,
+                                      borderRadius: appMenuBorderRadius,
                                       dropdownColor: AppColors.muted,
                                       elevation: 0,
-                                      icon: cotimaxDropdownIcon,
-                                      style: cotimaxDropdownTextStyle,
-                                      decoration: cotimaxDropdownDecoration(
-                                        helperText: 'Campo opcional.',
+                                      icon: appDropdownIcon,
+                                      style: appDropdownTextStyle,
+                                      decoration: appDropdownDecoration(
+                                        helperText: 'Optional field.',
                                       ),
                                       items: [
                                         DropdownMenuItem<String>(
                                           value: '',
                                           child: Text(
-                                            tr('Ninguno', 'None'),
+                                            'None',
                                             overflow: TextOverflow.ellipsis,
-                                            style: cotimaxDropdownTextStyle,
+                                            style: appDropdownTextStyle,
                                           ),
                                         ),
-                                        ...proveedores.map(
-                                          (
-                                            proveedor,
-                                          ) => DropdownMenuItem<String>(
-                                            value: proveedor.id,
+                                        ...vendors.map(
+                                          (vendor) => DropdownMenuItem<String>(
+                                            value: vendor.id,
                                             child: Text(
-                                              _providerOptionLabel(proveedor),
+                                              _providerOptionLabel(vendor),
                                               overflow: TextOverflow.ellipsis,
-                                              style: cotimaxDropdownTextStyle,
+                                              style: appDropdownTextStyle,
                                             ),
                                           ),
                                         ),
                                       ],
                                       onChanged: (value) => setState(() {
                                         final nextId = value ?? '';
-                                        _proveedorIdValue = nextId;
+                                        _vendorIdValue = nextId;
                                         if (nextId.trim().isEmpty) {
-                                          _proveedorDisplayLabel = '';
+                                          _vendorDisplayLabel = '';
                                           return;
                                         }
-                                        for (final proveedor in proveedores) {
-                                          if (proveedor.id == nextId) {
-                                            _proveedorDisplayLabel =
-                                                _providerOptionLabel(proveedor);
+                                        for (final vendor in vendors) {
+                                          if (vendor.id == nextId) {
+                                            _vendorDisplayLabel =
+                                                _providerOptionLabel(vendor);
                                             return;
                                           }
                                         }
-                                        _proveedorDisplayLabel = '';
+                                        _vendorDisplayLabel = '';
                                       }),
                                     );
                                   },
@@ -1314,17 +1326,50 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
                             ),
                           ),
                           SizedBox(height: 12),
+                          FormFieldWrapper(
+                            label: 'Paid with',
+                            child: DropdownButtonFormField<PaymentMethod>(
+                              initialValue: _paymentMethod,
+                              isExpanded: true,
+                              items: [
+                                for (final m in PaymentMethod.values)
+                                  DropdownMenuItem(
+                                    value: m,
+                                    child: Text(m.label),
+                                  ),
+                              ],
+                              onChanged: (value) => setState(
+                                () => _paymentMethod = value ?? _paymentMethod,
+                              ),
+                            ),
+                          ),
+                          if (_vendorIdValue.trim().isNotEmpty &&
+                              (_paymentMethod == PaymentMethod.card ||
+                                  _paymentMethod == PaymentMethod.paypal))
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text(
+                                'Card and PayPal payments are reported by the processor on Form 1099-K and do not count toward this vendor\'s 1099-NEC.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                            ),
+                          SizedBox(height: 12),
                           _ResponsiveFormRow(
                             left: FocusTraversalOrder(
                               order: NumericFocusOrder(6),
                               child: FormFieldWrapper(
-                                label: 'Referencia',
+                                label: 'Reference',
                                 child: TextField(
-                                  focusNode: _referenciaFocusNode,
-                                  controller: _referenciaController,
+                                  focusNode: _referenceFocusNode,
+                                  controller: _referenceController,
                                   textInputAction: TextInputAction.next,
                                   decoration: InputDecoration(
-                                    hintText: trText('Folio o referencia'),
+                                    hintText: trText(
+                                      'Receipt, check # or bill number',
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1332,13 +1377,13 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
                             right: FocusTraversalOrder(
                               order: NumericFocusOrder(7),
                               child: FormFieldWrapper(
-                                label: 'Descripcion',
+                                label: 'Description',
                                 child: TextField(
-                                  focusNode: _descripcionFocusNode,
-                                  controller: _descripcionController,
+                                  focusNode: _descriptionFocusNode,
+                                  controller: _descriptionController,
                                   textInputAction: TextInputAction.next,
                                   decoration: InputDecoration(
-                                    hintText: trText('Descripcion breve'),
+                                    hintText: trText('Short description'),
                                   ),
                                 ),
                               ),
@@ -1348,14 +1393,14 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
                           FocusTraversalOrder(
                             order: NumericFocusOrder(8),
                             child: FormFieldWrapper(
-                              label: 'Notas',
+                              label: 'Notes',
                               child: TextField(
-                                focusNode: _notasFocusNode,
-                                controller: _notasController,
+                                focusNode: _notesFocusNode,
+                                controller: _notesController,
                                 textInputAction: TextInputAction.next,
                                 maxLines: 4,
                                 decoration: InputDecoration(
-                                  hintText: trText('Notas internas del gasto'),
+                                  hintText: trText('Internal expense notes'),
                                 ),
                               ),
                             ),
@@ -1365,40 +1410,51 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
                     ),
                     SizedBox(height: 12),
                     RecurrenceConfigurationCard(
-                      title: 'Recurrencia del gasto',
+                      title: 'Expense recurrence',
                       titleIcon: FontAwesomeIcons.arrowsRotate.data,
-                      isRecurring: _recurrente,
-                      frequency: _recurrencia,
-                      selectedWeekdays: _diasSemana,
-                      startDateController: _fechaInicioRecurrenciaController,
-                      startDateLabel: 'Fecha de inicio',
+                      isRecurring: _recurring,
+                      frequency: _recurrence,
+                      selectedWeekdays: _daysWeek,
+                      startDateController: _recurrenceStartDateController,
+                      startDateLabel: 'Start date',
                       startDateHelperText:
-                          'A partir de esta fecha se calculará la siguiente recurrencia.',
+                          'The next occurrence is calculated from this date.',
                       onStartDateTap: _pickRecurrenceStartDate,
-                      onRecurringChanged: (value) {
+                      onRecurringChanged: (value) async {
+                        // Recurring expenses are Pro (existing ones stay).
+                        if (value &&
+                            !(widget.item?.recurring ?? false) &&
+                            !await requirePro(
+                              context,
+                              ref,
+                              ProFeature.recurringExpenses,
+                            )) {
+                          return;
+                        }
+                        if (!mounted) return;
                         setState(() {
-                          _recurrente = value;
+                          _recurring = value;
                           if (!value) {
-                            _recurrencia = RecurrenceFrequency.ninguna;
-                            _diasSemana.clear();
+                            _recurrence = RecurrenceFrequency.none;
+                            _daysWeek.clear();
                           }
                         });
                       },
                       onFrequencyChanged: (value) {
                         if (value == null) return;
                         setState(() {
-                          _recurrencia = value;
+                          _recurrence = value;
                           if (!value.supportsWeekdaySelection) {
-                            _diasSemana.clear();
+                            _daysWeek.clear();
                           }
                         });
                       },
                       onToggleWeekday: (value) {
                         setState(() {
-                          if (_diasSemana.contains(value)) {
-                            _diasSemana.remove(value);
+                          if (_daysWeek.contains(value)) {
+                            _daysWeek.remove(value);
                           } else {
-                            _diasSemana.add(value);
+                            _daysWeek.add(value);
                           }
                         });
                       },
@@ -1418,7 +1474,7 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
                   onPressed: _isSaving
                       ? null
                       : () => Navigator.of(context).pop(),
-                  child: Text(trText('Cancelar')),
+                  child: Text(trText('Cancel')),
                 ),
                 ElevatedButton.icon(
                   onPressed: _isSaving ? null : _save,
@@ -1434,7 +1490,7 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
                               : Icons.save_rounded,
                         ),
                   label: Text(
-                    widget.item == null ? 'Registrar gasto' : 'Guardar gasto',
+                    widget.item == null ? 'Record expense' : 'Save expense',
                   ),
                 ),
               ],
@@ -1448,54 +1504,53 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
   Future<void> _save() async {
     if (_isSaving) return;
     final now = DateTime.now();
-    final movementDate = DateTime.tryParse(_fechaController.text.trim()) ?? now;
+    final movementDate = DateTime.tryParse(_dateController.text.trim()) ?? now;
     final recurrenceStartDate =
-        DateTime.tryParse(_fechaInicioRecurrenciaController.text.trim()) ??
+        DateTime.tryParse(_recurrenceStartDateController.text.trim()) ??
         movementDate;
-    final item = Gasto(
+    final item = Expense(
       id: widget.item?.id ?? 'gas-${now.microsecondsSinceEpoch}',
-      titulo: _tituloController.text.trim(),
-      gastoCategoriaId: _categoriaValue.trim(),
-      monto: parseNumericText(_montoController.text) ?? 0,
-      fecha: movementDate,
-      fechaInicioRecurrencia: _recurrente ? recurrenceStartDate : null,
-      descripcion: _descripcionController.text.trim(),
-      proveedorId: _proveedorIdValue.trim(),
-      proveedor: _resolveProviderLabelForSave(),
-      referencia: _referenciaController.text.trim(),
-      notas: _notasController.text.trim(),
-      recurrente: _recurrente,
-      recurrencia: _recurrente ? _recurrencia : RecurrenceFrequency.ninguna,
-      diasSemana: _recurrente
+      title: _titleController.text.trim(),
+      expenseCategoryId: _categoryValue.trim(),
+      amount: parseNumericText(_amountController.text) ?? 0,
+      date: movementDate,
+      recurrenceStartDate: _recurring ? recurrenceStartDate : null,
+      description: _descriptionController.text.trim(),
+      vendorId: _vendorIdValue.trim(),
+      vendor: _resolveProviderLabelForSave(),
+      reference: _referenceController.text.trim(),
+      notes: _notesController.text.trim(),
+      recurring: _recurring,
+      recurrence: _recurring ? _recurrence : RecurrenceFrequency.none,
+      daysWeek: _recurring
           ? (() {
-              final dias = _diasSemana.toList();
-              dias.sort();
-              return dias;
+              final days = _daysWeek.toList();
+              days.sort();
+              return days;
             })()
           : const [],
       iconKey: _iconKey,
+      paymentMethod: _paymentMethod,
       createdAt: widget.item?.createdAt ?? now,
       updatedAt: now,
     );
 
     setState(() => _isSaving = true);
     try {
-      await ref.read(gastosRepositoryProvider).upsert(item);
-      ref.invalidate(gastosControllerProvider);
-      ref.invalidate(gastosRecurrentesControllerProvider);
+      await ref.read(expensesRepositoryProvider).upsert(item);
+      ref.invalidate(expensesControllerProvider);
+      ref.invalidate(recurringExpensesControllerProvider);
       if (!mounted) return;
       ToastHelper.showSuccess(
         context,
-        widget.item == null
-            ? 'Gasto registrado correctamente.'
-            : 'Gasto actualizado correctamente.',
+        widget.item == null ? 'Expense recorded.' : 'Expense updated.',
       );
       Navigator.of(context).pop();
     } catch (error) {
       if (!mounted) return;
       ToastHelper.showError(
         context,
-        buildActionErrorMessage(error, 'No se pudo guardar el gasto.'),
+        buildActionErrorMessage(error, 'Could not save the expense.'),
       );
     } finally {
       if (mounted) {
@@ -1504,89 +1559,87 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
     }
   }
 
-  String _providerOptionLabel(Proveedor proveedor) {
-    final nombre = proveedor.nombre.trim();
-    if (nombre.isNotEmpty) return nombre;
-    final empresa = proveedor.empresa.trim();
-    if (empresa.isNotEmpty) return empresa;
-    return proveedor.id;
+  String _providerOptionLabel(Vendor vendor) {
+    final name = vendor.name.trim();
+    if (name.isNotEmpty) return name;
+    final company = vendor.company.trim();
+    if (company.isNotEmpty) return company;
+    return vendor.id;
   }
 
-  String? _resolveProveedorId(List<Proveedor> proveedores) {
-    final selected = _proveedorIdValue.trim();
+  String? _resolveVendorId(List<Vendor> vendors) {
+    final selected = _vendorIdValue.trim();
     if (selected.isNotEmpty) {
-      return proveedores.any((item) => item.id == selected) ? selected : null;
+      return vendors.any((item) => item.id == selected) ? selected : null;
     }
 
-    final existingLabel = _proveedorDisplayLabel.trim().toLowerCase();
+    final existingLabel = _vendorDisplayLabel.trim().toLowerCase();
     if (existingLabel.isEmpty) return null;
-    for (final proveedor in proveedores) {
-      if (_providerOptionLabel(proveedor).trim().toLowerCase() ==
-          existingLabel) {
-        return proveedor.id;
+    for (final vendor in vendors) {
+      if (_providerOptionLabel(vendor).trim().toLowerCase() == existingLabel) {
+        return vendor.id;
       }
     }
     return null;
   }
 
   String _resolveProviderLabelForSave() {
-    final selected = _proveedorIdValue.trim();
+    final selected = _vendorIdValue.trim();
     if (selected.isEmpty) return '';
-    final proveedores =
-        ref.read(proveedoresCatalogControllerProvider).value ??
-        const <Proveedor>[];
-    for (final proveedor in proveedores) {
-      if (proveedor.id == selected) {
-        return _providerOptionLabel(proveedor);
+    final vendors =
+        ref.read(vendorsCatalogControllerProvider).value ?? const <Vendor>[];
+    for (final vendor in vendors) {
+      if (vendor.id == selected) {
+        return _providerOptionLabel(vendor);
       }
     }
-    return _proveedorDisplayLabel.trim();
+    return _vendorDisplayLabel.trim();
   }
 
   void _goToCreateProvider() {
-    context.go('${RoutePaths.proveedores}?create=1');
+    context.go('${RoutePaths.vendors}?create=1');
   }
 
   Future<void> _pickMovementDate() async {
     final initialDate =
-        DateTime.tryParse(_fechaController.text.trim()) ?? DateTime.now();
-    final picked = await showCotimaxDatePicker(
+        DateTime.tryParse(_dateController.text.trim()) ?? DateTime.now();
+    final picked = await showAppDatePicker(
       context: context,
       initialDate: initialDate,
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
       currentDate: initialDate,
       locale: currentAppLocale(),
-      helpText: trText('Selecciona la fecha'),
-      cancelText: trText('Cancelar'),
-      confirmText: trText('Aceptar'),
+      helpText: trText('Select a date'),
+      cancelText: trText('Cancel'),
+      confirmText: trText('OK'),
     );
     if (picked == null || !mounted) return;
     assignControllerText(
-      _fechaController,
+      _dateController,
       DateFormat('yyyy-MM-dd').format(picked),
     );
   }
 
   Future<void> _pickRecurrenceStartDate() async {
     final initialDate =
-        DateTime.tryParse(_fechaInicioRecurrenciaController.text.trim()) ??
-        DateTime.tryParse(_fechaController.text.trim()) ??
+        DateTime.tryParse(_recurrenceStartDateController.text.trim()) ??
+        DateTime.tryParse(_dateController.text.trim()) ??
         DateTime.now();
-    final picked = await showCotimaxDatePicker(
+    final picked = await showAppDatePicker(
       context: context,
       initialDate: initialDate,
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
       currentDate: initialDate,
       locale: currentAppLocale(),
-      helpText: trText('Selecciona la fecha'),
-      cancelText: trText('Cancelar'),
-      confirmText: trText('Aceptar'),
+      helpText: trText('Select a date'),
+      cancelText: trText('Cancel'),
+      confirmText: trText('OK'),
     );
     if (picked == null || !mounted) return;
     assignControllerText(
-      _fechaInicioRecurrenciaController,
+      _recurrenceStartDateController,
       DateFormat('yyyy-MM-dd').format(picked),
     );
   }
@@ -1612,33 +1665,33 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
   }
 
   Future<void> _createExpenseCategory() async {
-    final nombreController = TextEditingController();
-    final descripcionController = TextEditingController();
+    final nameController = TextEditingController();
+    final descriptionController = TextEditingController();
     final result = await showDialog<Map<String, String>?>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: Text(trText('Nueva categoria de gasto')),
+          title: Text(trText('New expense category')),
           content: SizedBox(
             width: 420,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
-                  controller: nombreController,
+                  controller: nameController,
                   autofocus: true,
                   decoration: InputDecoration(
-                    labelText: trText('Nombre'),
-                    hintText: trText('Ej. Operacion'),
+                    labelText: trText('Name'),
+                    hintText: trText('e.g. Operations'),
                   ),
                 ),
                 SizedBox(height: 10),
                 TextField(
-                  controller: descripcionController,
+                  controller: descriptionController,
                   maxLines: 2,
                   decoration: InputDecoration(
-                    labelText: trText('Descripcion'),
-                    hintText: trText('Opcional'),
+                    labelText: trText('Description'),
+                    hintText: trText('Optional'),
                   ),
                 ),
               ],
@@ -1647,16 +1700,16 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(trText('Cancelar')),
+              child: Text(trText('Cancel')),
             ),
             ElevatedButton(
               onPressed: () {
                 Navigator.of(dialogContext).pop({
-                  'nombre': nombreController.text.trim(),
-                  'descripcion': descripcionController.text.trim(),
+                  'nombre': nameController.text.trim(),
+                  'descripcion': descriptionController.text.trim(),
                 });
               },
-              child: Text(trText('Guardar')),
+              child: Text(trText('Save')),
             ),
           ],
         );
@@ -1664,31 +1717,31 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
     );
     if (!mounted || result == null) return;
 
-    final nombre = (result['nombre'] ?? '').trim();
-    final descripcion = (result['descripcion'] ?? '').trim();
-    if (nombre.isEmpty) {
-      ToastHelper.showWarning(context, 'Ingresa el nombre de la categoria.');
+    final name = (result['nombre'] ?? '').trim();
+    final description = (result['descripcion'] ?? '').trim();
+    if (name.isEmpty) {
+      ToastHelper.showWarning(context, 'Enter the category name.');
       return;
     }
 
     try {
-      final categoriaId = await ref
-          .read(gastosRepositoryProvider)
-          .createCategoria(nombre: nombre, descripcion: descripcion);
-      ref.invalidate(gastoCategoriasControllerProvider);
+      final categoryId = await ref
+          .read(expensesRepositoryProvider)
+          .createCategory(name: name, description: description);
+      ref.invalidate(expenseCategoriesControllerProvider);
       if (!mounted) return;
       setState(() {
-        _categoriaValue = categoriaId;
-        _categoriaDisplayLabel = nombre;
+        _categoryValue = categoryId;
+        _categoryDisplayLabel = name;
       });
-      ToastHelper.showSuccess(context, 'Categoria de gasto creada.');
+      ToastHelper.showSuccess(context, 'Expense category created.');
     } catch (error) {
       if (!mounted) return;
       ToastHelper.showError(
         context,
         buildActionErrorMessage(
           error,
-          'No se pudo crear la categoria de gasto.',
+          'Could not create the expense category.',
         ),
       );
     }
@@ -1701,52 +1754,49 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
   }
 
   Future<void> _editExpenseCategory() async {
-    final categoriaId = _categoriaValue.trim();
-    if (!_looksLikeUuid(categoriaId)) {
+    final categoryId = _categoryValue.trim();
+    if (!_looksLikeUuid(categoryId)) {
       ToastHelper.showWarning(
         context,
-        'Esta categoria no se puede editar porque no tiene ID valido.',
+        'This category cannot be edited because it has no valid ID.',
       );
       return;
     }
 
-    final categorias =
-        ref.read(gastoCategoriasControllerProvider).value ??
-        const <GastoCategoria>[];
-    final actual = categorias.where((item) => item.id == categoriaId);
-    if (actual.isEmpty) {
-      ToastHelper.showWarning(
-        context,
-        'No se encontró la categoria seleccionada.',
-      );
+    final categories =
+        ref.read(expenseCategoriesControllerProvider).value ??
+        const <ExpenseCategory>[];
+    final current = categories.where((item) => item.id == categoryId);
+    if (current.isEmpty) {
+      ToastHelper.showWarning(context, 'The selected category was not found.');
       return;
     }
-    final categoria = actual.first;
+    final category = current.first;
 
-    final nombreController = TextEditingController(text: categoria.nombre);
-    final descripcionController = TextEditingController(
-      text: categoria.descripcion,
+    final nameController = TextEditingController(text: category.name);
+    final descriptionController = TextEditingController(
+      text: category.description,
     );
     final result = await showDialog<Map<String, String>?>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: Text(trText('Editar categoria de gasto')),
+          title: Text(trText('Edit expense category')),
           content: SizedBox(
             width: 420,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
-                  controller: nombreController,
+                  controller: nameController,
                   autofocus: true,
-                  decoration: InputDecoration(labelText: trText('Nombre')),
+                  decoration: InputDecoration(labelText: trText('Name')),
                 ),
                 SizedBox(height: 10),
                 TextField(
-                  controller: descripcionController,
+                  controller: descriptionController,
                   maxLines: 2,
-                  decoration: InputDecoration(labelText: trText('Descripcion')),
+                  decoration: InputDecoration(labelText: trText('Description')),
                 ),
               ],
             ),
@@ -1754,16 +1804,16 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(trText('Cancelar')),
+              child: Text(trText('Cancel')),
             ),
             ElevatedButton(
               onPressed: () {
                 Navigator.of(dialogContext).pop({
-                  'nombre': nombreController.text.trim(),
-                  'descripcion': descripcionController.text.trim(),
+                  'nombre': nameController.text.trim(),
+                  'descripcion': descriptionController.text.trim(),
                 });
               },
-              child: Text(trText('Guardar')),
+              child: Text(trText('Save')),
             ),
           ],
         );
@@ -1771,62 +1821,56 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
     );
     if (!mounted || result == null) return;
 
-    final nombre = (result['nombre'] ?? '').trim();
-    final descripcion = (result['descripcion'] ?? '').trim();
-    if (nombre.isEmpty) {
-      ToastHelper.showWarning(context, 'Ingresa el nombre de la categoria.');
+    final name = (result['nombre'] ?? '').trim();
+    final description = (result['descripcion'] ?? '').trim();
+    if (name.isEmpty) {
+      ToastHelper.showWarning(context, 'Enter the category name.');
       return;
     }
 
     try {
       await ref
-          .read(gastosRepositoryProvider)
-          .updateCategoria(
-            id: categoriaId,
-            nombre: nombre,
-            descripcion: descripcion,
-          );
-      ref.invalidate(gastoCategoriasControllerProvider);
+          .read(expensesRepositoryProvider)
+          .updateCategory(id: categoryId, name: name, description: description);
+      ref.invalidate(expenseCategoriesControllerProvider);
       if (!mounted) return;
-      setState(() => _categoriaDisplayLabel = nombre);
-      ToastHelper.showSuccess(context, 'Categoria de gasto actualizada.');
+      setState(() => _categoryDisplayLabel = name);
+      ToastHelper.showSuccess(context, 'Expense category updated.');
     } catch (error) {
       if (!mounted) return;
       ToastHelper.showError(
         context,
         buildActionErrorMessage(
           error,
-          'No se pudo actualizar la categoria de gasto.',
+          'Could not update the expense category.',
         ),
       );
     }
   }
 
   Future<void> _deleteExpenseCategory() async {
-    final categoriaId = _categoriaValue.trim();
-    if (!_looksLikeUuid(categoriaId)) {
+    final categoryId = _categoryValue.trim();
+    if (!_looksLikeUuid(categoryId)) {
       ToastHelper.showWarning(
         context,
-        'Esta categoria no se puede eliminar porque no tiene ID valido.',
+        'This category cannot be deleted because it has no valid ID.',
       );
       return;
     }
 
-    final confirm = await showCotimaxDialog<bool>(
+    final confirm = await showAppDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(trText('Eliminar categoria')),
-        content: Text(
-          trText('¿Seguro que quieres eliminar esta categoria de gasto?'),
-        ),
+        title: Text(trText('Delete category')),
+        content: Text(trText('Delete this expense category?')),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(trText('Cancelar')),
+            child: Text(trText('Cancel')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(trText('Eliminar')),
+            child: Text(trText('Delete')),
           ),
         ],
       ),
@@ -1834,21 +1878,21 @@ class _GastoFormState extends ConsumerState<_GastoForm> {
     if (confirm != true || !mounted) return;
 
     try {
-      await ref.read(gastosRepositoryProvider).deleteCategoria(categoriaId);
-      ref.invalidate(gastoCategoriasControllerProvider);
+      await ref.read(expensesRepositoryProvider).deleteCategory(categoryId);
+      ref.invalidate(expenseCategoriesControllerProvider);
       if (!mounted) return;
       setState(() {
-        _categoriaValue = '';
-        _categoriaDisplayLabel = '';
+        _categoryValue = '';
+        _categoryDisplayLabel = '';
       });
-      ToastHelper.showSuccess(context, 'Categoria de gasto eliminada.');
+      ToastHelper.showSuccess(context, 'Expense category deleted.');
     } catch (error) {
       if (!mounted) return;
       ToastHelper.showError(
         context,
         buildActionErrorMessage(
           error,
-          'No se pudo eliminar la categoria de gasto.',
+          'Could not delete the expense category.',
         ),
       );
     }
@@ -1932,19 +1976,19 @@ class _CategoryLookupField extends StatelessWidget {
           initialValue: selectedValue,
           isExpanded: true,
           menuMaxHeight: 320,
-          borderRadius: cotimaxMenuBorderRadius,
+          borderRadius: appMenuBorderRadius,
           dropdownColor: AppColors.muted,
           elevation: 0,
-          icon: cotimaxDropdownIcon,
-          style: cotimaxDropdownTextStyle,
-          decoration: cotimaxDropdownDecoration(hintText: hintText),
+          icon: appDropdownIcon,
+          style: appDropdownTextStyle,
+          decoration: appDropdownDecoration(hintText: hintText),
           items: [
             DropdownMenuItem(
               value: '',
               child: Text(
                 trText(emptyLabel),
                 overflow: TextOverflow.ellipsis,
-                style: cotimaxDropdownTextStyle,
+                style: appDropdownTextStyle,
               ),
             ),
             ...options.map(
@@ -1953,7 +1997,7 @@ class _CategoryLookupField extends StatelessWidget {
                 child: Text(
                   trText(option.label),
                   overflow: TextOverflow.ellipsis,
-                  style: cotimaxDropdownTextStyle,
+                  style: appDropdownTextStyle,
                 ),
               ),
             ),
@@ -2060,12 +2104,16 @@ class _ChartMetaItem extends StatelessWidget {
       children: [
         Icon(icon, size: 15, color: accent),
         SizedBox(width: 6),
-        Text(
-          trText(label),
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
+        Flexible(
+          child: Text(
+            trText(label),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ],
@@ -2106,14 +2154,14 @@ class _ProjectionToolbar extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         _ProjectionModeButton(
-          label: 'Historico',
+          label: 'Historical',
           icon: Icons.show_chart_rounded,
           active: !projected,
           accent: accent,
           onPressed: projected ? onToggleProjection : null,
         ),
         _ProjectionModeButton(
-          label: 'Proyeccion',
+          label: 'Projection',
           icon: Icons.auto_graph_rounded,
           active: projected,
           accent: accent,
@@ -2126,13 +2174,13 @@ class _ProjectionToolbar extends StatelessWidget {
         ),
         if (hasCustomRange)
           _ProjectionResetButton(
-            label: 'Limpiar rango',
+            label: 'Clear range',
             accent: accent,
             onPressed: onClearDateRange,
           ),
         if (projected)
           PopupMenuButton<_ProjectionOption>(
-            tooltip: 'Cambiar proyección',
+            tooltip: 'Change projection',
             offset: Offset(0, 8),
             onSelected: onOptionSelected,
             itemBuilder: (context) => options
@@ -2300,15 +2348,15 @@ class _ProjectedChartData {
 }
 
 const expenseProjectionOptions = <_ProjectionOption>[
-  _ProjectionOption(label: '1 semana', periodCount: 1, isWeekly: true),
-  _ProjectionOption(label: '2 semanas', periodCount: 2, isWeekly: true),
-  _ProjectionOption(label: '1 mes', periodCount: 1, isWeekly: false),
-  _ProjectionOption(label: '2 meses', periodCount: 2, isWeekly: false),
-  _ProjectionOption(label: '3 meses', periodCount: 3, isWeekly: false),
-  _ProjectionOption(label: '4 meses', periodCount: 4, isWeekly: false),
-  _ProjectionOption(label: '5 meses', periodCount: 5, isWeekly: false),
-  _ProjectionOption(label: '6 meses', periodCount: 6, isWeekly: false),
-  _ProjectionOption(label: '1 año', periodCount: 12, isWeekly: false),
+  _ProjectionOption(label: '1 week', periodCount: 1, isWeekly: true),
+  _ProjectionOption(label: '2 weeks', periodCount: 2, isWeekly: true),
+  _ProjectionOption(label: '1 month', periodCount: 1, isWeekly: false),
+  _ProjectionOption(label: '2 months', periodCount: 2, isWeekly: false),
+  _ProjectionOption(label: '3 months', periodCount: 3, isWeekly: false),
+  _ProjectionOption(label: '4 months', periodCount: 4, isWeekly: false),
+  _ProjectionOption(label: '5 months', periodCount: 5, isWeekly: false),
+  _ProjectionOption(label: '6 months', periodCount: 6, isWeekly: false),
+  _ProjectionOption(label: '1 year', periodCount: 12, isWeekly: false),
 ];
 
 class _CategoryDistributionCard extends StatelessWidget {
@@ -2327,7 +2375,7 @@ class _CategoryDistributionCard extends StatelessWidget {
     ];
 
     return SectionCard(
-      title: 'Ranking de gastos por categoria',
+      title: 'Expenses by category',
       child: Column(
         children: [
           SizedBox(
@@ -2335,7 +2383,7 @@ class _CategoryDistributionCard extends StatelessWidget {
             child: visible.isEmpty
                 ? Center(
                     child: Text(
-                      'Sin datos de categoria',
+                      'No category data',
                       style: TextStyle(
                         color: AppColors.textSecondary,
                         fontSize: 13,
@@ -2390,7 +2438,7 @@ class _CategoryDistributionCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    formatMxn(item.amount),
+                    formatMoney(item.amount),
                     style: TextStyle(
                       color: AppColors.textPrimary,
                       fontSize: 12,
@@ -2415,12 +2463,12 @@ class _RankingExpenseTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CotimaxDataTable(
+    return AppDataTable(
       title: title,
       columns: [
-        DataColumn(label: Text(trText('Nombre'))),
-        DataColumn(label: Text(trText('Movs'))),
-        DataColumn(label: Text(trText('Gasto'))),
+        DataColumn(label: Text(trText('Name'))),
+        DataColumn(label: Text(trText('Moves'))),
+        DataColumn(label: Text(trText('Expense'))),
       ],
       rows: rows
           .take(6)
@@ -2442,7 +2490,7 @@ class _RankingExpenseTable extends StatelessWidget {
                   ),
                 ),
                 DataCell(Text('${entry.value.count}')),
-                DataCell(Text(formatMxn(entry.value.amount))),
+                DataCell(Text(formatMoney(entry.value.amount))),
               ],
             ),
           )
@@ -2493,15 +2541,17 @@ LineChartData _expenseLineChartData({
       leftTitles: AxisTitles(
         sideTitles: SideTitles(
           showTitles: true,
-          reservedSize: 94,
-          getTitlesWidget: (value, _) => Text(
-            formatMxn(value),
-            style: TextStyle(
-              color: AppColors.textMuted,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          reservedSize: 56,
+          getTitlesWidget: (value, meta) => hideOffGridAxisLabel(value, meta)
+              ? const SizedBox.shrink()
+              : Text(
+                  formatMoneyAxis(value),
+                  style: TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
         ),
       ),
       bottomTitles: AxisTitles(
@@ -2534,6 +2584,7 @@ LineChartData _expenseLineChartData({
       LineChartBarData(
         spots: spots,
         isCurved: values.length > 2,
+        preventCurveOverShooting: true,
         color: AppColors.accent,
         barWidth: 2,
         dotData: FlDotData(
@@ -2558,7 +2609,7 @@ LineChartData _expenseLineChartData({
         getTooltipItems: (spots) => spots
             .map(
               (spot) => LineTooltipItem(
-                formatMxn(spot.y),
+                formatMoney(spot.y),
                 TextStyle(color: AppColors.white, fontWeight: FontWeight.w700),
               ),
             )
@@ -2569,7 +2620,7 @@ LineChartData _expenseLineChartData({
 }
 
 (List<double>, List<String>) _buildExpenseSeriesForRange(
-  List<Gasto> gastos,
+  List<Expense> expenses,
   DateTimeRange range,
 ) {
   final start = DateUtils.dateOnly(range.start);
@@ -2581,11 +2632,11 @@ LineChartData _expenseLineChartData({
     final values = <double>[];
     for (var index = 0; index < totalDays; index++) {
       final currentDay = start.add(Duration(days: index));
-      labels.add(DateFormat('dd MMM', currentIntlLocale()).format(currentDay));
+      labels.add(DateFormat('MMM d', currentIntlLocale()).format(currentDay));
       values.add(
-        gastos
-            .where((item) => DateUtils.isSameDay(item.fecha, currentDay))
-            .fold<double>(0, (sum, item) => sum + item.monto),
+        expenses
+            .where((item) => DateUtils.isSameDay(item.date, currentDay))
+            .fold<double>(0, (sum, item) => sum + item.amount),
       );
     }
     return (values, labels);
@@ -2598,15 +2649,15 @@ LineChartData _expenseLineChartData({
     for (var index = 0; index < weekCount; index++) {
       final weekStart = start.add(Duration(days: index * 7));
       final weekEnd = weekStart.add(Duration(days: 6));
-      labels.add(DateFormat('dd MMM', currentIntlLocale()).format(weekStart));
+      labels.add(DateFormat('MMM d', currentIntlLocale()).format(weekStart));
       values.add(
-        gastos
+        expenses
             .where(
               (item) =>
-                  !item.fecha.isBefore(weekStart) &&
-                  !item.fecha.isAfter(end.isBefore(weekEnd) ? end : weekEnd),
+                  !item.date.isBefore(weekStart) &&
+                  !item.date.isAfter(end.isBefore(weekEnd) ? end : weekEnd),
             )
-            .fold<double>(0, (sum, item) => sum + item.monto),
+            .fold<double>(0, (sum, item) => sum + item.amount),
       );
     }
     return (values, labels);
@@ -2621,15 +2672,15 @@ LineChartData _expenseLineChartData({
     final nextMonth = DateTime(currentMonth.year, currentMonth.month + 1);
     labels.add(DateFormat('MMM yy', currentIntlLocale()).format(currentMonth));
     values.add(
-      gastos
+      expenses
           .where(
             (item) =>
-                !item.fecha.isBefore(start) &&
-                item.fecha.isBefore(nextMonth) &&
-                !item.fecha.isAfter(end),
+                !item.date.isBefore(start) &&
+                item.date.isBefore(nextMonth) &&
+                !item.date.isAfter(end),
           )
-          .where((item) => _sameMonth(item.fecha, currentMonth))
-          .fold<double>(0, (sum, item) => sum + item.monto),
+          .where((item) => _sameMonth(item.date, currentMonth))
+          .fold<double>(0, (sum, item) => sum + item.amount),
     );
     currentMonth = nextMonth;
   }
@@ -2638,24 +2689,32 @@ LineChartData _expenseLineChartData({
 }
 
 _ProjectedChartData _buildProjectedExpenseSeries({
-  required List<Gasto> gastos,
-  required List<GastoRecurrente> recurrentes,
+  required List<Expense> expenses,
+  required List<RecurringExpense> recurringItems,
   required _ProjectionOption option,
 }) {
   return option.isWeekly
-      ? _buildProjectedExpenseWeeks(gastos, recurrentes, option.periodCount)
-      : _buildProjectedExpenseMonths(gastos, recurrentes, option.periodCount);
+      ? _buildProjectedExpenseWeeks(
+          expenses,
+          recurringItems,
+          option.periodCount,
+        )
+      : _buildProjectedExpenseMonths(
+          expenses,
+          recurringItems,
+          option.periodCount,
+        );
 }
 
 _ProjectedChartData _buildProjectedExpenseWeeks(
-  List<Gasto> gastos,
-  List<GastoRecurrente> recurrentes,
+  List<Expense> expenses,
+  List<RecurringExpense> recurringItems,
   int horizon,
 ) {
-  final actual = _buildHistoricalExpenseWeeks(gastos, weeks: 8);
-  final source = [...actual.values];
+  final current = _buildHistoricalExpenseWeeks(expenses, weeks: 8);
+  final source = [...current.values];
   final trend = _growthTrend(source);
-  final recurringBase = _weeklyRecurringExpenseEstimate(recurrentes);
+  final recurringBase = _weeklyRecurringExpenseEstimate(recurringItems);
   final labels = <String>[];
   final values = <double>[];
   var currentWeek = _startOfWeek(DateTime.now());
@@ -2667,7 +2726,7 @@ _ProjectedChartData _buildProjectedExpenseWeeks(
       _weightedAverage(source) * (1 + (trend * 0.14)),
     );
     source.add(projected);
-    labels.add(DateFormat('dd MMM', currentIntlLocale()).format(currentWeek));
+    labels.add(DateFormat('MMM d', currentIntlLocale()).format(currentWeek));
     values.add(projected.toDouble());
   }
 
@@ -2679,14 +2738,14 @@ _ProjectedChartData _buildProjectedExpenseWeeks(
 }
 
 _ProjectedChartData _buildProjectedExpenseMonths(
-  List<Gasto> gastos,
-  List<GastoRecurrente> recurrentes,
+  List<Expense> expenses,
+  List<RecurringExpense> recurringItems,
   int horizon,
 ) {
-  final actual = _buildHistoricalExpenseMonths(gastos, months: 6);
-  final source = [...actual.values];
+  final current = _buildHistoricalExpenseMonths(expenses, months: 6);
+  final source = [...current.values];
   final trend = _growthTrend(source);
-  final recurringBase = _monthlyRecurringExpenseEstimate(recurrentes);
+  final recurringBase = _monthlyRecurringExpenseEstimate(recurringItems);
   final labels = <String>[];
   final values = <double>[];
   var currentMonth = DateTime(DateTime.now().year, DateTime.now().month);
@@ -2710,7 +2769,7 @@ _ProjectedChartData _buildProjectedExpenseMonths(
 }
 
 _ProjectedChartData _buildHistoricalExpenseWeeks(
-  List<Gasto> gastos, {
+  List<Expense> expenses, {
   required int weeks,
 }) {
   final currentWeek = _startOfWeek(DateTime.now());
@@ -2722,14 +2781,14 @@ _ProjectedChartData _buildHistoricalExpenseWeeks(
       Duration(days: (weeks - 1 - index) * 7),
     );
     final weekEnd = weekStart.add(Duration(days: 6));
-    labels.add(DateFormat('dd MMM', currentIntlLocale()).format(weekStart));
+    labels.add(DateFormat('MMM d', currentIntlLocale()).format(weekStart));
     values.add(
-      gastos
+      expenses
           .where(
             (item) =>
-                !item.fecha.isBefore(weekStart) && !item.fecha.isAfter(weekEnd),
+                !item.date.isBefore(weekStart) && !item.date.isAfter(weekEnd),
           )
-          .fold<double>(0, (sum, item) => sum + item.monto),
+          .fold<double>(0, (sum, item) => sum + item.amount),
     );
   }
 
@@ -2741,10 +2800,10 @@ _ProjectedChartData _buildHistoricalExpenseWeeks(
 }
 
 _ProjectedChartData _buildHistoricalExpenseMonths(
-  List<Gasto> gastos, {
+  List<Expense> expenses, {
   required int months,
 }) {
-  if (gastos.isEmpty) {
+  if (expenses.isEmpty) {
     final currentMonth = DateTime(DateTime.now().year, DateTime.now().month);
     return _ProjectedChartData(
       labels: [DateFormat('MMM yy', currentIntlLocale()).format(currentMonth)],
@@ -2754,12 +2813,12 @@ _ProjectedChartData _buildHistoricalExpenseMonths(
   }
 
   final monthTotals = <DateTime, double>{};
-  for (final item in gastos) {
-    final key = DateTime(item.fecha.year, item.fecha.month);
+  for (final item in expenses) {
+    final key = DateTime(item.date.year, item.date.month);
     monthTotals.update(
       key,
-      (value) => value + item.monto,
-      ifAbsent: () => item.monto,
+      (value) => value + item.amount,
+      ifAbsent: () => item.amount,
     );
   }
 
@@ -2800,30 +2859,29 @@ double _growthTrend(List<double> source) {
   return ((last - previous) / previous).clamp(-0.18, 0.18);
 }
 
-double _monthlyRecurringExpenseEstimate(List<GastoRecurrente> rows) {
+double _monthlyRecurringExpenseEstimate(List<RecurringExpense> rows) {
   var total = 0.0;
-  for (final item in rows.where((row) => row.activo)) {
-    total += switch (item.frecuencia) {
-      RecurrenceFrequency.ninguna => 0,
-      RecurrenceFrequency.cadaDia => item.monto * 30,
-      RecurrenceFrequency.diasDeLaSemana =>
-        item.monto * item.diasSemana.length * 4.2,
-      RecurrenceFrequency.finDeSemana => item.monto * 8.6,
-      RecurrenceFrequency.cadaSemana => item.monto * 4.33,
-      RecurrenceFrequency.cadaDosSemanas => item.monto * 2.16,
-      RecurrenceFrequency.cadaCuatroSemanas => item.monto * 1.08,
-      RecurrenceFrequency.cadaMes => item.monto,
-      RecurrenceFrequency.cadaDosMeses => item.monto / 2,
-      RecurrenceFrequency.cadaTresMeses => item.monto / 3,
-      RecurrenceFrequency.cadaCuatroMeses => item.monto / 4,
-      RecurrenceFrequency.cadaSeisMeses => item.monto / 6,
-      RecurrenceFrequency.cadaAnio => item.monto / 12,
+  for (final item in rows.where((row) => row.active)) {
+    total += switch (item.frequency) {
+      RecurrenceFrequency.none => 0,
+      RecurrenceFrequency.everyDay => item.amount * 30,
+      RecurrenceFrequency.weekdays => item.amount * item.daysWeek.length * 4.2,
+      RecurrenceFrequency.weekend => item.amount * 8.6,
+      RecurrenceFrequency.everyWeek => item.amount * 4.33,
+      RecurrenceFrequency.everyTwoWeeks => item.amount * 2.16,
+      RecurrenceFrequency.everyFourWeeks => item.amount * 1.08,
+      RecurrenceFrequency.everyMonth => item.amount,
+      RecurrenceFrequency.everyTwoMonths => item.amount / 2,
+      RecurrenceFrequency.everyThreeMonths => item.amount / 3,
+      RecurrenceFrequency.everyFourMonths => item.amount / 4,
+      RecurrenceFrequency.everySixMonths => item.amount / 6,
+      RecurrenceFrequency.everyYear => item.amount / 12,
     };
   }
   return total;
 }
 
-double _weeklyRecurringExpenseEstimate(List<GastoRecurrente> rows) {
+double _weeklyRecurringExpenseEstimate(List<RecurringExpense> rows) {
   return _monthlyRecurringExpenseEstimate(rows) / 4.33;
 }
 
@@ -2831,19 +2889,22 @@ bool _sameMonth(DateTime value, DateTime month) {
   return value.year == month.year && value.month == month.month;
 }
 
-List<Gasto> _filterGastosByRange(List<Gasto> gastos, DateTimeRange? range) {
-  if (range == null) return gastos;
+List<Expense> _filterExpensesByRange(
+  List<Expense> expenses,
+  DateTimeRange? range,
+) {
+  if (range == null) return expenses;
   final start = DateUtils.dateOnly(range.start);
   final end = DateUtils.dateOnly(
     range.end,
   ).add(Duration(hours: 23, minutes: 59, seconds: 59));
-  return gastos
-      .where((item) => !item.fecha.isBefore(start) && !item.fecha.isAfter(end))
+  return expenses
+      .where((item) => !item.date.isBefore(start) && !item.date.isAfter(end))
       .toList();
 }
 
 String _formatDateRange(DateTimeRange range) {
-  final formatter = DateFormat('dd MMM yyyy', currentIntlLocale());
+  final formatter = DateFormat('MMM d, yyyy', currentIntlLocale());
   return '${formatter.format(range.start)} - ${formatter.format(range.end)}';
 }
 
@@ -2856,19 +2917,19 @@ DateTime _startOfWeek(DateTime value) {
 }
 
 List<_ExpenseRankingItem> _expenseByCategory(
-  List<Gasto> gastos,
-  Map<String, GastoCategoria> categorias,
+  List<Expense> expenses,
+  Map<String, ExpenseCategory> categories,
 ) {
   final map = <String, _ExpenseMutableRanking>{};
-  for (final item in gastos) {
+  for (final item in expenses) {
     final ranking = map.putIfAbsent(
-      item.gastoCategoriaId,
+      item.expenseCategoryId,
       () => _ExpenseMutableRanking(
         name:
-            categorias[item.gastoCategoriaId]?.nombre ?? item.gastoCategoriaId,
+            categories[item.expenseCategoryId]?.name ?? item.expenseCategoryId,
       ),
     );
-    ranking.amount += item.monto;
+    ranking.amount += item.amount;
     ranking.count += 1;
   }
   return map.values
@@ -2883,14 +2944,14 @@ List<_ExpenseRankingItem> _expenseByCategory(
     ..sort((a, b) => b.amount.compareTo(a.amount));
 }
 
-List<_ExpenseRankingItem> _expenseByProvider(List<Gasto> gastos) {
+List<_ExpenseRankingItem> _expenseByProvider(List<Expense> expenses) {
   final map = <String, _ExpenseMutableRanking>{};
-  for (final item in gastos) {
+  for (final item in expenses) {
     final ranking = map.putIfAbsent(
-      item.proveedor,
-      () => _ExpenseMutableRanking(name: item.proveedor),
+      item.vendor,
+      () => _ExpenseMutableRanking(name: item.vendor),
     );
-    ranking.amount += item.monto;
+    ranking.amount += item.amount;
     ranking.count += 1;
   }
   return map.values
@@ -2905,22 +2966,22 @@ List<_ExpenseRankingItem> _expenseByProvider(List<Gasto> gastos) {
     ..sort((a, b) => b.amount.compareTo(a.amount));
 }
 
-Map<String, double> _incomeByLinkedExpense(List<Ingreso> ingresos) {
+Map<String, double> _incomeByLinkedExpense(List<Income> incomes) {
   final map = <String, double>{};
-  for (final item in ingresos) {
-    final gastoId = item.gastoFuenteId.trim();
-    if (gastoId.isEmpty) continue;
-    map[gastoId] = (map[gastoId] ?? 0) + item.monto;
+  for (final item in incomes) {
+    final expenseId = item.sourceExpenseId.trim();
+    if (expenseId.isEmpty) continue;
+    map[expenseId] = (map[expenseId] ?? 0) + item.amount;
   }
   return map;
 }
 
 String _recurrenceDescription(
   RecurrenceFrequency frequency,
-  List<int> diasSemana,
+  List<int> daysWeek,
 ) {
   if (frequency.supportsWeekdaySelection) {
-    return '${frequency.label} • ${weekdaySummary(diasSemana)}';
+    return '${frequency.label} • ${weekdaySummary(daysWeek)}';
   }
   return frequency.label;
 }

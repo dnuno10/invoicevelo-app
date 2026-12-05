@@ -1,18 +1,23 @@
-import 'package:cotimax/core/services/app_repositories.dart';
-import 'package:cotimax/core/services/backend_providers.dart';
-import 'package:cotimax/shared/models/domain_models.dart';
+import 'package:invoicevelo/core/services/app_repositories.dart';
+import 'package:invoicevelo/core/services/backend_providers.dart';
+import 'package:invoicevelo/core/services/data_backend.dart';
+import 'package:invoicevelo/core/services/supabase_repositories.dart';
+import 'package:invoicevelo/shared/models/domain_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-final ingresosRepositoryProvider = Provider<IngresosRepository>((ref) {
-  ref.watch(authSessionUserIdProvider);
-  return SupabaseIngresosRepository(ref.watch(supabaseClientProvider));
+final incomesRepositoryProvider = Provider<IncomesRepository>((ref) {
+  ref.watch(sessionEpochProvider);
+  return DataBackend.usesSupabase
+      ? SupabaseIncomesRepository(DataBackend.client!)
+      : LocalIncomesRepository(ref.watch(localDatabaseProvider));
 });
 
-final ingresosControllerProvider = FutureProvider<List<Ingreso>>((ref) async {
-  return ref.watch(ingresosRepositoryProvider).getAll();
+final incomesControllerProvider = FutureProvider<List<Income>>((ref) async {
+  return ref.watch(incomesRepositoryProvider).getAll();
 });
 
-final ingresoCategoriasControllerProvider =
-    FutureProvider<List<IngresoCategoria>>((ref) async {
-      return ref.watch(ingresosRepositoryProvider).getCategorias();
-    });
+final incomeCategoriesControllerProvider = FutureProvider<List<IncomeCategory>>(
+  (ref) async {
+    return ref.watch(incomesRepositoryProvider).getCategories();
+  },
+);

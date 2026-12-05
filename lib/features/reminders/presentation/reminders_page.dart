@@ -1,42 +1,43 @@
 import 'dart:math' as math;
 
-import 'package:cotimax/core/constants/app_colors.dart';
-import 'package:cotimax/core/localization/app_localization.dart';
-import 'package:cotimax/core/routing/route_paths.dart';
-import 'package:cotimax/features/clientes/application/clientes_controller.dart';
-import 'package:cotimax/features/cotizaciones/application/cotizaciones_controller.dart';
-import 'package:cotimax/features/recordatorios/application/recordatorios_controller.dart';
-import 'package:cotimax/shared/enums/app_enums.dart';
-import 'package:cotimax/shared/models/domain_models.dart';
-import 'package:cotimax/shared/widgets/cotimax_widgets.dart';
-import 'package:cotimax/shared/widgets/finance_icon_picker.dart';
-import 'package:cotimax/shared/widgets/recurrence_fields.dart';
+import 'package:invoicevelo/core/constants/app_colors.dart';
+import 'package:invoicevelo/core/localization/app_localization.dart';
+import 'package:invoicevelo/core/routing/route_paths.dart';
+import 'package:invoicevelo/features/billing/application/subscription_controller.dart';
+import 'package:invoicevelo/features/billing/presentation/upgrade_widgets.dart';
+import 'package:invoicevelo/features/customers/application/customers_controller.dart';
+import 'package:invoicevelo/features/estimates/application/estimates_controller.dart';
+import 'package:invoicevelo/features/reminders/application/reminders_controller.dart';
+import 'package:invoicevelo/shared/enums/app_enums.dart';
+import 'package:invoicevelo/shared/models/domain_models.dart';
+import 'package:invoicevelo/shared/widgets/app_widgets.dart';
+import 'package:invoicevelo/shared/widgets/finance_icon_picker.dart';
+import 'package:invoicevelo/shared/widgets/recurrence_fields.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-class RecordatoriosPage extends ConsumerStatefulWidget {
-  const RecordatoriosPage({super.key});
+class RemindersPage extends ConsumerStatefulWidget {
+  const RemindersPage({super.key});
 
   @override
-  ConsumerState<RecordatoriosPage> createState() => _RecordatoriosPageState();
+  ConsumerState<RemindersPage> createState() => _RemindersPageState();
 }
 
-class _RecordatoriosPageState extends ConsumerState<RecordatoriosPage> {
+class _RemindersPageState extends ConsumerState<RemindersPage> {
   bool _handledCreateRoute = false;
   DateTime _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month);
   DateTime _selectedDay = DateUtils.dateOnly(DateTime.now());
 
   @override
   Widget build(BuildContext context) {
-    final recordatoriosAsync = ref.watch(recordatoriosControllerProvider);
-    final cotizacionesCatalogo =
-        ref.watch(cotizacionesControllerProvider).value ?? const <Cotizacion>[];
-    final cotizacionesById = {
-      for (final cotizacion in cotizacionesCatalogo)
-        cotizacion.id: cotizacion.folio,
+    final remindersAsync = ref.watch(remindersControllerProvider);
+    final estimatesCatalog =
+        ref.watch(estimatesControllerProvider).value ?? const <SalesDocument>[];
+    final estimatesById = {
+      for (final estimate in estimatesCatalog) estimate.id: estimate.folio,
     };
     final shouldCreate =
         GoRouterState.of(context).uri.queryParameters['create'] == '1';
@@ -49,7 +50,7 @@ class _RecordatoriosPageState extends ConsumerState<RecordatoriosPage> {
         if (!mounted) return;
         _openReminderForm(context, initialDate: _selectedDay);
         if (mounted) {
-          context.go(RoutePaths.recordatorios);
+          context.go(RoutePaths.reminders);
         }
       });
     }
@@ -57,30 +58,36 @@ class _RecordatoriosPageState extends ConsumerState<RecordatoriosPage> {
     return ListView(
       children: [
         PageHeader(
-          title: 'Recordatorios',
+          title: 'Reminders',
           subtitle: '',
           actions: [
             ElevatedButton.icon(
               onPressed: () =>
                   _openReminderForm(context, initialDate: _selectedDay),
               icon: const Icon(Icons.add_alert_rounded),
-              label: Text(trText('Nuevo recordatorio')),
+              label: Text(trText('New reminder')),
             ),
           ],
         ),
         const SizedBox(height: 12),
+        const ProGate(
+          feature: ProFeature.autoReminders,
+          compact: true,
+          child: _AutomaticOverdueReminders(),
+        ),
+        const SizedBox(height: 12),
         SectionCard(
-          title: 'Calendario de recordatorios',
+          title: 'Reminders calendar',
           titleIcon: FontAwesomeIcons.calendarDays.data,
-          child: recordatoriosAsync.when(
+          child: remindersAsync.when(
             loading: LoadingSkeleton.new,
             error: (_, __) => ErrorStateWidget(
-              message: 'No se pudieron cargar los recordatorios.',
-              onRetry: () => ref.invalidate(recordatoriosControllerProvider),
+              message: 'Could not load reminders.',
+              onRetry: () => ref.invalidate(remindersControllerProvider),
             ),
-            data: (recordatorios) => _ReminderCalendarSection(
-              recordatorios: recordatorios,
-              cotizacionesById: cotizacionesById,
+            data: (reminders) => _ReminderCalendarSection(
+              reminders: reminders,
+              estimatesById: estimatesById,
               selectedMonth: _selectedMonth,
               selectedDay: _selectedDay,
               onMonthChanged: (value) => setState(() {
@@ -105,36 +112,33 @@ class _RecordatoriosPageState extends ConsumerState<RecordatoriosPage> {
 
   void _openReminderForm(
     BuildContext context, {
-    Recordatorio? item,
+    Reminder? item,
     DateTime? initialDate,
   }) {
-    showCotimaxDialog<void>(
+    showAppDialog<void>(
       context: context,
       builder: (_) => ModalBase(
-        title: item == null ? 'Nuevo recordatorio' : 'Editar recordatorio',
-        child: _RecordatorioForm(item: item, initialDate: initialDate),
+        title: item == null ? 'New reminder' : 'Edit reminder',
+        child: _ReminderForm(item: item, initialDate: initialDate),
       ),
     );
   }
 
-  Future<void> _deleteReminder(Recordatorio item) async {
+  Future<void> _deleteReminder(Reminder item) async {
     final confirmed = await showDeleteConfirmation(
       context,
-      entityLabel: 'recordatorio',
+      entityLabel: 'reminder',
       onConfirmAsync: () async {
         try {
-          await ref.read(recordatoriosRepositoryProvider).delete(item.id);
+          await ref.read(remindersRepositoryProvider).delete(item.id);
           if (!mounted) return;
-          ref.invalidate(recordatoriosControllerProvider);
-          ToastHelper.showSuccess(context, 'Recordatorio eliminado.');
+          ref.invalidate(remindersControllerProvider);
+          ToastHelper.showSuccess(context, 'Reminder deleted.');
         } catch (error) {
           if (!mounted) rethrow;
           ToastHelper.showError(
             context,
-            buildActionErrorMessage(
-              error,
-              'No se pudo eliminar el recordatorio.',
-            ),
+            buildActionErrorMessage(error, 'Could not delete the reminder.'),
           );
           rethrow;
         }
@@ -146,8 +150,8 @@ class _RecordatoriosPageState extends ConsumerState<RecordatoriosPage> {
 
 class _ReminderCalendarSection extends StatelessWidget {
   const _ReminderCalendarSection({
-    required this.recordatorios,
-    required this.cotizacionesById,
+    required this.reminders,
+    required this.estimatesById,
     required this.selectedMonth,
     required this.selectedDay,
     required this.onMonthChanged,
@@ -157,15 +161,15 @@ class _ReminderCalendarSection extends StatelessWidget {
     required this.onDeletePressed,
   });
 
-  final List<Recordatorio> recordatorios;
-  final Map<String, String> cotizacionesById;
+  final List<Reminder> reminders;
+  final Map<String, String> estimatesById;
   final DateTime selectedMonth;
   final DateTime selectedDay;
   final ValueChanged<DateTime> onMonthChanged;
   final ValueChanged<DateTime> onDaySelected;
   final VoidCallback onAddPressed;
-  final ValueChanged<Recordatorio> onEditPressed;
-  final ValueChanged<Recordatorio> onDeletePressed;
+  final ValueChanged<Reminder> onEditPressed;
+  final ValueChanged<Reminder> onDeletePressed;
 
   @override
   Widget build(BuildContext context) {
@@ -177,12 +181,18 @@ class _ReminderCalendarSection extends StatelessWidget {
     ).day;
     final offset = monthStart.weekday - 1;
     final totalCells = (((offset + daysInMonth) / 7).ceil()) * 7;
-    final counts = _reminderCountsForMonth(recordatorios, monthStart);
-    final remindersOfSelectedDay = _recordatoriosForDate(
-      recordatorios,
-      selectedDay,
-    );
-    final weekdayLabels = const ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+    final counts = _reminderCountsForMonth(reminders, monthStart);
+    final remindersOfSelectedDay = _remindersForDate(reminders, selectedDay);
+    // Monday-first initials in the app's language (Jan 1 2024 was a Monday).
+    final weekdayLabels = [
+      for (var i = 0; i < 7; i++)
+        DateFormat(
+          'EEEEE',
+          currentIntlLocale(),
+        ).format(DateTime(2024, 1, 1 + i)),
+    ];
+    // Phones: tighter cells, centered day and a dot for reminders.
+    final compact = MediaQuery.sizeOf(context).width < 600;
     final selectedLabel = DateFormat(
       'EEEE d MMMM yyyy',
       currentIntlLocale(),
@@ -243,11 +253,11 @@ class _ReminderCalendarSection extends StatelessWidget {
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 7,
-            childAspectRatio: 1.08,
-            crossAxisSpacing: 8,
-            mainAxisSpacing: 8,
+            childAspectRatio: compact ? 1 : 1.08,
+            crossAxisSpacing: compact ? 4 : 8,
+            mainAxisSpacing: compact ? 4 : 8,
           ),
           itemCount: totalCells,
           itemBuilder: (context, index) {
@@ -276,43 +286,59 @@ class _ReminderCalendarSection extends StatelessWidget {
                   ? null
                   : () => onDaySelected(normalizedDate),
               child: Container(
-                padding: const EdgeInsets.all(8),
+                padding: EdgeInsets.all(compact ? 0 : 8),
                 decoration: BoxDecoration(
                   color: !inMonth
                       ? AppColors.background
                       : isSelected
-                      ? AppColors.primary.withValues(alpha: 0.12)
-                      : reminderCount > 0
-                      ? AppColors.accent.withValues(alpha: 0.12)
+                      ? AppColors.tileBlue
                       : AppColors.white,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: isSelected
-                        ? AppColors.primary
+                        ? AppColors.tileBlue
                         : isToday
-                        ? AppColors.accent
+                        ? AppColors.ink
                         : AppColors.border,
+                    width: isToday && !isSelected ? 1.5 : 1,
                   ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Stack(
+                  alignment: compact
+                      ? Alignment.center
+                      : AlignmentDirectional.topStart,
                   children: [
                     Text(
                       inMonth ? '$dayNumber' : '',
+                      maxLines: 1,
+                      softWrap: false,
                       style: TextStyle(
                         color: !inMonth
                             ? AppColors.textMuted
                             : isSelected
-                            ? AppColors.primary
+                            ? Colors.white
                             : AppColors.textPrimary,
                         fontSize: 14,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const Spacer(),
-                    if (reminderCount > 0)
+                    if (reminderCount > 0 && compact)
                       Align(
-                        alignment: Alignment.centerRight,
+                        alignment: const Alignment(0, 0.72),
+                        child: Container(
+                          width: 5,
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? Colors.white
+                                : AppColors.tileOrange,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      )
+                    else if (reminderCount > 0)
+                      Align(
+                        alignment: Alignment.bottomRight,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
@@ -320,14 +346,16 @@ class _ReminderCalendarSection extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? AppColors.primary
-                                : AppColors.accent,
-                            borderRadius: BorderRadius.circular(999),
+                                ? Colors.white
+                                : AppColors.tileOrange,
+                            borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             '$reminderCount',
                             style: TextStyle(
-                              color: AppColors.white,
+                              color: isSelected
+                                  ? AppColors.tileBlue
+                                  : Colors.white,
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                             ),
@@ -348,7 +376,7 @@ class _ReminderCalendarSection extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    trText('Recordatorios del día'),
+                    trText('Today\'s reminders'),
                     style: TextStyle(
                       color: AppColors.textPrimary,
                       fontSize: 15,
@@ -370,17 +398,16 @@ class _ReminderCalendarSection extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: onAddPressed,
               icon: const Icon(Icons.add_task_rounded, size: 16),
-              label: Text(trText('Agregar')),
+              label: Text(trText('Add')),
             ),
           ],
         ),
         const SizedBox(height: 12),
         if (remindersOfSelectedDay.isEmpty)
           EmptyFieldState(
-            hintText: 'Sin recordatorios para este día.',
-            message:
-                'Selecciona otro día o crea un recordatorio para esta fecha.',
-            buttonLabel: 'Nuevo recordatorio',
+            hintText: 'No reminders for this day.',
+            message: 'Pick another day or create a reminder for this date.',
+            buttonLabel: 'New reminder',
             onPressed: onAddPressed,
           )
         else
@@ -406,17 +433,17 @@ class _ReminderCalendarSection extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                item.nombre,
+                                item.name,
                                 style: TextStyle(
                                   color: AppColors.textPrimary,
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              if (item.descripcion.trim().isNotEmpty) ...[
+                              if (item.description.trim().isNotEmpty) ...[
                                 const SizedBox(height: 4),
                                 Text(
-                                  item.descripcion,
+                                  item.description,
                                   style: TextStyle(
                                     color: AppColors.textSecondary,
                                     fontSize: 12,
@@ -432,28 +459,26 @@ class _ReminderCalendarSection extends StatelessWidget {
                                 children: [
                                   _ReminderMetaItem(
                                     icon: Icons.repeat_rounded,
-                                    label: item.recurrente
+                                    label: item.recurring
                                         ? _recurrenceDescription(
-                                            item.recurrencia,
-                                            item.diasSemana,
+                                            item.recurrence,
+                                            item.daysWeek,
                                           )
-                                        : trText('Solo este día'),
+                                        : trText('This day only'),
                                     accent: AppColors.accent,
                                   ),
-                                  if (item.clienteNombre.trim().isNotEmpty)
+                                  if (item.customerName.trim().isNotEmpty)
                                     _ReminderMetaItem(
                                       icon: Icons.person_outline_rounded,
-                                      label: item.clienteNombre,
+                                      label: item.customerName,
                                       accent: AppColors.primary,
                                     ),
-                                  if ((cotizacionesById[item.cotizacionId] ??
-                                          '')
+                                  if ((estimatesById[item.estimateId] ?? '')
                                       .trim()
                                       .isNotEmpty)
                                     _ReminderMetaItem(
                                       icon: Icons.receipt_long_outlined,
-                                      label:
-                                          cotizacionesById[item.cotizacionId]!,
+                                      label: estimatesById[item.estimateId]!,
                                       accent: AppColors.success,
                                     ),
                                 ],
@@ -474,11 +499,11 @@ class _ReminderCalendarSection extends StatelessWidget {
                           actions: [
                             PopupMenuItem(
                               value: 'edit',
-                              child: Text(trText('Editar')),
+                              child: Text(trText('Edit')),
                             ),
                             PopupMenuItem(
                               value: 'delete',
-                              child: Text(trText('Eliminar')),
+                              child: Text(trText('Delete')),
                             ),
                           ],
                         ),
@@ -493,102 +518,102 @@ class _ReminderCalendarSection extends StatelessWidget {
   }
 }
 
-class _RecordatorioForm extends ConsumerStatefulWidget {
-  const _RecordatorioForm({this.item, this.initialDate});
+class _ReminderForm extends ConsumerStatefulWidget {
+  const _ReminderForm({this.item, this.initialDate});
 
-  final Recordatorio? item;
+  final Reminder? item;
   final DateTime? initialDate;
 
   @override
-  ConsumerState<_RecordatorioForm> createState() => _RecordatorioFormState();
+  ConsumerState<_ReminderForm> createState() => _ReminderFormState();
 }
 
-class _RecordatorioFormState extends ConsumerState<_RecordatorioForm> {
+class _ReminderFormState extends ConsumerState<_ReminderForm> {
   late final ScrollController _scrollController;
-  late final TextEditingController _fechaController;
-  late final TextEditingController _fechaInicioRecurrenciaController;
-  late final TextEditingController _nombreController;
-  late final TextEditingController _descripcionController;
-  late final FocusNode _nombreFocusNode;
-  late final FocusNode _fechaFocusNode;
-  late final FocusNode _descripcionFocusNode;
-  late final FocusNode _clienteFocusNode;
-  late final FocusNode _cotizacionFocusNode;
+  late final TextEditingController _dateController;
+  late final TextEditingController _recurrenceStartDateController;
+  late final TextEditingController _nameController;
+  late final TextEditingController _descriptionController;
+  late final FocusNode _nameFocusNode;
+  late final FocusNode _dateFocusNode;
+  late final FocusNode _descriptionFocusNode;
+  late final FocusNode _customerFocusNode;
+  late final FocusNode _estimateFocusNode;
   String _iconKey = 'calendar_month';
   String _selectedClientId = '';
-  String _selectedQuoteId = '';
-  bool _recurrente = false;
-  RecurrenceFrequency _recurrencia = RecurrenceFrequency.ninguna;
-  final Set<int> _diasSemana = <int>{};
+  String _selectedEstimateId = '';
+  bool _recurring = false;
+  RecurrenceFrequency _recurrence = RecurrenceFrequency.none;
+  final Set<int> _daysWeek = <int>{};
   bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
     _scrollController = ScrollController();
-    _nombreFocusNode = FocusNode();
-    _fechaFocusNode = FocusNode();
-    _descripcionFocusNode = FocusNode();
-    _clienteFocusNode = FocusNode();
-    _cotizacionFocusNode = FocusNode();
+    _nameFocusNode = FocusNode();
+    _dateFocusNode = FocusNode();
+    _descriptionFocusNode = FocusNode();
+    _customerFocusNode = FocusNode();
+    _estimateFocusNode = FocusNode();
     final item = widget.item;
     final fallbackDate = widget.initialDate ?? DateTime.now();
-    _fechaController = seededTextController(
-      DateFormat('yyyy-MM-dd').format(item?.fecha ?? fallbackDate),
+    _dateController = seededTextController(
+      DateFormat('yyyy-MM-dd').format(item?.date ?? fallbackDate),
     );
-    _fechaInicioRecurrenciaController = seededTextController(
+    _recurrenceStartDateController = seededTextController(
       DateFormat(
         'yyyy-MM-dd',
-      ).format(item?.fechaInicioRecurrencia ?? item?.fecha ?? fallbackDate),
+      ).format(item?.recurrenceStartDate ?? item?.date ?? fallbackDate),
     );
-    _nombreController = seededTextController(item?.nombre ?? '');
-    _descripcionController = seededTextController(item?.descripcion ?? '');
+    _nameController = seededTextController(item?.name ?? '');
+    _descriptionController = seededTextController(item?.description ?? '');
     _iconKey = item?.iconKey ?? 'calendar_month';
-    _selectedClientId = item?.clienteId ?? '';
-    _selectedQuoteId = item?.cotizacionId ?? '';
-    _recurrente = item?.recurrente ?? false;
-    _recurrencia = item?.recurrencia ?? RecurrenceFrequency.ninguna;
-    _diasSemana.addAll(item?.diasSemana ?? const <int>[]);
+    _selectedClientId = item?.customerId ?? '';
+    _selectedEstimateId = item?.estimateId ?? '';
+    _recurring = item?.recurring ?? false;
+    _recurrence = item?.recurrence ?? RecurrenceFrequency.none;
+    _daysWeek.addAll(item?.daysWeek ?? const <int>[]);
   }
 
   @override
   void dispose() {
     _scrollController.dispose();
-    _fechaController.dispose();
-    _fechaInicioRecurrenciaController.dispose();
-    _nombreController.dispose();
-    _descripcionController.dispose();
-    _nombreFocusNode.dispose();
-    _fechaFocusNode.dispose();
-    _descripcionFocusNode.dispose();
-    _clienteFocusNode.dispose();
-    _cotizacionFocusNode.dispose();
+    _dateController.dispose();
+    _recurrenceStartDateController.dispose();
+    _nameController.dispose();
+    _descriptionController.dispose();
+    _nameFocusNode.dispose();
+    _dateFocusNode.dispose();
+    _descriptionFocusNode.dispose();
+    _customerFocusNode.dispose();
+    _estimateFocusNode.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final clientes =
-        ref.watch(clientesControllerProvider).value ?? const <Cliente>[];
-    final cotizaciones =
-        ref.watch(cotizacionesControllerProvider).value ?? const <Cotizacion>[];
+    final customers =
+        ref.watch(customersControllerProvider).value ?? const <Customer>[];
+    final estimates =
+        ref.watch(estimatesControllerProvider).value ?? const <SalesDocument>[];
     final clientOptions = [
-      (value: '', label: 'Sin cliente'),
-      ...clientes.map(
+      (value: '', label: 'No customer'),
+      ...customers.map(
         (item) => (
           value: item.id,
-          label: item.nombre.trim().isEmpty ? item.empresa : item.nombre,
+          label: item.name.trim().isEmpty ? item.company : item.name,
         ),
       ),
     ];
-    final filteredQuotes = _selectedClientId.trim().isEmpty
-        ? cotizaciones
-        : cotizaciones
-              .where((item) => item.clienteId == _selectedClientId)
+    final filteredEstimates = _selectedClientId.trim().isEmpty
+        ? estimates
+        : estimates
+              .where((item) => item.customerId == _selectedClientId)
               .toList(growable: false);
-    final quoteOptions = [
-      (value: '', label: 'Sin cotización'),
-      ...filteredQuotes.map((item) => (value: item.id, label: item.folio)),
+    final estimateOptions = [
+      (value: '', label: 'No invoice'),
+      ...filteredEstimates.map((item) => (value: item.id, label: item.folio)),
     ];
 
     return FocusTraversalGroup(
@@ -604,13 +629,13 @@ class _RecordatorioFormState extends ConsumerState<_RecordatorioForm> {
                 child: Column(
                   children: [
                     SectionCard(
-                      title: 'Datos del recordatorio',
+                      title: 'Reminder details',
                       titleIcon: FontAwesomeIcons.bell.data,
                       headerBackgroundColor: AppColors.background,
                       child: Column(
                         children: [
                           FormFieldWrapper(
-                            label: 'Icono del recordatorio',
+                            label: 'Reminder icon',
                             child: Focus(
                               canRequestFocus: false,
                               skipTraversal: true,
@@ -626,13 +651,13 @@ class _RecordatorioFormState extends ConsumerState<_RecordatorioForm> {
                             left: FocusTraversalOrder(
                               order: NumericFocusOrder(1),
                               child: FormFieldWrapper(
-                                label: 'Nombre',
+                                label: 'Name',
                                 child: TextField(
-                                  focusNode: _nombreFocusNode,
-                                  controller: _nombreController,
+                                  focusNode: _nameFocusNode,
+                                  controller: _nameController,
                                   textInputAction: TextInputAction.next,
                                   decoration: InputDecoration(
-                                    hintText: trText('Ej. Llamar al cliente'),
+                                    hintText: trText('e.g. Call the customer'),
                                   ),
                                 ),
                               ),
@@ -640,14 +665,14 @@ class _RecordatorioFormState extends ConsumerState<_RecordatorioForm> {
                             right: FocusTraversalOrder(
                               order: NumericFocusOrder(2),
                               child: FormFieldWrapper(
-                                label: 'Fecha',
+                                label: 'Date',
                                 child: TextField(
-                                  focusNode: _fechaFocusNode,
-                                  controller: _fechaController,
+                                  focusNode: _dateFocusNode,
+                                  controller: _dateController,
                                   readOnly: true,
                                   onTap: _pickReminderDate,
                                   decoration: InputDecoration(
-                                    hintText: trText('AAAA-MM-DD'),
+                                    hintText: trText('YYYY-MM-DD'),
                                     suffixIcon: const Icon(
                                       Icons.calendar_month_rounded,
                                     ),
@@ -660,16 +685,14 @@ class _RecordatorioFormState extends ConsumerState<_RecordatorioForm> {
                           FocusTraversalOrder(
                             order: NumericFocusOrder(3),
                             child: FormFieldWrapper(
-                              label: 'Descripción',
+                              label: 'Description',
                               child: TextField(
-                                focusNode: _descripcionFocusNode,
-                                controller: _descripcionController,
+                                focusNode: _descriptionFocusNode,
+                                controller: _descriptionController,
                                 textInputAction: TextInputAction.next,
                                 maxLines: 4,
                                 decoration: InputDecoration(
-                                  hintText: trText(
-                                    'Detalle del recordatorio o tarea',
-                                  ),
+                                  hintText: trText('Reminder or task details'),
                                 ),
                               ),
                             ),
@@ -679,9 +702,9 @@ class _RecordatorioFormState extends ConsumerState<_RecordatorioForm> {
                             left: FocusTraversalOrder(
                               order: NumericFocusOrder(4),
                               child: FormFieldWrapper(
-                                label: 'Cliente relacionado',
+                                label: 'Related customer',
                                 child: DropdownButtonFormField<String>(
-                                  focusNode: _clienteFocusNode,
+                                  focusNode: _customerFocusNode,
                                   initialValue:
                                       clientOptions.any(
                                         (item) =>
@@ -691,12 +714,12 @@ class _RecordatorioFormState extends ConsumerState<_RecordatorioForm> {
                                       : '',
                                   isExpanded: true,
                                   menuMaxHeight: 320,
-                                  borderRadius: cotimaxMenuBorderRadius,
+                                  borderRadius: appMenuBorderRadius,
                                   dropdownColor: AppColors.muted,
                                   elevation: 0,
-                                  icon: cotimaxDropdownIcon,
-                                  style: cotimaxDropdownTextStyle,
-                                  decoration: cotimaxDropdownDecoration(),
+                                  icon: appDropdownIcon,
+                                  style: appDropdownTextStyle,
+                                  decoration: appDropdownDecoration(),
                                   items: clientOptions
                                       .map(
                                         (item) => DropdownMenuItem<String>(
@@ -704,7 +727,7 @@ class _RecordatorioFormState extends ConsumerState<_RecordatorioForm> {
                                           child: Text(
                                             trText(item.label),
                                             overflow: TextOverflow.ellipsis,
-                                            style: cotimaxDropdownTextStyle,
+                                            style: appDropdownTextStyle,
                                           ),
                                         ),
                                       )
@@ -713,14 +736,17 @@ class _RecordatorioFormState extends ConsumerState<_RecordatorioForm> {
                                     setState(() {
                                       _selectedClientId = value ?? '';
                                       if (_selectedClientId.trim().isNotEmpty &&
-                                          _selectedQuoteId.trim().isNotEmpty) {
-                                        final linkedQuote = cotizaciones.where(
-                                          (item) => item.id == _selectedQuoteId,
+                                          _selectedEstimateId
+                                              .trim()
+                                              .isNotEmpty) {
+                                        final linkedEstimate = estimates.where(
+                                          (item) =>
+                                              item.id == _selectedEstimateId,
                                         );
-                                        if (linkedQuote.isNotEmpty &&
-                                            linkedQuote.first.clienteId !=
+                                        if (linkedEstimate.isNotEmpty &&
+                                            linkedEstimate.first.customerId !=
                                                 _selectedClientId) {
-                                          _selectedQuoteId = '';
+                                          _selectedEstimateId = '';
                                         }
                                       }
                                     });
@@ -731,32 +757,32 @@ class _RecordatorioFormState extends ConsumerState<_RecordatorioForm> {
                             right: FocusTraversalOrder(
                               order: NumericFocusOrder(5),
                               child: FormFieldWrapper(
-                                label: 'Cotización relacionada',
+                                label: 'Related estimate',
                                 child: DropdownButtonFormField<String>(
-                                  focusNode: _cotizacionFocusNode,
+                                  focusNode: _estimateFocusNode,
                                   initialValue:
-                                      quoteOptions.any(
+                                      estimateOptions.any(
                                         (item) =>
-                                            item.value == _selectedQuoteId,
+                                            item.value == _selectedEstimateId,
                                       )
-                                      ? _selectedQuoteId
+                                      ? _selectedEstimateId
                                       : '',
                                   isExpanded: true,
                                   menuMaxHeight: 320,
-                                  borderRadius: cotimaxMenuBorderRadius,
+                                  borderRadius: appMenuBorderRadius,
                                   dropdownColor: AppColors.muted,
                                   elevation: 0,
-                                  icon: cotimaxDropdownIcon,
-                                  style: cotimaxDropdownTextStyle,
-                                  decoration: cotimaxDropdownDecoration(),
-                                  items: quoteOptions
+                                  icon: appDropdownIcon,
+                                  style: appDropdownTextStyle,
+                                  decoration: appDropdownDecoration(),
+                                  items: estimateOptions
                                       .map(
                                         (item) => DropdownMenuItem<String>(
                                           value: item.value,
                                           child: Text(
                                             trText(item.label),
                                             overflow: TextOverflow.ellipsis,
-                                            style: cotimaxDropdownTextStyle,
+                                            style: appDropdownTextStyle,
                                           ),
                                         ),
                                       )
@@ -764,17 +790,17 @@ class _RecordatorioFormState extends ConsumerState<_RecordatorioForm> {
                                   onChanged: (value) {
                                     if (value == null) return;
                                     setState(() {
-                                      _selectedQuoteId = value;
+                                      _selectedEstimateId = value;
                                       if (value.trim().isNotEmpty) {
-                                        final linkedQuote = cotizaciones.where(
+                                        final linkedEstimate = estimates.where(
                                           (item) => item.id == value,
                                         );
-                                        if (linkedQuote.isNotEmpty &&
-                                            linkedQuote.first.clienteId
+                                        if (linkedEstimate.isNotEmpty &&
+                                            linkedEstimate.first.customerId
                                                 .trim()
                                                 .isNotEmpty) {
                                           _selectedClientId =
-                                              linkedQuote.first.clienteId;
+                                              linkedEstimate.first.customerId;
                                         }
                                       }
                                     });
@@ -788,40 +814,40 @@ class _RecordatorioFormState extends ConsumerState<_RecordatorioForm> {
                     ),
                     const SizedBox(height: 12),
                     RecurrenceConfigurationCard(
-                      title: 'Recurrencia del recordatorio',
+                      title: 'Reminder recurrence',
                       titleIcon: FontAwesomeIcons.arrowsRotate.data,
-                      isRecurring: _recurrente,
-                      frequency: _recurrencia,
-                      selectedWeekdays: _diasSemana,
-                      startDateController: _fechaInicioRecurrenciaController,
-                      startDateLabel: 'Fecha de inicio',
+                      isRecurring: _recurring,
+                      frequency: _recurrence,
+                      selectedWeekdays: _daysWeek,
+                      startDateController: _recurrenceStartDateController,
+                      startDateLabel: 'Start date',
                       startDateHelperText:
-                          'A partir de esta fecha se calcularán las ocurrencias del recordatorio.',
+                          'Reminder occurrences are calculated from this date.',
                       onStartDateTap: _pickRecurrenceStartDate,
                       onRecurringChanged: (value) {
                         setState(() {
-                          _recurrente = value;
+                          _recurring = value;
                           if (!value) {
-                            _recurrencia = RecurrenceFrequency.ninguna;
-                            _diasSemana.clear();
+                            _recurrence = RecurrenceFrequency.none;
+                            _daysWeek.clear();
                           }
                         });
                       },
                       onFrequencyChanged: (value) {
                         if (value == null) return;
                         setState(() {
-                          _recurrencia = value;
+                          _recurrence = value;
                           if (!value.supportsWeekdaySelection) {
-                            _diasSemana.clear();
+                            _daysWeek.clear();
                           }
                         });
                       },
                       onToggleWeekday: (value) {
                         setState(() {
-                          if (_diasSemana.contains(value)) {
-                            _diasSemana.remove(value);
+                          if (_daysWeek.contains(value)) {
+                            _daysWeek.remove(value);
                           } else {
-                            _diasSemana.add(value);
+                            _daysWeek.add(value);
                           }
                         });
                       },
@@ -841,7 +867,7 @@ class _RecordatorioFormState extends ConsumerState<_RecordatorioForm> {
                   onPressed: _isSaving
                       ? null
                       : () => Navigator.of(context).pop(),
-                  child: Text(trText('Cancelar')),
+                  child: Text(trText('Cancel')),
                 ),
                 ElevatedButton.icon(
                   onPressed: _isSaving ? null : _save,
@@ -857,9 +883,7 @@ class _RecordatorioFormState extends ConsumerState<_RecordatorioForm> {
                               : Icons.save_rounded,
                         ),
                   label: Text(
-                    widget.item == null
-                        ? 'Crear recordatorio'
-                        : 'Guardar recordatorio',
+                    widget.item == null ? 'Create reminder' : 'Save reminder',
                   ),
                 ),
               ],
@@ -872,66 +896,63 @@ class _RecordatorioFormState extends ConsumerState<_RecordatorioForm> {
 
   Future<void> _save() async {
     if (_isSaving) return;
-    final nombre = _nombreController.text.trim();
-    if (nombre.isEmpty) {
-      ToastHelper.showWarning(context, 'Ingresa el nombre del recordatorio.');
+    final name = _nameController.text.trim();
+    if (name.isEmpty) {
+      ToastHelper.showWarning(context, 'Enter the reminder name.');
       return;
     }
 
-    final clientes =
-        ref.read(clientesControllerProvider).value ?? const <Cliente>[];
+    final customers =
+        ref.read(customersControllerProvider).value ?? const <Customer>[];
     final now = DateTime.now();
-    final fecha = DateTime.tryParse(_fechaController.text.trim()) ?? now;
-    final fechaInicio =
-        DateTime.tryParse(_fechaInicioRecurrenciaController.text.trim()) ??
-        fecha;
-    final cliente = clientes.where((item) => item.id == _selectedClientId);
-    final item = Recordatorio(
+    final date = DateTime.tryParse(_dateController.text.trim()) ?? now;
+    final startDate =
+        DateTime.tryParse(_recurrenceStartDateController.text.trim()) ?? date;
+    final customer = customers.where((item) => item.id == _selectedClientId);
+    final item = Reminder(
       id: widget.item?.id ?? '',
-      nombre: nombre,
-      descripcion: _descripcionController.text.trim(),
-      fecha: fecha,
-      fechaInicioRecurrencia: _recurrente ? fechaInicio : null,
-      fechaFin: widget.item?.fechaFin,
-      activo: true,
-      recurrente: _recurrente,
-      recurrencia: _recurrente ? _recurrencia : RecurrenceFrequency.ninguna,
-      diasSemana: _recurrente
+      name: name,
+      description: _descriptionController.text.trim(),
+      date: date,
+      recurrenceStartDate: _recurring ? startDate : null,
+      endDate: widget.item?.endDate,
+      active: true,
+      recurring: _recurring,
+      recurrence: _recurring ? _recurrence : RecurrenceFrequency.none,
+      daysWeek: _recurring
           ? (() {
-              final dias = _diasSemana.toList();
-              dias.sort();
-              return dias;
+              final days = _daysWeek.toList();
+              days.sort();
+              return days;
             })()
           : const [],
       iconKey: _iconKey,
-      clienteId: _selectedClientId.trim(),
-      clienteNombre: cliente.isEmpty
-          ? widget.item?.clienteNombre ?? ''
-          : cliente.first.nombre.trim().isEmpty
-          ? cliente.first.empresa
-          : cliente.first.nombre,
-      cotizacionId: _selectedQuoteId.trim(),
+      customerId: _selectedClientId.trim(),
+      customerName: customer.isEmpty
+          ? widget.item?.customerName ?? ''
+          : customer.first.name.trim().isEmpty
+          ? customer.first.company
+          : customer.first.name,
+      documentId: _selectedEstimateId.trim(),
       createdAt: widget.item?.createdAt ?? now,
       updatedAt: now,
     );
 
     setState(() => _isSaving = true);
     try {
-      await ref.read(recordatoriosRepositoryProvider).upsert(item);
-      ref.invalidate(recordatoriosControllerProvider);
+      await ref.read(remindersRepositoryProvider).upsert(item);
+      ref.invalidate(remindersControllerProvider);
       if (!mounted) return;
       ToastHelper.showSuccess(
         context,
-        widget.item == null
-            ? 'Recordatorio creado correctamente.'
-            : 'Recordatorio actualizado correctamente.',
+        widget.item == null ? 'Reminder created.' : 'Reminder updated.',
       );
       Navigator.of(context).pop();
     } catch (error) {
       if (!mounted) return;
       ToastHelper.showError(
         context,
-        buildActionErrorMessage(error, 'No se pudo guardar el recordatorio.'),
+        buildActionErrorMessage(error, 'Could not save the reminder.'),
       );
     } finally {
       if (mounted) {
@@ -942,44 +963,44 @@ class _RecordatorioFormState extends ConsumerState<_RecordatorioForm> {
 
   Future<void> _pickReminderDate() async {
     final initialDate =
-        DateTime.tryParse(_fechaController.text.trim()) ?? DateTime.now();
-    final picked = await showCotimaxDatePicker(
+        DateTime.tryParse(_dateController.text.trim()) ?? DateTime.now();
+    final picked = await showAppDatePicker(
       context: context,
       initialDate: initialDate,
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
       currentDate: initialDate,
       locale: currentAppLocale(),
-      helpText: trText('Selecciona la fecha'),
-      cancelText: trText('Cancelar'),
-      confirmText: trText('Aceptar'),
+      helpText: trText('Select a date'),
+      cancelText: trText('Cancel'),
+      confirmText: trText('OK'),
     );
     if (picked == null || !mounted) return;
     assignControllerText(
-      _fechaController,
+      _dateController,
       DateFormat('yyyy-MM-dd').format(picked),
     );
   }
 
   Future<void> _pickRecurrenceStartDate() async {
     final initialDate =
-        DateTime.tryParse(_fechaInicioRecurrenciaController.text.trim()) ??
-        DateTime.tryParse(_fechaController.text.trim()) ??
+        DateTime.tryParse(_recurrenceStartDateController.text.trim()) ??
+        DateTime.tryParse(_dateController.text.trim()) ??
         DateTime.now();
-    final picked = await showCotimaxDatePicker(
+    final picked = await showAppDatePicker(
       context: context,
       initialDate: initialDate,
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
       currentDate: initialDate,
       locale: currentAppLocale(),
-      helpText: trText('Selecciona la fecha'),
-      cancelText: trText('Cancelar'),
-      confirmText: trText('Aceptar'),
+      helpText: trText('Select a date'),
+      cancelText: trText('Cancel'),
+      confirmText: trText('OK'),
     );
     if (picked == null || !mounted) return;
     assignControllerText(
-      _fechaInicioRecurrenciaController,
+      _recurrenceStartDateController,
       DateFormat('yyyy-MM-dd').format(picked),
     );
   }
@@ -1025,11 +1046,8 @@ class _ReminderMetaItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(999),
-      ),
+      padding: EdgeInsets.zero,
+      decoration: BoxDecoration(color: Colors.transparent),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1054,18 +1072,15 @@ class _ReminderMetaItem extends StatelessWidget {
 
 String _recurrenceDescription(
   RecurrenceFrequency frequency,
-  List<int> diasSemana,
+  List<int> daysWeek,
 ) {
   if (frequency.supportsWeekdaySelection) {
-    return '${frequency.label} • ${weekdaySummary(diasSemana)}';
+    return '${frequency.label} • ${weekdaySummary(daysWeek)}';
   }
   return frequency.label;
 }
 
-Map<String, int> _reminderCountsForMonth(
-  List<Recordatorio> items,
-  DateTime month,
-) {
+Map<String, int> _reminderCountsForMonth(List<Reminder> items, DateTime month) {
   final monthStart = DateTime(month.year, month.month);
   final monthEnd = DateTime(month.year, month.month + 1, 0);
   final counts = <String, int>{};
@@ -1076,7 +1091,7 @@ Map<String, int> _reminderCountsForMonth(
   ) {
     final normalized = _dateOnly(day);
     final total = items
-        .where((item) => _recordatorioOccursOnDate(item, day))
+        .where((item) => _reminderOccursOnDate(item, day))
         .length;
     if (total > 0) {
       counts[_reminderDateKey(normalized)] = total;
@@ -1085,63 +1100,60 @@ Map<String, int> _reminderCountsForMonth(
   return counts;
 }
 
-List<Recordatorio> _recordatoriosForDate(
-  List<Recordatorio> items,
-  DateTime date,
-) {
+List<Reminder> _remindersForDate(List<Reminder> items, DateTime date) {
   final normalized = _dateOnly(date);
   final rows = items
-      .where((item) => _recordatorioOccursOnDate(item, normalized))
+      .where((item) => _reminderOccursOnDate(item, normalized))
       .toList(growable: false);
   rows.sort((a, b) {
-    if (a.recurrente != b.recurrente) {
-      return a.recurrente ? 1 : -1;
+    if (a.recurring != b.recurring) {
+      return a.recurring ? 1 : -1;
     }
-    return a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase());
+    return a.name.toLowerCase().compareTo(b.name.toLowerCase());
   });
   return rows;
 }
 
-bool _recordatorioOccursOnDate(Recordatorio item, DateTime date) {
-  if (!item.activo) return false;
+bool _reminderOccursOnDate(Reminder item, DateTime date) {
+  if (!item.active) return false;
   final target = _dateOnly(date);
-  final baseDate = _dateOnly(item.fecha);
-  if (!item.recurrente || item.recurrencia == RecurrenceFrequency.ninguna) {
+  final baseDate = _dateOnly(item.date);
+  if (!item.recurring || item.recurrence == RecurrenceFrequency.none) {
     return DateUtils.isSameDay(baseDate, target);
   }
 
-  final start = _dateOnly(item.fechaInicioRecurrencia ?? item.fecha);
+  final start = _dateOnly(item.recurrenceStartDate ?? item.date);
   if (target.isBefore(start)) return false;
-  final end = item.fechaFin == null ? null : _dateOnly(item.fechaFin!);
+  final end = item.endDate == null ? null : _dateOnly(item.endDate!);
   if (end != null && target.isAfter(end)) return false;
 
-  switch (item.recurrencia) {
-    case RecurrenceFrequency.ninguna:
+  switch (item.recurrence) {
+    case RecurrenceFrequency.none:
       return DateUtils.isSameDay(baseDate, target);
-    case RecurrenceFrequency.cadaDia:
+    case RecurrenceFrequency.everyDay:
       return true;
-    case RecurrenceFrequency.diasDeLaSemana:
-      return item.diasSemana.contains(target.weekday);
-    case RecurrenceFrequency.finDeSemana:
+    case RecurrenceFrequency.weekdays:
+      return item.daysWeek.contains(target.weekday);
+    case RecurrenceFrequency.weekend:
       return target.weekday == DateTime.saturday ||
           target.weekday == DateTime.sunday;
-    case RecurrenceFrequency.cadaSemana:
+    case RecurrenceFrequency.everyWeek:
       return _matchesWeeklyInterval(target, start, 1);
-    case RecurrenceFrequency.cadaDosSemanas:
+    case RecurrenceFrequency.everyTwoWeeks:
       return _matchesWeeklyInterval(target, start, 2);
-    case RecurrenceFrequency.cadaCuatroSemanas:
+    case RecurrenceFrequency.everyFourWeeks:
       return _matchesWeeklyInterval(target, start, 4);
-    case RecurrenceFrequency.cadaMes:
+    case RecurrenceFrequency.everyMonth:
       return _matchesMonthlyInterval(target, start, 1);
-    case RecurrenceFrequency.cadaDosMeses:
+    case RecurrenceFrequency.everyTwoMonths:
       return _matchesMonthlyInterval(target, start, 2);
-    case RecurrenceFrequency.cadaTresMeses:
+    case RecurrenceFrequency.everyThreeMonths:
       return _matchesMonthlyInterval(target, start, 3);
-    case RecurrenceFrequency.cadaCuatroMeses:
+    case RecurrenceFrequency.everyFourMonths:
       return _matchesMonthlyInterval(target, start, 4);
-    case RecurrenceFrequency.cadaSeisMeses:
+    case RecurrenceFrequency.everySixMonths:
       return _matchesMonthlyInterval(target, start, 6);
-    case RecurrenceFrequency.cadaAnio:
+    case RecurrenceFrequency.everyYear:
       return _matchesYearlyInterval(target, start);
   }
 }
@@ -1177,4 +1189,156 @@ String _reminderDateKey(DateTime value) =>
 String _capitalizeFirst(String value) {
   if (value.isEmpty) return value;
   return '${value[0].toUpperCase()}${value.substring(1)}';
+}
+
+/// Pro: every overdue invoice shows up here automatically, most late first.
+class _AutomaticOverdueReminders extends ConsumerWidget {
+  const _AutomaticOverdueReminders();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final invoices = ref.watch(invoicesControllerProvider).value ?? const [];
+    final customers = {
+      for (final c in ref.watch(customersControllerProvider).value ?? const [])
+        c.id: c,
+    };
+    final today = DateUtils.dateOnly(DateTime.now());
+    final overdue =
+        invoices
+            .where(
+              (d) =>
+                  !d.isVoid && d.isOverdueOn(today) && d.balanceTotal > 0.005,
+            )
+            .toList()
+          ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
+
+    return SectionCard(
+      title: 'Automatic reminders',
+      titleIcon: Icons.notifications_active_outlined,
+      child: overdue.isEmpty
+          ? Row(
+              children: [
+                Icon(
+                  Icons.check_circle_outline_rounded,
+                  color: AppColors.success,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'No overdue invoices. New ones will appear here automatically.',
+                    style: TextStyle(color: AppColors.textSecondary),
+                  ),
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '${overdue.length} overdue ${overdue.length == 1 ? 'invoice' : 'invoices'} · ${formatMoney(overdue.fold<double>(0, (sum, d) => sum + d.balanceTotal))} to collect',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                for (final (i, doc) in overdue.take(8).indexed)
+                  AppStaggered(
+                    index: i,
+                    step: const Duration(milliseconds: 45),
+                    child: _OverdueRow(
+                      number: doc.number,
+                      customer:
+                          customers[doc.customerId]?.displayName ?? 'Customer',
+                      daysLate: doc.daysOverdueOn(today),
+                      balance: doc.balanceTotal,
+                      onOpen: () => context.go(
+                        Uri(
+                          path: RoutePaths.invoices,
+                          queryParameters: {'q': doc.number},
+                        ).toString(),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+    );
+  }
+}
+
+class _OverdueRow extends StatelessWidget {
+  const _OverdueRow({
+    required this.number,
+    required this.customer,
+    required this.daysLate,
+    required this.balance,
+    required this.onOpen,
+  });
+
+  final String number;
+  final String customer;
+  final int daysLate;
+  final double balance;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final urgent = daysLate > 30;
+    return AppPressable(
+      onTap: onOpen,
+      lift: 1,
+      hoverScale: 1.005,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.schedule_rounded,
+              size: 20,
+              color: urgent ? AppColors.error : AppColors.tileOrange,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$number · $customer',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  Text(
+                    '$daysLate ${daysLate == 1 ? 'day' : 'days'} late',
+                    style: TextStyle(
+                      color: urgent ? AppColors.error : AppColors.textSecondary,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              formatMoney(balance),
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+          ],
+        ),
+      ),
+    );
+  }
 }

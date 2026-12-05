@@ -1,105 +1,119 @@
 import 'dart:async';
 
-import 'package:cotimax/core/constants/app_colors.dart';
-import 'package:cotimax/core/localization/app_localization.dart';
-import 'package:cotimax/features/configuracion/application/configuracion_controller.dart';
-import 'package:cotimax/features/usuarios/application/usuarios_controller.dart';
-import 'package:cotimax/features/workspace/application/workspace_controller.dart';
-import 'package:cotimax/shared/enums/app_enums.dart';
-import 'package:cotimax/shared/models/domain_models.dart';
-import 'package:cotimax/shared/widgets/cotimax_widgets.dart';
+import 'package:invoicevelo/core/constants/app_colors.dart';
+import 'package:invoicevelo/core/localization/app_localization.dart';
+import 'package:invoicevelo/features/settings/application/settings_controller.dart';
+import 'package:invoicevelo/features/users/application/users_controller.dart';
+import 'package:invoicevelo/features/workspace/application/workspace_controller.dart';
+import 'package:invoicevelo/shared/enums/app_enums.dart';
+import 'package:invoicevelo/shared/models/domain_models.dart';
+import 'package:invoicevelo/shared/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:invoicevelo/features/billing/application/subscription_controller.dart';
+import 'package:invoicevelo/features/billing/presentation/upgrade_widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class UsuariosPage extends ConsumerWidget {
-  UsuariosPage({super.key});
+class UsersPage extends ConsumerWidget {
+  UsersPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final usuarios = ref.watch(usuariosControllerProvider);
-    final usuarioActual = ref.watch(usuarioActualControllerProvider).value;
+    final users = ref.watch(usersControllerProvider);
+    final currentUser = ref.watch(currentUserControllerProvider).value;
     final invitation = ref.watch(companyInvitationCodeProvider);
 
     return ListView(
       children: [
         PageHeader(
-          title: 'Usuarios',
-          subtitle: 'Administracion de usuarios, roles y empresas asignadas.',
+          title: 'Users',
+          subtitle: 'Manage users, roles and company access.',
         ),
         SizedBox(height: 12),
-        if (usuarioActual?.rol != UserRole.admin)
+        if (currentUser?.role != UserRole.admin)
           SectionCard(
-            title: tr('Invitaciones de equipo', 'Team invitations'),
-            child: Text(
-              tr(
-                'Solo los administradores pueden invitar miembros.',
-                'Only administrators can invite members.',
-              ),
-            ),
+            title: 'Team invitations',
+            child: Text('Only administrators can invite members.'),
           )
         else
-          invitation.when(
-            loading: () => SizedBox.shrink(),
-            error: (_, __) => SectionCard(
-              title: tr('Invitaciones de equipo', 'Team invitations'),
-              child: Text(
-                tr(
-                  'No se pudo generar el código de invitación.',
-                  'Could not generate the invitation code.',
-                ),
-              ),
-            ),
-            data: (code) => SectionCard(
-              title: tr('Invitaciones de equipo', 'Team invitations'),
-              child: Row(
-                children: [
-                  Icon(Icons.key_outlined),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      code.codigo,
-                      style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.8,
-                      ),
+          // One lock for the whole team area (code + email invite).
+          ProGate(
+            feature: ProFeature.team,
+            compact: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                invitation.when(
+                  loading: () => SizedBox.shrink(),
+                  error: (_, __) => SectionCard(
+                    title: 'Team invitations',
+                    child: Text('Could not generate the invitation code.'),
+                  ),
+                  data: (code) => SectionCard(
+                    title: 'Team invitations',
+                    child: Row(
+                      children: [
+                        Icon(Icons.key_outlined),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            code.code,
+                            style: TextStyle(
+                              color: AppColors.textPrimary,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            await Clipboard.setData(
+                              ClipboardData(text: code.code),
+                            );
+                            if (!context.mounted) return;
+                            ToastHelper.showSuccess(
+                              context,
+                              'Invitation code copied.',
+                            );
+                          },
+                          icon: Icon(Icons.copy_rounded, size: 16),
+                          label: Text('Copy'),
+                        ),
+                      ],
                     ),
                   ),
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      await Clipboard.setData(ClipboardData(text: code.codigo));
-                      if (!context.mounted) return;
-                      ToastHelper.showSuccess(
-                        context,
-                        tr(
-                          'Código de invitación copiado.',
-                          'Invitation code copied.',
-                        ),
-                      );
-                    },
-                    icon: Icon(Icons.copy_rounded, size: 16),
-                    label: Text(tr('Copiar', 'Copy')),
-                  ),
-                ],
-              ),
+                ),
+                SizedBox(height: 12),
+                InviteMemberByEmailCard(enabled: true),
+              ],
             ),
           ),
+        if (currentUser?.role != UserRole.admin) ...[
+          SizedBox(height: 12),
+          ProGate(
+            feature: ProFeature.team,
+            compact: true,
+            child: InviteMemberByEmailCard(enabled: false),
+          ),
+        ],
+        SizedBox(height: 8),
+        Text(
+          'Pro includes you plus ${PlanLimits.proTeamInvites} teammate — your teammate uses Pro too.',
+          style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+        ),
         SizedBox(height: 12),
-        InviteMemberByEmailCard(enabled: usuarioActual?.rol == UserRole.admin),
-        SizedBox(height: 12),
-        usuarios.when(
+        users.when(
           loading: LoadingSkeleton.new,
           error: (_, __) => ErrorStateWidget(
-            message: 'No se pudieron cargar usuarios.',
-            onRetry: () => ref.invalidate(usuariosControllerProvider),
+            message: 'Could not load users.',
+            onRetry: () => ref.invalidate(usersControllerProvider),
           ),
-          data: (rows) => CotimaxDataTable(
+          data: (rows) => AppDataTable(
             columns: [
-              DataColumn(label: Text(trText('Nombre'))),
-              DataColumn(label: Text(trText('Correo'))),
-              DataColumn(label: Text(trText('Rol'))),
+              DataColumn(label: Text(trText('Name'))),
+              DataColumn(label: Text(trText('Email'))),
+              DataColumn(label: Text(trText('Role'))),
               DataColumn(label: Text(trText('Principal'))),
             ],
             rows: rows
@@ -107,18 +121,18 @@ class UsuariosPage extends ConsumerWidget {
                   (u) => DataRow(
                     cells: [
                       DataCell(
-                        Text(u.nombre.trim().isNotEmpty ? u.nombre : u.correo),
+                        Text(u.name.trim().isNotEmpty ? u.name : u.email),
                       ),
-                      DataCell(Text(u.correo)),
+                      DataCell(Text(u.email)),
                       DataCell(
                         _MemberRoleCell(
                           member: u,
                           canEdit:
-                              (usuarioActual?.rol == UserRole.admin) &&
-                              !u.esPrincipal,
+                              (currentUser?.role == UserRole.admin) &&
+                              !u.isPrimary,
                         ),
                       ),
-                      DataCell(Text(trText(u.esPrincipal ? 'Si' : 'No'))),
+                      DataCell(Text(trText(u.isPrimary ? 'Yes' : 'No'))),
                     ],
                   ),
                 )
@@ -148,16 +162,16 @@ class _MemberRoleCellState extends ConsumerState<_MemberRoleCell> {
     setState(() => _saving = true);
     try {
       await ref
-          .read(usuariosRepositoryProvider)
+          .read(usersRepositoryProvider)
           .updateMemberRole(userId: widget.member.id, role: role);
-      ref.invalidate(usuariosControllerProvider);
+      ref.invalidate(usersControllerProvider);
       if (!mounted) return;
-      ToastHelper.showSuccess(context, trText('Rol actualizado.'));
+      ToastHelper.showSuccess(context, trText('Role updated.'));
     } catch (error) {
       if (!mounted) return;
       ToastHelper.showError(
         context,
-        buildActionErrorMessage(error, 'No se pudo actualizar el rol.'),
+        buildActionErrorMessage(error, 'Could not update the role.'),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -167,12 +181,12 @@ class _MemberRoleCellState extends ConsumerState<_MemberRoleCell> {
   @override
   Widget build(BuildContext context) {
     if (!widget.canEdit) {
-      return Text(userRoleLabel(widget.member.rol));
+      return Text(userRoleLabel(widget.member.role));
     }
 
     return DropdownButtonHideUnderline(
       child: DropdownButton<UserRole>(
-        value: widget.member.rol,
+        value: widget.member.role,
         onChanged: _saving
             ? null
             : (value) => value == null ? null : unawaited(_setRole(value)),
@@ -226,19 +240,13 @@ class _InviteMemberByEmailCardState
       if (!mounted) return;
       setState(() => _candidate = user);
       if (user == null) {
-        ToastHelper.show(
-          context,
-          tr(
-            'No encontramos un usuario con ese correo.',
-            'No user found for that email.',
-          ),
-        );
+        ToastHelper.show(context, 'No user found for that email.');
       }
     } catch (error) {
       if (!mounted) return;
       ToastHelper.showError(
         context,
-        buildActionErrorMessage(error, 'No se pudo buscar el usuario.'),
+        buildActionErrorMessage(error, 'Could not look up the user.'),
       );
     } finally {
       if (mounted) setState(() => _searching = false);
@@ -254,17 +262,14 @@ class _InviteMemberByEmailCardState
       if (!mounted) return;
       ToastHelper.showSuccess(
         context,
-        tr(
-          'Invitación enviada. Le aparecerá al usuario en la campana.',
-          'Invite sent. The user will see it in the bell.',
-        ),
+        'Invite sent. The user will see it in the bell.',
       );
       ref.invalidate(pendingTeamInvitesProvider);
     } catch (error) {
       if (!mounted) return;
       ToastHelper.showError(
         context,
-        buildActionErrorMessage(error, 'No se pudo enviar la invitación.'),
+        buildActionErrorMessage(error, 'Could not send the invitation.'),
       );
     } finally {
       if (mounted) setState(() => _inviting = false);
@@ -274,15 +279,12 @@ class _InviteMemberByEmailCardState
   @override
   Widget build(BuildContext context) {
     return SectionCard(
-      title: tr('Invitar miembro por correo', 'Invite member by email'),
+      title: 'Invite member by email',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            tr(
-              'Busca por correo y envía una invitación. El invitado la verá en la campana.',
-              'Search by email and send an invite. The recipient will see it in the bell.',
-            ),
+            'Search by email and send an invite. The recipient will see it in the bell.',
             style: TextStyle(
               color: AppColors.textSecondary,
               fontWeight: FontWeight.w500,
@@ -290,22 +292,19 @@ class _InviteMemberByEmailCardState
             ),
           ),
           SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _emailController,
-                  enabled: widget.enabled && !_inviting && !_searching,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: InputDecoration(
-                    labelText: trText('Correo'),
-                    hintText: 'usuario@correo.com',
-                  ),
-                  onSubmitted: (_) => unawaited(_search()),
+          LayoutBuilder(
+            builder: (context, box) {
+              final field = TextField(
+                controller: _emailController,
+                enabled: widget.enabled && !_inviting && !_searching,
+                keyboardType: TextInputType.emailAddress,
+                decoration: InputDecoration(
+                  labelText: trText('Email'),
+                  hintText: 'you@company.com',
                 ),
-              ),
-              SizedBox(width: 10),
-              OutlinedButton.icon(
+                onSubmitted: (_) => unawaited(_search()),
+              );
+              final search = OutlinedButton.icon(
                 onPressed: widget.enabled && !_searching && !_inviting
                     ? () => unawaited(_search())
                     : null,
@@ -316,10 +315,9 @@ class _InviteMemberByEmailCardState
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : Icon(Icons.search_rounded, size: 16),
-                label: Text(trText('Buscar')),
-              ),
-              SizedBox(width: 10),
-              FilledButton.icon(
+                label: Text(trText('Search')),
+              );
+              final invite = FilledButton.icon(
                 onPressed: widget.enabled && !_inviting && !_searching
                     ? () => unawaited(_invite())
                     : null,
@@ -333,9 +331,34 @@ class _InviteMemberByEmailCardState
                         ),
                       )
                     : Icon(Icons.send_rounded, size: 16),
-                label: Text(trText('Invitar')),
-              ),
-            ],
+                label: Text(trText('Invite')),
+              );
+              if (box.maxWidth >= 520) {
+                return Row(
+                  children: [
+                    Expanded(child: field),
+                    SizedBox(width: 10),
+                    search,
+                    SizedBox(width: 10),
+                    invite,
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  field,
+                  SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: SizedBox(height: 46, child: search)),
+                      SizedBox(width: 10),
+                      Expanded(child: SizedBox(height: 46, child: invite)),
+                    ],
+                  ),
+                ],
+              );
+            },
           ),
           if (!widget.enabled) ...[
             SizedBox(height: 10),
@@ -345,10 +368,7 @@ class _InviteMemberByEmailCardState
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    tr(
-                      'Disponible solo para administradores de la empresa.',
-                      'Only available to company administrators.',
-                    ),
+                    'Only available to company administrators.',
                     style: TextStyle(
                       color: AppColors.textSecondary,
                       fontWeight: FontWeight.w500,
@@ -377,9 +397,9 @@ class _InviteMemberByEmailCardState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _candidate!.nombre.trim().isEmpty
-                              ? _candidate!.correo
-                              : _candidate!.nombre,
+                          _candidate!.name.trim().isEmpty
+                              ? _candidate!.email
+                              : _candidate!.name,
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             color: AppColors.textPrimary,
@@ -387,7 +407,7 @@ class _InviteMemberByEmailCardState
                         ),
                         SizedBox(height: 2),
                         Text(
-                          _candidate!.correo,
+                          _candidate!.email,
                           style: TextStyle(
                             color: AppColors.textSecondary,
                             fontWeight: FontWeight.w500,

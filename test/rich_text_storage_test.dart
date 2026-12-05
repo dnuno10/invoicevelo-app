@@ -1,10 +1,10 @@
 import 'dart:convert';
 
-import 'package:cotimax/shared/utils/rich_text_storage.dart';
-import 'package:cotimax/shared/widgets/cotimax_rich_text_editor.dart';
+import 'package:invoicevelo/shared/utils/rich_text_storage.dart';
+import 'package:invoicevelo/shared/widgets/app_rich_text_editor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// El motor de PDF usa la versión pura; debe ser idéntica a la de Quill.
+/// The PDF engine uses the pure version; it must match Quill's.
 void main() {
   final samples = <String, String>{
     'vacío': '',

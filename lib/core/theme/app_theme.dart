@@ -1,11 +1,11 @@
-import 'package:cotimax/core/constants/app_colors.dart';
-import 'package:cotimax/core/constants/app_spacing.dart';
+import 'package:invoicevelo/core/constants/app_colors.dart';
+import 'package:invoicevelo/core/constants/app_spacing.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Muse-inspired theme: Inter (SF-like) typography, near-white surfaces,
-/// pill-shaped buttons, borderless filled inputs and large soft radii.
+/// Figtree typography, white surfaces, black primary buttons, white inputs
+/// with a hairline border and large card radii.
 class AppTheme {
   static ThemeData light() =>
       _buildTheme(AppColors.lightPalette, Brightness.light);
@@ -19,7 +19,7 @@ class AppTheme {
     Color? color,
     double? height,
     double? letterSpacing,
-  }) => GoogleFonts.inter(
+  }) => GoogleFonts.figtree(
     fontSize: fontSize,
     fontWeight: fontWeight,
     color: color,
@@ -29,34 +29,36 @@ class AppTheme {
 
   static ThemeData _buildTheme(AppColorPalette p, Brightness brightness) {
     final isDark = brightness == Brightness.dark;
-    final stadium = WidgetStatePropertyAll<OutlinedBorder>(StadiumBorder());
+    final stadium = WidgetStatePropertyAll<OutlinedBorder>(
+      RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    );
     // Flat UI: no elevation shadows anywhere.
     final floatingShadowColor = Colors.transparent;
     final hairline = BorderSide(color: p.border);
     const motion = Duration(milliseconds: 260);
 
-    final textTheme = GoogleFonts.interTextTheme(
+    final textTheme = GoogleFonts.figtreeTextTheme(
       isDark ? ThemeData.dark().textTheme : ThemeData.light().textTheme,
     ).apply(bodyColor: p.textPrimary, displayColor: p.textPrimary);
 
     final baseText = textTheme.copyWith(
       displaySmall: _font(
         fontSize: 40,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w500,
         color: p.textPrimary,
         height: 1.05,
         letterSpacing: -0.8,
       ),
       headlineLarge: _font(
         fontSize: 36,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w500,
         color: p.textPrimary,
         height: 1.05,
         letterSpacing: -0.7,
       ),
       headlineMedium: _font(
         fontSize: 28,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w500,
         color: p.textPrimary,
         height: 1.1,
         letterSpacing: -0.5,
@@ -112,15 +114,17 @@ class AppTheme {
     );
 
     final buttonText = WidgetStatePropertyAll(
-      _font(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: -0.1),
+      _font(fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: -0.1),
     );
     final buttonPadding = WidgetStatePropertyAll(
-      EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      EdgeInsets.symmetric(horizontal: 22, vertical: 14),
     );
 
     final inputBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppSpacing.radius),
-      borderSide: BorderSide(color: p.border),
+      borderSide: BorderSide(
+        color: isDark ? p.border : const Color(0xFFDADADA),
+      ),
     );
 
     return ThemeData(
@@ -134,10 +138,13 @@ class AppTheme {
       splashFactory: InkRipple.splashFactory,
       splashColor: p.textPrimary.withValues(alpha: 0.04),
       highlightColor: Colors.transparent,
-      hoverColor: p.hover,
+      // Translucent so hover darkens any background (white rows, selected
+      // blue tiles) instead of painting them gray. On white it matches
+      // p.hover.
+      hoverColor: p.textPrimary.withValues(alpha: 0.04),
       focusColor: p.primary.withValues(alpha: 0.10),
       dividerColor: p.border,
-      fontFamily: GoogleFonts.inter().fontFamily,
+      fontFamily: GoogleFonts.figtree().fontFamily,
       pageTransitionsTheme: PageTransitionsTheme(
         builders: {
           TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
@@ -168,10 +175,10 @@ class AppTheme {
           color: p.textPrimary,
         ),
       ),
-      // Inputs: soft gray fill + hairline, like the call-card inner panels.
+      // Inputs: white with a hairline border; black border on focus.
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: p.muted,
+        fillColor: p.container,
         hoverColor: Colors.transparent,
         hintStyle: _font(
           color: p.textMuted,
@@ -200,10 +207,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppSpacing.radius),
-          borderSide: BorderSide(
-            color: p.primary.withValues(alpha: 0.6),
-            width: 1.4,
-          ),
+          borderSide: BorderSide(color: p.ink, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppSpacing.radius),
@@ -215,11 +219,11 @@ class AppTheme {
         ),
       ),
       textSelectionTheme: TextSelectionThemeData(
-        cursorColor: p.primary,
+        cursorColor: p.ink,
         selectionColor: p.primary.withValues(alpha: 0.18),
         selectionHandleColor: p.primary,
       ),
-      // Primary CTA: solid blue pill (Muse "Generate").
+      // Primary CTA: solid black, rounded rectangle.
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ButtonStyle(
           animationDuration: motion,
@@ -227,41 +231,38 @@ class AppTheme {
           shadowColor: WidgetStatePropertyAll(Colors.transparent),
           backgroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.disabled)) {
-              return p.primary.withValues(alpha: 0.40);
+              return p.ink.withValues(alpha: 0.30);
             }
             if (states.contains(WidgetState.hovered)) {
               return Color.alphaBlend(
-                Colors.black.withValues(alpha: 0.05),
-                p.primary,
+                (isDark ? Colors.black : Colors.white).withValues(alpha: 0.12),
+                p.ink,
               );
             }
-            return p.primary;
+            return p.ink;
           }),
-          foregroundColor: WidgetStatePropertyAll(Colors.white),
-          iconColor: WidgetStatePropertyAll(Colors.white),
+          foregroundColor: WidgetStatePropertyAll(p.onInk),
+          iconColor: WidgetStatePropertyAll(p.onInk),
           padding: buttonPadding,
-          minimumSize: WidgetStatePropertyAll(Size(0, 44)),
+          minimumSize: WidgetStatePropertyAll(Size(0, 48)),
           shape: stadium,
           textStyle: buttonText,
           overlayColor: WidgetStatePropertyAll(Colors.transparent),
         ),
       ),
-      // Secondary: soft gray pill, no border (Muse "Edit").
+      // Secondary: white with a black outline.
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: ButtonStyle(
           animationDuration: motion,
-          side: WidgetStatePropertyAll(BorderSide.none),
-          backgroundColor: WidgetStateProperty.resolveWith((states) {
+          side: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.disabled)) {
-              return p.muted.withValues(alpha: 0.6);
+              return BorderSide(color: p.border, width: 1.5);
             }
-            if (states.contains(WidgetState.hovered)) {
-              return Color.alphaBlend(
-                p.textPrimary.withValues(alpha: 0.03),
-                p.muted,
-              );
-            }
-            return p.muted;
+            return BorderSide(color: p.ink, width: 1.5);
+          }),
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.hovered)) return p.hover;
+            return p.container;
           }),
           foregroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.disabled)) return p.textMuted;
@@ -272,7 +273,7 @@ class AppTheme {
           shape: stadium,
           textStyle: buttonText,
           padding: buttonPadding,
-          minimumSize: WidgetStatePropertyAll(Size(0, 44)),
+          minimumSize: WidgetStatePropertyAll(Size(0, 48)),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -295,23 +296,25 @@ class AppTheme {
           textStyle: buttonText,
         ),
       ),
-      // Filled: ink pill (dark play / send button).
+      // Filled: brand blue.
       filledButtonTheme: FilledButtonThemeData(
         style: ButtonStyle(
           animationDuration: motion,
           backgroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.disabled)) {
-              return p.ink.withValues(alpha: 0.35);
+              return p.primary.withValues(alpha: 0.35);
             }
-            return p.ink;
+            return p.primary;
           }),
-          foregroundColor: WidgetStatePropertyAll(p.onInk),
-          iconColor: WidgetStatePropertyAll(p.onInk),
+          foregroundColor: WidgetStatePropertyAll(Colors.white),
+          iconColor: WidgetStatePropertyAll(Colors.white),
           shape: stadium,
           padding: buttonPadding,
-          minimumSize: WidgetStatePropertyAll(Size(0, 44)),
+          minimumSize: WidgetStatePropertyAll(Size(0, 48)),
           textStyle: buttonText,
-          overlayColor: WidgetStatePropertyAll(p.onInk.withValues(alpha: 0.08)),
+          overlayColor: WidgetStatePropertyAll(
+            Colors.white.withValues(alpha: 0.08),
+          ),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
@@ -346,13 +349,13 @@ class AppTheme {
         shape: CircleBorder(),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: p.muted,
-        selectedColor: p.ink,
-        secondarySelectedColor: p.ink,
+        backgroundColor: p.container,
+        selectedColor: p.primary,
+        secondarySelectedColor: p.primary,
         disabledColor: p.muted.withValues(alpha: 0.5),
-        checkmarkColor: p.onInk,
-        side: BorderSide.none,
-        shape: StadiumBorder(),
+        checkmarkColor: Colors.white,
+        side: hairline,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         labelStyle: _font(
           color: p.textPrimary,
@@ -360,7 +363,7 @@ class AppTheme {
           fontWeight: FontWeight.w500,
         ),
         secondaryLabelStyle: _font(
-          color: p.onInk,
+          color: Colors.white,
           fontSize: 13,
           fontWeight: FontWeight.w500,
         ),
@@ -433,7 +436,7 @@ class AppTheme {
           fontWeight: FontWeight.w500,
           fontSize: 14,
         ),
-        shape: StadiumBorder(),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       dataTableTheme: DataTableThemeData(
         headingTextStyle: _font(
@@ -492,8 +495,8 @@ class AppTheme {
         iconColor: p.textPrimary,
         textColor: p.textPrimary,
         tileColor: Colors.transparent,
-        selectedColor: p.textPrimary,
-        selectedTileColor: p.muted,
+        selectedColor: p.onInk,
+        selectedTileColor: p.ink,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         contentPadding: EdgeInsets.symmetric(horizontal: 14),
         titleTextStyle: _font(
@@ -513,13 +516,13 @@ class AppTheme {
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return p.primary;
+          if (states.contains(WidgetState.selected)) return AppColors.tileGreen;
           return Colors.transparent;
         }),
         checkColor: WidgetStatePropertyAll(Colors.white),
         side: WidgetStateBorderSide.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return BorderSide(color: p.primary, width: 1.5);
+            return BorderSide(color: AppColors.tileGreen, width: 1.5);
           }
           return BorderSide(color: p.textMuted, width: 1.5);
         }),
@@ -535,7 +538,7 @@ class AppTheme {
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStatePropertyAll(Colors.white),
         trackColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return p.success;
+          if (states.contains(WidgetState.selected)) return AppColors.tileGreen;
           return p.mutedStrong;
         }),
         trackOutlineColor: WidgetStatePropertyAll(Colors.transparent),

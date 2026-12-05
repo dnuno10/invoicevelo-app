@@ -1,251 +1,310 @@
-import 'package:cotimax/core/constants/app_colors.dart';
-import 'package:cotimax/core/localization/app_localization.dart';
-import 'package:cotimax/core/routing/route_paths.dart';
-import 'package:cotimax/features/gastos/application/gastos_controller.dart';
-import 'package:cotimax/features/materiales/application/materiales_controller.dart';
-import 'package:cotimax/features/proveedores/application/proveedores_controller.dart';
-import 'package:cotimax/shared/models/domain_models.dart';
-import 'package:cotimax/shared/widgets/cotimax_widgets.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:invoicevelo/core/constants/app_colors.dart';
+import 'package:invoicevelo/core/localization/app_localization.dart';
+import 'package:invoicevelo/core/routing/route_paths.dart';
+import 'package:invoicevelo/features/expenses/application/expenses_controller.dart';
+import 'package:invoicevelo/features/vendors/application/vendors_controller.dart';
+import 'package:invoicevelo/shared/enums/app_enums.dart';
+import 'package:invoicevelo/shared/models/domain_models.dart';
+import 'package:invoicevelo/shared/widgets/app_widgets.dart';
+import 'package:invoicevelo/shared/widgets/us_fields.dart';
 
-class ProveedoresPage extends ConsumerStatefulWidget {
-  ProveedoresPage({super.key});
+/// IRS threshold for Form 1099-NEC / 1099-MISC (payments made in 2026 and
+/// later; it was $600 before). Confirm the current figure with a CPA.
+const double form1099Threshold = 2000;
 
-  @override
-  ConsumerState<ProveedoresPage> createState() => _ProveedoresPageState();
+/// Card and third-party network payments are reported by the processor on
+/// Form 1099-K, so they do not count toward the 1099-NEC total.
+bool countsToward1099(PaymentMethod method) =>
+    method != PaymentMethod.card && method != PaymentMethod.paypal;
+
+/// Calendar-year total paid to each vendor that counts toward 1099-NEC.
+Map<String, double> vendor1099Totals(Iterable<Expense> expenses, int year) {
+  final totals = <String, double>{};
+  for (final e in expenses) {
+    if (e.vendorId.isEmpty || e.date.year != year) continue;
+    if (!countsToward1099(e.paymentMethod)) continue;
+    totals[e.vendorId] = (totals[e.vendorId] ?? 0) + e.amount;
+  }
+  return totals;
 }
 
-class _ProveedoresPageState extends ConsumerState<ProveedoresPage> {
+class VendorsPage extends ConsumerStatefulWidget {
+  const VendorsPage({super.key});
+
+  @override
+  ConsumerState<VendorsPage> createState() => _VendorsPageState();
+}
+
+class _VendorsPageState extends ConsumerState<VendorsPage> {
+  final _search = TextEditingController();
+  final Set<String> _selected = <String>{};
+  String _filter = 'active';
   bool _handledCreateRoute = false;
-  final Set<String> _selectedProveedorIds = <String>{};
-  String _estatusFilter = 'Todos';
-  String _origenFilter = 'Todos';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final proveedoresAsync = ref.watch(proveedoresControllerProvider);
-    final shouldCreate =
-        GoRouterState.of(context).uri.queryParameters['create'] == '1';
+    final vendorsAsync = ref.watch(vendorsControllerProvider);
+    final year = DateTime.now().year;
+    final expenses =
+        ref.watch(expensesControllerProvider).value ?? const <Expense>[];
+    final totals = vendor1099Totals(expenses, year);
+    final spend = <String, double>{};
+    for (final e in expenses) {
+      if (e.vendorId.isEmpty || e.date.year != year) continue;
+      spend[e.vendorId] = (spend[e.vendorId] ?? 0) + e.amount;
+    }
 
-    if (!shouldCreate) {
+    final uri = GoRouterState.of(context).uri;
+    if (uri.queryParameters['create'] != '1') {
       _handledCreateRoute = false;
     } else if (!_handledCreateRoute) {
       _handledCreateRoute = true;
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
-        _openForm(context, null);
-        if (mounted) {
-          context.go(RoutePaths.proveedores);
-        }
+        await openVendorForm(context);
+        if (mounted) context.go(RoutePaths.vendors);
       });
     }
 
     return ListView(
       children: [
         PageHeader(
-          title: 'Proveedores',
-          subtitle: '',
+          title: 'Vendors',
+          subtitle:
+              'Suppliers and contractors, W-9 details and 1099-NEC tracking.',
           actions: [
-            ...buildImportExportHeaderActions(
-              context,
-              entityLabel: 'proveedores',
-            ),
             ElevatedButton.icon(
-              onPressed: () => _openForm(context, null),
-              icon: Icon(Icons.add),
-              label: Text(trText('Nuevo proveedor')),
+              onPressed: () => openVendorForm(context),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('New vendor'),
             ),
           ],
         ),
-        SizedBox(height: 10),
+        const SizedBox(height: 10),
         FilterBar(
           children: [
-            Padding(
-              padding: EdgeInsets.only(top: 20),
-              child: SizedBox(
-                width: 320,
-                child: SearchField(
-                  hint: 'Buscar por nombre, empresa, RFC o correo',
-                  onChanged: (value) =>
-                      ref.read(proveedoresSearchProvider.notifier).state =
-                          value,
-                ),
+            SizedBox(
+              width: 320,
+              child: SearchField(
+                hint: 'Search by name, company or email',
+                controller: _search,
+                onChanged: (v) =>
+                    ref.read(vendorsSearchProvider.notifier).state = v,
               ),
             ),
             SizedBox(
               width: 220,
               child: SelectField<String>(
-                label: 'Estatus',
-                value: _estatusFilter,
-                options: ['Todos', 'Activos', 'Inactivos'],
-                onChanged: (value) =>
-                    setState(() => _estatusFilter = value ?? 'Todos'),
-              ),
-            ),
-            SizedBox(
-              width: 220,
-              child: SelectField<String>(
-                label: 'Origen',
-                value: _origenFilter,
-                options: ['Todos', 'Con empresa', 'Sin empresa'],
-                onChanged: (value) =>
-                    setState(() => _origenFilter = value ?? 'Todos'),
+                label: 'Show',
+                value: _filter,
+                options: const [
+                  'all',
+                  'active',
+                  'inactive',
+                  '1099',
+                  'missingW9',
+                ],
+                labelOf: (v) => switch (v) {
+                  'active' => 'Active',
+                  'inactive' => 'Inactive',
+                  '1099' => '1099 eligible',
+                  'missingW9' => 'Missing W-9',
+                  _ => 'All vendors',
+                },
+                onChanged: (v) => setState(() => _filter = v ?? 'all'),
               ),
             ),
           ],
         ),
-        SizedBox(height: 10),
-        proveedoresAsync.when(
-          loading: () => LoadingStateWidget(message: 'Cargando proveedores...'),
-          error: (_, __) => ErrorStateWidget(
-            message: 'No fue posible cargar proveedores.',
-            onRetry: () => ref.invalidate(proveedoresControllerProvider),
+        const SizedBox(height: 10),
+        vendorsAsync.when(
+          loading: () => LoadingStateWidget(message: 'Loading vendors...'),
+          error: (e, _) => ErrorStateWidget(
+            message: buildActionErrorMessage(e, 'Could not load vendors.'),
+            onRetry: () => ref.invalidate(vendorsControllerProvider),
           ),
-          data: (proveedoresAll) {
-            if (proveedoresAll.isEmpty) {
+          data: (all) {
+            if (all.isEmpty && _search.text.trim().isEmpty) {
               return EmptyStateWidget(
-                title: 'Todavía no hay proveedores',
-                subtitle: 'Registra tu primer proveedor para comenzar.',
+                title: 'No vendors yet',
+                subtitle: 'Add the suppliers and contractors you pay.',
                 action: ElevatedButton.icon(
-                  onPressed: () => _openForm(context, null),
-                  icon: Icon(Icons.add),
-                  label: Text(trText('Nuevo proveedor')),
+                  onPressed: () => openVendorForm(context),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('New vendor'),
                 ),
               );
             }
-
-            final proveedores = proveedoresAll
-                .where(
-                  (item) => _matchesContactFilters(
-                    item.activo,
-                    item.empresa,
-                    _estatusFilter,
-                    _origenFilter,
-                  ),
-                )
-                .toList();
-            final allSelected =
-                _selectedProveedorIds.length == proveedores.length;
-            final partiallySelected =
-                _selectedProveedorIds.isNotEmpty && !allSelected;
-
-            return CotimaxDataTable(
-              toolbar: _selectedProveedorIds.isEmpty
+            final items = all.where((v) {
+              switch (_filter) {
+                case 'active':
+                  return v.active;
+                case 'inactive':
+                  return !v.active;
+                case '1099':
+                  return v.is1099Eligible;
+                case 'missingW9':
+                  return v.is1099Eligible && !v.w9OnFile;
+                default:
+                  return true;
+              }
+            }).toList();
+            _selected.removeWhere((id) => !items.any((v) => v.id == id));
+            return AppDataTable(
+              emptyTitle: 'No vendors match these filters.',
+              emptySubtitle: 'Clear the search or change the filter.',
+              toolbar: _selected.isEmpty
                   ? null
                   : TableSelectionToolbar(
-                      count: _selectedProveedorIds.length,
-                      entityLabel: 'proveedor',
-                      onEdit: _selectedProveedorIds.length == 1
-                          ? () {
-                              final proveedor = proveedores.firstWhere(
-                                (item) =>
-                                    item.id == _selectedProveedorIds.first,
-                              );
-                              _openForm(context, proveedor);
-                            }
-                          : null,
-                      onDelete: _deleteSelectedProveedores,
-                      onClear: () =>
-                          setState(() => _selectedProveedorIds.clear()),
+                      count: _selected.length,
+                      entityLabel: 'vendor',
+                      onClear: () => setState(_selected.clear),
+                      onDelete: _deleteSelected,
                     ),
               columns: [
                 DataColumn(
                   label: Checkbox(
-                    value: allSelected
-                        ? true
-                        : partiallySelected
-                        ? null
-                        : false,
-                    tristate: true,
-                    onChanged: (value) {
-                      setState(() {
-                        if (value ?? false) {
-                          _selectedProveedorIds
-                            ..clear()
-                            ..addAll(proveedores.map((item) => item.id));
-                        } else {
-                          _selectedProveedorIds.clear();
-                        }
-                      });
-                    },
+                    value:
+                        items.isNotEmpty &&
+                        items.every((v) => _selected.contains(v.id)),
+                    onChanged: (c) => setState(() {
+                      if (c == true) {
+                        _selected.addAll(items.map((v) => v.id));
+                      } else {
+                        _selected.clear();
+                      }
+                    }),
                   ),
                 ),
-                DataColumn(label: Text(trText('Nombre'))),
-                DataColumn(label: Text(trText('Empresa'))),
-                DataColumn(label: Text(trText('RFC'))),
-                DataColumn(label: Text(trText('Contacto'))),
-                DataColumn(label: Text(trText('Teléfono'))),
-                DataColumn(label: Text(trText('Correo'))),
-                DataColumn(label: Text(trText('Estatus'))),
-                DataColumn(label: Text(trText('Actualizado'))),
-                DataColumn(label: Text(trText('Acciones'))),
+                const DataColumn(label: Text('Vendor')),
+                const DataColumn(label: Text('Email / phone')),
+                const DataColumn(label: Text('Tax classification')),
+                const DataColumn(label: Text('TIN')),
+                const DataColumn(label: Text('W-9')),
+                DataColumn(label: Text('Paid $year'), numeric: true),
+                const DataColumn(label: Text('Actions')),
               ],
-              rows: proveedores
-                  .map(
-                    (proveedor) => DataRow(
-                      selected: _selectedProveedorIds.contains(proveedor.id),
-                      cells: [
-                        DataCell(
-                          Checkbox(
-                            value: _selectedProveedorIds.contains(proveedor.id),
-                            onChanged: (value) {
-                              setState(() {
-                                if (value ?? false) {
-                                  _selectedProveedorIds.add(proveedor.id);
-                                } else {
-                                  _selectedProveedorIds.remove(proveedor.id);
-                                }
-                              });
-                            },
-                          ),
+              rows: [
+                for (final v in items)
+                  DataRow(
+                    onSelectChanged: (_) => openVendorForm(context, v),
+                    cells: [
+                      DataCell(
+                        Checkbox(
+                          value: _selected.contains(v.id),
+                          onChanged: (c) => setState(() {
+                            if (c == true) {
+                              _selected.add(v.id);
+                            } else {
+                              _selected.remove(v.id);
+                            }
+                          }),
                         ),
-                        DataCell(Text(proveedor.nombre)),
-                        DataCell(Text(proveedor.empresa)),
-                        DataCell(Text(proveedor.rfc)),
-                        DataCell(Text(proveedor.contacto)),
-                        DataCell(Text(proveedor.telefono)),
-                        DataCell(Text(proveedor.correo)),
-                        DataCell(
-                          Text(
-                            trText(proveedor.activo ? 'Activo' : 'Inactivo'),
-                          ),
-                        ),
-                        DataCell(
-                          Text(
-                            '${proveedor.updatedAt.day}/${proveedor.updatedAt.month}/${proveedor.updatedAt.year}',
-                          ),
-                        ),
-                        DataCell(
-                          RowActionMenu(
-                            onSelected: (action) =>
-                                _onRowAction(context, proveedor, action),
-                            actions: [
-                              PopupMenuItem(
-                                value: 'edit',
-                                child: Text(trText('Editar')),
+                      ),
+                      DataCell(
+                        Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              v.displayName,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: v.active ? null : AppColors.textMuted,
                               ),
-                              PopupMenuItem(
-                                value: 'toggle',
-                                child: Text(
-                                  trText(
-                                    proveedor.activo ? 'Desactivar' : 'Activar',
-                                  ),
+                            ),
+                            if (v.is1099Eligible)
+                              Text(
+                                '1099-NEC',
+                                style: TextStyle(
+                                  color: AppColors.primary,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              PopupMenuItem(
-                                value: 'delete',
-                                child: Text(trText('Eliminar')),
-                              ),
-                            ],
-                          ),
+                          ],
                         ),
-                      ],
-                    ),
-                  )
-                  .toList(),
+                      ),
+                      DataCell(
+                        Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(v.email),
+                            if (v.phone.isNotEmpty)
+                              Text(
+                                v.phone,
+                                style: TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 12,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      DataCell(Text(v.entityType.label)),
+                      DataCell(
+                        Text(v.taxId.isEmpty ? '—' : '•••-••-${v.taxId}'),
+                      ),
+                      DataCell(
+                        v.w9OnFile
+                            ? Icon(
+                                Icons.check_circle_rounded,
+                                color: AppColors.success,
+                                size: 18,
+                              )
+                            : v.is1099Eligible
+                            ? Text(
+                                'Request',
+                                style: TextStyle(
+                                  color: AppColors.warning,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              )
+                            : const Text('—'),
+                      ),
+                      DataCell(
+                        _PaidCell(
+                          total: spend[v.id] ?? 0,
+                          reportable: v.is1099Eligible ? totals[v.id] ?? 0 : 0,
+                        ),
+                      ),
+                      DataCell(
+                        PopupMenuButton<String>(
+                          icon: const Icon(Icons.more_horiz_rounded),
+                          onSelected: (a) => _onAction(v, a),
+                          itemBuilder: (_) => [
+                            const PopupMenuItem(
+                              value: 'edit',
+                              child: Text('Edit'),
+                            ),
+                            PopupMenuItem(
+                              value: 'toggle',
+                              child: Text(v.active ? 'Deactivate' : 'Activate'),
+                            ),
+                            const PopupMenuDivider(),
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: Text(
+                                'Delete',
+                                style: TextStyle(color: AppColors.error),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
             );
           },
         ),
@@ -253,612 +312,392 @@ class _ProveedoresPageState extends ConsumerState<ProveedoresPage> {
     );
   }
 
-  void _openForm(BuildContext context, Proveedor? proveedor) {
-    showCotimaxDialog<void>(
-      context: context,
-      builder: (_) => ModalBase(
-        title: proveedor == null ? 'Nuevo proveedor' : 'Editar proveedor',
-        child: _ProveedorForm(proveedor: proveedor),
-      ),
-    );
-  }
-
-  Future<void> _toggleProveedor(Proveedor proveedor) async {
-    try {
-      await ref.read(proveedoresRepositoryProvider).toggle(proveedor.id);
-      ref.invalidate(proveedoresControllerProvider);
-      if (!mounted) return;
-      ToastHelper.showSuccess(
-        context,
-        proveedor.activo ? 'Proveedor desactivado.' : 'Proveedor activado.',
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ToastHelper.showError(
-        context,
-        buildActionErrorMessage(error, 'No se pudo actualizar el proveedor.'),
-      );
-    }
-  }
-
-  Future<void> _deleteProveedor(Proveedor proveedor) async {
-    final confirmed = await showDeleteConfirmation(
-      context,
-      entityLabel: 'proveedor',
-      dependencyEntityType: 'proveedor',
-      dependencyIds: [proveedor.id],
-      onConfirmAsync: () async {
-        try {
-          await ref.read(proveedoresRepositoryProvider).delete(proveedor.id);
-          ref.invalidate(proveedoresControllerProvider);
-          ref.invalidate(gastosControllerProvider);
-          ref.invalidate(materialesControllerProvider);
-          if (!mounted) return;
-          ToastHelper.showSuccess(context, 'Proveedor eliminado.');
-        } catch (error) {
-          if (!mounted) rethrow;
-          ToastHelper.showError(
-            context,
-            buildActionErrorMessage(error, 'No se pudo eliminar el proveedor.'),
-          );
-          rethrow;
-        }
-      },
-    );
-    if (!confirmed) return;
-  }
-
-  Future<void> _deleteSelectedProveedores() async {
-    final count = _selectedProveedorIds.length;
-    if (count == 0) return;
-
-    final confirmed = await showDeleteConfirmation(
-      context,
-      entityLabel: count == 1 ? 'proveedor' : 'proveedores seleccionados',
-      title: count == 1 ? 'Eliminar proveedor' : 'Eliminar proveedores',
-      message: count == 1
-          ? '¿Estás seguro que quieres eliminar este proveedor?'
-          : '¿Estás seguro que quieres eliminar los $count proveedores seleccionados?',
-      dependencyEntityType: 'proveedor',
-      dependencyIds: _selectedProveedorIds.toList(),
-      onConfirmAsync: () async {
-        try {
-          final ids = _selectedProveedorIds.toList();
-          for (final id in ids) {
-            await ref.read(proveedoresRepositoryProvider).delete(id);
-          }
-          ref.invalidate(proveedoresControllerProvider);
-          ref.invalidate(gastosControllerProvider);
-          ref.invalidate(materialesControllerProvider);
-          if (!mounted) return;
-          setState(() => _selectedProveedorIds.clear());
-          ToastHelper.showSuccess(
-            context,
-            count == 1
-                ? 'Proveedor eliminado.'
-                : '$count proveedores eliminados correctamente.',
-          );
-        } catch (error) {
-          if (!mounted) rethrow;
-          ToastHelper.showError(
-            context,
-            buildActionErrorMessage(
-              error,
-              'No se pudieron eliminar los proveedores.',
-            ),
-          );
-          rethrow;
-        }
-      },
-    );
-    if (!confirmed) return;
-  }
-
-  void _onRowAction(BuildContext context, Proveedor proveedor, String action) {
+  Future<void> _onAction(Vendor v, String action) async {
     switch (action) {
       case 'edit':
-        _openForm(context, proveedor);
-        return;
+        await openVendorForm(context, v);
       case 'toggle':
-        _toggleProveedor(proveedor);
-        return;
+        try {
+          await ref.read(vendorsRepositoryProvider).toggle(v.id);
+          ref.invalidate(vendorsControllerProvider);
+          if (mounted) {
+            ToastHelper.showSuccess(
+              context,
+              v.active ? 'Vendor deactivated.' : 'Vendor activated.',
+            );
+          }
+        } catch (e) {
+          if (mounted) {
+            ToastHelper.showError(
+              context,
+              buildActionErrorMessage(e, 'Could not update the vendor.'),
+            );
+          }
+        }
       case 'delete':
-        _deleteProveedor(proveedor);
-        return;
+        await showDeleteConfirmation(
+          context,
+          entityLabel: 'vendor',
+          message: 'Delete ${v.displayName}? This cannot be undone.',
+          dependencyEntityType: 'vendor',
+          dependencyIds: [v.id],
+          onConfirmAsync: () async {
+            await ref.read(vendorsRepositoryProvider).delete(v.id);
+            ref.invalidate(vendorsControllerProvider);
+            ref.invalidate(vendorsCatalogControllerProvider);
+          },
+        );
     }
+  }
+
+  Future<void> _deleteSelected() async {
+    final ids = _selected.toList();
+    await showDeleteConfirmation(
+      context,
+      entityLabel: 'vendors',
+      message: 'Delete the ${ids.length} selected vendors?',
+      dependencyEntityType: 'vendor',
+      dependencyIds: ids,
+      onConfirmAsync: () async {
+        final repo = ref.read(vendorsRepositoryProvider);
+        for (final id in ids) {
+          await repo.delete(id);
+        }
+        ref.invalidate(vendorsControllerProvider);
+        ref.invalidate(vendorsCatalogControllerProvider);
+        if (mounted) setState(_selected.clear);
+      },
+    );
   }
 }
 
-class _ProveedorForm extends ConsumerStatefulWidget {
-  _ProveedorForm({this.proveedor});
+class _PaidCell extends StatelessWidget {
+  const _PaidCell({required this.total, required this.reportable});
 
-  final Proveedor? proveedor;
+  final double total;
+  final double reportable;
 
   @override
-  ConsumerState<_ProveedorForm> createState() => _ProveedorFormState();
+  Widget build(BuildContext context) {
+    final over = reportable >= form1099Threshold;
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(formatMoney(total)),
+        if (over)
+          Text(
+            '1099 required',
+            style: TextStyle(
+              color: AppColors.warning,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+      ],
+    );
+  }
 }
 
-class _ProveedorFormState extends ConsumerState<_ProveedorForm> {
-  late final ScrollController _scrollController;
-  late final TextEditingController _empresaController;
-  late final TextEditingController _numeroController;
-  late final TextEditingController _rfcController;
-  late final TextEditingController _sitioWebController;
-  late final TextEditingController _telefonoController;
-  late final TextEditingController _routingController;
-  late final TextEditingController _nombresController;
-  late final TextEditingController _apellidosController;
-  late final TextEditingController _correoController;
-  late final TextEditingController _telefonoContactoController;
-  bool _isSaving = false;
-  bool _ivaValido = false;
-  bool _exentoImpuestos = false;
-  bool _activo = true;
-  bool _numeroAutofilled = false;
+/// Create or edit a vendor.
+Future<void> openVendorForm(BuildContext context, [Vendor? vendor]) {
+  return showAppDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => ModalBase(
+      title: vendor == null ? 'New vendor' : 'Edit ${vendor.displayName}',
+      child: _VendorForm(vendor: vendor),
+    ),
+  );
+}
+
+class _VendorForm extends ConsumerStatefulWidget {
+  const _VendorForm({this.vendor});
+
+  final Vendor? vendor;
+
+  @override
+  ConsumerState<_VendorForm> createState() => _VendorFormState();
+}
+
+class _VendorFormState extends ConsumerState<_VendorForm> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _company;
+  late final TextEditingController _name;
+  late final TextEditingController _email;
+  late final TextEditingController _phone;
+  late final TextEditingController _tinLast4;
+  late final TextEditingController _notes;
+  late final AddressControllers _address;
+  late VendorEntityType _entity;
+  late bool _is1099;
+  late bool _w9;
+  late bool _active;
+  bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    _scrollController = ScrollController();
-    final proveedor = widget.proveedor;
-    final contactParts = proveedor?.contacto.trim().split(RegExp(r'\s+')) ?? [];
-    _empresaController = seededTextController(proveedor?.empresa);
-    _numeroController = seededTextController(proveedor?.numero);
-    _rfcController = seededTextController(proveedor?.rfc);
-    _sitioWebController = seededTextController();
-    _telefonoController = seededTextController(proveedor?.telefono ?? '');
-    _routingController = seededTextController();
-    _nombresController = seededTextController(
-      contactParts.isEmpty ? '' : contactParts.first,
-    );
-    _apellidosController = seededTextController(
-      contactParts.length > 1 ? contactParts.skip(1).join(' ') : '',
-    );
-    _correoController = seededTextController(proveedor?.correo);
-    _telefonoContactoController = seededTextController(
-      proveedor?.telefono ?? '',
-    );
-    _activo = proveedor?.activo ?? true;
+    final v = widget.vendor;
+    _company = TextEditingController(text: v?.company ?? '');
+    _name = TextEditingController(text: v?.name ?? '');
+    _email = TextEditingController(text: v?.email ?? '');
+    _phone = TextEditingController(text: v?.phone ?? '');
+    _tinLast4 = TextEditingController(text: v?.taxId ?? '');
+    _notes = TextEditingController(text: v?.notes ?? '');
+    _address = AddressControllers(v?.mailingAddress ?? const PostalAddress());
+    _entity = v?.entityType ?? VendorEntityType.soleProprietor;
+    _is1099 = v?.is1099Eligible ?? false;
+    _w9 = v?.w9OnFile ?? false;
+    _active = v?.active ?? true;
   }
 
   @override
   void dispose() {
-    _scrollController.dispose();
-    _empresaController.dispose();
-    _numeroController.dispose();
-    _rfcController.dispose();
-    _sitioWebController.dispose();
-    _telefonoController.dispose();
-    _routingController.dispose();
-    _nombresController.dispose();
-    _apellidosController.dispose();
-    _correoController.dispose();
-    _telefonoContactoController.dispose();
+    for (final c in [_company, _name, _email, _phone, _tinLast4, _notes]) {
+      c.dispose();
+    }
+    _address.dispose();
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final proveedoresExistentes =
-        ref.watch(proveedoresCatalogControllerProvider).value ??
-        const <Proveedor>[];
-    final numeroSugerido = nextSequentialValue(
-      proveedoresExistentes
-          .where((item) => item.id != widget.proveedor?.id)
-          .map((item) => item.numero),
-    );
-
-    if (!_numeroAutofilled && _numeroController.text.trim().isEmpty) {
-      assignControllerText(_numeroController, numeroSugerido);
-      _numeroAutofilled = true;
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: CotimaxTabTrack(
-            children: const [
-              _ProviderTabButton(label: 'Crear', selected: true),
-            ],
-          ),
-        ),
-        SizedBox(height: 16),
-        Expanded(
-          child: FocusTraversalGroup(
-            policy: WidgetOrderTraversalPolicy(),
-            child: Scrollbar(
-              controller: _scrollController,
-              child: SingleChildScrollView(
-                controller: _scrollController,
-                child: _buildCreateTab(numeroSugerido),
-              ),
-            ),
-          ),
-        ),
-        SizedBox(height: 12),
-        Align(
-          alignment: Alignment.centerRight,
-          child: Wrap(
-            spacing: 10,
-            children: [
-              OutlinedButton(
-                onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
-                child: Text(trText('Cancelar')),
-              ),
-              ElevatedButton.icon(
-                onPressed: _isSaving ? null : _save,
-                icon: _isSaving
-                    ? SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(
-                        widget.proveedor == null
-                            ? Icons.add_rounded
-                            : Icons.save_rounded,
-                      ),
-                label: Text(
-                  widget.proveedor == null
-                      ? 'Crear proveedor'
-                      : 'Guardar proveedor',
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildCreateTab(String numeroSugerido) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 980;
-        final left = _ProviderSection(
-          title: 'Detalles de la empresa',
-          icon: FontAwesomeIcons.building.data,
-          headerBackgroundColor: AppColors.background,
-          child: Column(
-            children: [
-              _ProviderFieldRow(
-                label: 'Nombre de la empresa',
-                controller: _empresaController,
-              ),
-              _ProviderFieldRow(
-                label: 'Número de proveedor (automático)',
-                controller: _numeroController,
-                hintText: tr(
-                  'Se asignará automáticamente: $numeroSugerido',
-                  'It will be assigned automatically: $numeroSugerido',
-                ),
-                helperText:
-                    'Si lo dejas vacío, se asigna el consecutivo $numeroSugerido.',
-              ),
-              _ProviderFieldRow(label: 'CIF/NIF', controller: _rfcController),
-              _ProviderFieldRow(
-                label: 'Sitio web',
-                controller: _sitioWebController,
-              ),
-              _ProviderFieldRow(
-                label: 'Teléfono',
-                controller: _telefonoController,
-              ),
-              _ProviderFieldRow(
-                label: 'Id. de enrutamiento',
-                controller: _routingController,
-              ),
-              _ProviderSwitchRow(
-                label: 'Número de IVA válido',
-                value: _ivaValido,
-                onChanged: (value) => setState(() => _ivaValido = value),
-              ),
-              _ProviderSwitchRow(
-                label: 'Exento de impuestos',
-                value: _exentoImpuestos,
-                onChanged: (value) => setState(() => _exentoImpuestos = value),
-              ),
-              _ProviderSwitchRow(
-                label: 'Proveedor activo',
-                value: _activo,
-                onChanged: (value) => setState(() => _activo = value),
-              ),
-            ],
-          ),
-        );
-
-        final right = Column(
-          children: [
-            _ProviderSection(
-              title: 'Contactos',
-              icon: FontAwesomeIcons.addressBook.data,
-              headerBackgroundColor: AppColors.background,
-              child: Column(
-                children: [
-                  _ProviderFieldRow(
-                    label: 'Nombres',
-                    controller: _nombresController,
-                  ),
-                  _ProviderFieldRow(
-                    label: 'Apellidos',
-                    controller: _apellidosController,
-                  ),
-                  _ProviderFieldRow(
-                    label: 'Correo electrónico',
-                    controller: _correoController,
-                  ),
-                  _ProviderFieldRow(
-                    label: 'Teléfono',
-                    controller: _telefonoContactoController,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        );
-
-        if (wide) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: left),
-              SizedBox(width: 10),
-              Expanded(child: right),
-            ],
-          );
-        }
-
-        return Column(children: [left, SizedBox(height: 10), right]);
-      },
-    );
-  }
-
   Future<void> _save() async {
-    if (_isSaving) return;
+    if (!_formKey.currentState!.validate()) {
+      ToastHelper.showWarning(context, 'Check the highlighted fields.');
+      return;
+    }
+    if (_company.text.trim().isEmpty && _name.text.trim().isEmpty) {
+      ToastHelper.showWarning(context, 'Enter a business or contact name.');
+      return;
+    }
+    setState(() => _saving = true);
+    final v = widget.vendor;
     final now = DateTime.now();
-    final nombres = _nombresController.text.trim();
-    if (nombres.isEmpty) {
-      ToastHelper.showWarning(context, 'Ingresa los nombres del contacto.');
-      return;
-    }
-
-    final proveedoresExistentes =
-        ref.read(proveedoresCatalogControllerProvider).value ??
-        const <Proveedor>[];
-    final numeroIngresado = _numeroController.text.trim();
-    final numeroDefinitivo = numeroIngresado.isNotEmpty
-        ? numeroIngresado
-        : nextSequentialValue(
-            proveedoresExistentes
-                .where((item) => item.id != widget.proveedor?.id)
-                .map((item) => item.numero),
-          );
-    final numeroDuplicado = proveedoresExistentes.any(
-      (item) =>
-          item.id != widget.proveedor?.id &&
-          item.numero.trim().isNotEmpty &&
-          sequenceValuesMatch(item.numero, numeroDefinitivo),
-    );
-    if (numeroDuplicado) {
-      ToastHelper.showWarning(context, 'El número de proveedor ya existe.');
-      return;
-    }
-
-    final nombreContacto = [
-      nombres,
-      _apellidosController.text.trim(),
-    ].where((part) => part.isNotEmpty).join(' ');
-
-    final proveedor = Proveedor(
-      id: widget.proveedor?.id ?? 'prov-${now.microsecondsSinceEpoch}',
-      numero: numeroDefinitivo,
-      idNumber: widget.proveedor?.idNumber ?? '',
-      nombre: nombreContacto,
-      empresa: _empresaController.text.trim(),
-      rfc: _rfcController.text.trim(),
-      contacto: nombreContacto,
-      telefono: _telefonoController.text.trim(),
-      correo: _correoController.text.trim(),
-      direccion: widget.proveedor?.direccion ?? '',
-      notas: '',
-      activo: _activo,
-      createdAt: widget.proveedor?.createdAt ?? now,
-      updatedAt: now,
-    );
-
-    setState(() => _isSaving = true);
+    final address = _address.value;
     try {
-      await ref.read(proveedoresRepositoryProvider).upsert(proveedor);
-      ref.invalidate(proveedoresControllerProvider);
+      await ref
+          .read(vendorsRepositoryProvider)
+          .upsert(
+            Vendor(
+              id: v?.id ?? '',
+              number: v?.number ?? '',
+              idNumber: v?.idNumber ?? '',
+              name: _name.text.trim(),
+              company: _company.text.trim(),
+              // Only the last 4 digits are ever stored.
+              taxId: maskTin(_tinLast4.text),
+              contact: _name.text.trim(),
+              phone: _phone.text.trim(),
+              email: _email.text.trim(),
+              address: address.singleLine,
+              mailingAddress: address,
+              entityType: _entity,
+              is1099Eligible: _is1099,
+              w9OnFile: _w9,
+              notes: _notes.text.trim(),
+              active: _active,
+              createdAt: v?.createdAt ?? now,
+              updatedAt: now,
+            ),
+          );
+      ref.invalidate(vendorsControllerProvider);
+      ref.invalidate(vendorsCatalogControllerProvider);
       if (!mounted) return;
+      Navigator.of(context).pop();
       ToastHelper.showSuccess(
         context,
-        widget.proveedor == null
-            ? 'Proveedor creado correctamente.'
-            : 'Proveedor actualizado correctamente.',
+        v == null ? 'Vendor created.' : 'Vendor updated.',
       );
-      Navigator.of(context).pop();
-    } catch (error) {
-      if (!mounted) return;
-      ToastHelper.showError(
-        context,
-        buildActionErrorMessage(error, 'No se pudo guardar el proveedor.'),
-      );
-    } finally {
+    } catch (e) {
       if (mounted) {
-        setState(() => _isSaving = false);
+        ToastHelper.showError(
+          context,
+          buildActionErrorMessage(e, 'Could not save the vendor.'),
+        );
       }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
-}
-
-class _ProviderTabButton extends StatelessWidget {
-  const _ProviderTabButton({required this.label, required this.selected});
-
-  final String label;
-  final bool selected;
 
   @override
   Widget build(BuildContext context) {
-    return CotimaxTabPill(label: label, selected: selected);
-  }
-}
-
-class _ProviderSection extends StatelessWidget {
-  _ProviderSection({
-    required this.title,
-    required this.icon,
-    required this.child,
-    this.headerBackgroundColor,
-  });
-
-  final String title;
-  final IconData icon;
-  final Widget child;
-  final Color? headerBackgroundColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+    final contact = FormBlock(
+      title: 'Contact',
+      icon: Icons.storefront_outlined,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FormFieldWrapper(
+            label: 'Business name (as shown on W-9)',
+            child: TextFormField(controller: _company),
+          ),
+          const SizedBox(height: 10),
+          FormFieldWrapper(
+            label: 'Contact name',
+            child: TextFormField(controller: _name),
+          ),
+          const SizedBox(height: 10),
+          FormFieldWrapper(
+            label: 'Email',
+            child: TextFormField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: validateEmail,
+            ),
+          ),
+          const SizedBox(height: 10),
+          FormFieldWrapper(
+            label: 'Phone',
+            child: TextFormField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              inputFormatters: const [UsPhoneInputFormatter()],
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: validateUsPhone,
+              decoration: const InputDecoration(hintText: '(512) 555-0100'),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SwitchRow(
+            label: 'Active',
+            value: _active,
+            onChanged: (v) => setState(() => _active = v),
+          ),
+        ],
       ),
+    );
+
+    final address = FormBlock(
+      title: 'Mailing address',
+      subtitle: 'Where Form 1099 copies are mailed.',
+      icon: Icons.markunread_mailbox_outlined,
+      child: UsAddressFields(controllers: _address),
+    );
+
+    final tax = FormBlock(
+      title: 'W-9 & 1099',
+      icon: Icons.assignment_outlined,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FormFieldWrapper(
+            label: 'Federal tax classification',
+            child: DropdownButtonFormField<VendorEntityType>(
+              initialValue: _entity,
+              isExpanded: true,
+              items: [
+                for (final e in VendorEntityType.values)
+                  DropdownMenuItem(value: e, child: Text(e.label)),
+              ],
+              onChanged: (v) => setState(() {
+                _entity = v ?? _entity;
+                _is1099 = _entity.usually1099;
+              }),
+            ),
+          ),
+          const SizedBox(height: 10),
+          FormFieldWrapper(
+            label: 'TIN — last 4 digits only',
+            child: TextFormField(
+              controller: _tinLast4,
+              keyboardType: TextInputType.number,
+              maxLength: 4,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: (v) {
+                final d = (v ?? '').trim();
+                if (d.isEmpty) return null;
+                return RegExp(r'^\d{4}$').hasMatch(d)
+                    ? null
+                    : 'Enter exactly 4 digits.';
+              },
+              decoration: const InputDecoration(
+                hintText: '1234',
+                prefixText: '•••-••-',
+                counterText: '',
+              ),
+            ),
+          ),
+          Text(
+            'For security, InvoiceVelo never stores a full SSN or EIN. Keep the signed W-9 in a secure place.',
+            style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+          SwitchRow(
+            label: 'Signed W-9 on file',
+            value: _w9,
+            onChanged: (v) => setState(() => _w9 = v),
+          ),
+          SwitchRow(
+            label: 'Eligible for 1099-NEC',
+            helper:
+                'Unincorporated service providers paid ${formatMoney(form1099Threshold, decimalDigits: 0)}+ a year (ACH, check, cash). Card and PayPal payments are excluded.',
+            value: _is1099,
+            onChanged: (v) => setState(() => _is1099 = v),
+          ),
+          const SizedBox(height: 10),
+          FormFieldWrapper(
+            label: 'Internal notes',
+            child: TextFormField(controller: _notes, maxLines: 3),
+          ),
+        ],
+      ),
+    );
+
+    return Form(
+      key: _formKey,
       child: Column(
         children: [
-          Container(
-            decoration: BoxDecoration(
-              color: headerBackgroundColor,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
-            ),
-            padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      Icon(icon, size: 14, color: AppColors.textPrimary),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          trText(title),
-                          style: TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(height: 1, color: AppColors.border),
-          Padding(padding: EdgeInsets.all(16), child: child),
-        ],
-      ),
-    );
-  }
-}
-
-class _ProviderFieldRow extends StatelessWidget {
-  _ProviderFieldRow({
-    required this.label,
-    required this.controller,
-    this.hintText,
-    this.helperText,
-  });
-
-  final String label;
-  final TextEditingController controller;
-  final String? hintText;
-  final String? helperText;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 165,
-            child: Text(
-              trText(label),
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
           Expanded(
-            child: TextFormField(
-              controller: controller,
-              textInputAction: TextInputAction.next,
-              onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
-              decoration: InputDecoration(
-                hintText: hintText == null ? null : trText(hintText!),
-                helperText: helperText == null ? null : trText(helperText!),
+            child: SingleChildScrollView(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  if (constraints.maxWidth < 980) {
+                    return Column(
+                      children: [
+                        contact,
+                        const SizedBox(height: 12),
+                        address,
+                        const SizedBox(height: 12),
+                        tax,
+                      ],
+                    );
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: contact),
+                      const SizedBox(width: 12),
+                      Expanded(child: address),
+                      const SizedBox(width: 12),
+                      Expanded(child: tax),
+                    ],
+                  );
+                },
               ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          FormFooterActions(
+            cancel: OutlinedButton(
+              onPressed: _saving ? null : () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            primary: ElevatedButton.icon(
+              onPressed: _saving ? null : _save,
+              icon: _saving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.save_rounded),
+              label: const Text('Save vendor'),
             ),
           ),
         ],
       ),
     );
   }
-}
-
-class _ProviderSwitchRow extends StatelessWidget {
-  _ProviderSwitchRow({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String label;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: 4),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 165,
-            child: Text(
-              trText(label),
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          CotimaxSwitch(value: value, onChanged: onChanged),
-        ],
-      ),
-    );
-  }
-}
-
-bool _matchesContactFilters(
-  bool activo,
-  String empresa,
-  String estatus,
-  String origen,
-) {
-  if (estatus == 'Activos' && !activo) return false;
-  if (estatus == 'Inactivos' && activo) return false;
-  final tieneEmpresa = empresa.trim().isNotEmpty;
-  if (origen == 'Con empresa' && !tieneEmpresa) return false;
-  if (origen == 'Sin empresa' && tieneEmpresa) return false;
-  return true;
 }

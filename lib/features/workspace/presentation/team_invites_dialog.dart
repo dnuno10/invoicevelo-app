@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:cotimax/core/constants/app_colors.dart';
-import 'package:cotimax/core/localization/app_localization.dart';
-import 'package:cotimax/features/configuracion/application/configuracion_controller.dart';
-import 'package:cotimax/features/workspace/application/workspace_controller.dart';
-import 'package:cotimax/shared/models/domain_models.dart';
-import 'package:cotimax/shared/widgets/cotimax_widgets.dart';
+import 'package:invoicevelo/core/constants/app_colors.dart';
+import 'package:invoicevelo/core/localization/app_localization.dart';
+import 'package:invoicevelo/features/settings/application/settings_controller.dart';
+import 'package:invoicevelo/features/workspace/application/workspace_controller.dart';
+import 'package:invoicevelo/shared/models/domain_models.dart';
+import 'package:invoicevelo/shared/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -33,20 +33,17 @@ class _TeamInvitesDialogState extends ConsumerState<TeamInvitesDialog> {
       ToastHelper.showSuccess(
         context,
         accept
-            ? tr(
-                'Invitación aceptada. Ya puedes usar la empresa: ${invite.empresaNombre}.',
-                'Invite accepted. You can now use: ${invite.empresaNombre}.',
-              )
-            : tr('Invitación rechazada.', 'Invite declined.'),
+            ? 'Invite accepted. You can now use: ${invite.companyName}.'
+            : 'Invite declined.',
       );
       ref.invalidate(pendingTeamInvitesProvider);
       ref.invalidate(workspaceStatusProvider);
-      ref.invalidate(empresasCatalogoControllerProvider);
+      ref.invalidate(companiesCatalogControllerProvider);
     } catch (error) {
       if (!mounted) return;
       ToastHelper.showError(
         context,
-        buildActionErrorMessage(error, 'No se pudo responder la invitación.'),
+        buildActionErrorMessage(error, 'Could not respond to the invitation.'),
       );
     } finally {
       if (mounted) {
@@ -60,7 +57,7 @@ class _TeamInvitesDialogState extends ConsumerState<TeamInvitesDialog> {
     final invitesAsync = ref.watch(pendingTeamInvitesProvider);
 
     return AlertDialog(
-      title: Text(trText('Notificaciones')),
+      title: Text(trText('Notifications')),
       content: SizedBox(
         width: 520,
         child: invitesAsync.when(
@@ -71,13 +68,7 @@ class _TeamInvitesDialogState extends ConsumerState<TeamInvitesDialog> {
           error: (error, _) => Padding(
             padding: EdgeInsets.all(12),
             child: Text(
-              buildActionErrorMessage(
-                error,
-                tr(
-                  'No se pudieron cargar notificaciones.',
-                  'Could not load notifications.',
-                ),
-              ),
+              buildActionErrorMessage(error, 'Could not load notifications.'),
               style: TextStyle(
                 color: AppColors.textSecondary,
                 fontWeight: FontWeight.w500,
@@ -97,10 +88,7 @@ class _TeamInvitesDialogState extends ConsumerState<TeamInvitesDialog> {
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        tr(
-                          'No tienes notificaciones por ahora.',
-                          'No notifications right now.',
-                        ),
+                        'No notifications right now.',
                         style: TextStyle(
                           color: AppColors.textSecondary,
                           fontWeight: FontWeight.w500,
@@ -123,17 +111,11 @@ class _TeamInvitesDialogState extends ConsumerState<TeamInvitesDialog> {
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      margin: EdgeInsets.only(top: 2),
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
+                    Padding(
+                      padding: EdgeInsets.only(top: 4),
                       child: Icon(
                         Icons.group_add_rounded,
-                        size: 18,
+                        size: 22,
                         color: AppColors.primary,
                       ),
                     ),
@@ -143,10 +125,7 @@ class _TeamInvitesDialogState extends ConsumerState<TeamInvitesDialog> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            tr(
-                              'Invitación a ${invite.empresaNombre}',
-                              'Invite to ${invite.empresaNombre}',
-                            ),
+                            'Invite to ${invite.companyName}',
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
                               color: AppColors.textPrimary,
@@ -154,10 +133,7 @@ class _TeamInvitesDialogState extends ConsumerState<TeamInvitesDialog> {
                           ),
                           SizedBox(height: 2),
                           Text(
-                            tr(
-                              'De ${invite.invitedByNombre}',
-                              'From ${invite.invitedByNombre}',
-                            ),
+                            'From ${invite.invitedByName}',
                             style: TextStyle(
                               fontWeight: FontWeight.w500,
                               color: AppColors.textSecondary,
@@ -182,7 +158,7 @@ class _TeamInvitesDialogState extends ConsumerState<TeamInvitesDialog> {
                                           strokeWidth: 2,
                                         ),
                                       )
-                                    : Text(trText('Rechazar')),
+                                    : Text(trText('Decline')),
                               ),
                               FilledButton(
                                 onPressed: busy
@@ -199,7 +175,7 @@ class _TeamInvitesDialogState extends ConsumerState<TeamInvitesDialog> {
                                           color: AppColors.white,
                                         ),
                                       )
-                                    : Text(trText('Aceptar')),
+                                    : Text(trText('OK')),
                               ),
                             ],
                           ),
@@ -216,7 +192,7 @@ class _TeamInvitesDialogState extends ConsumerState<TeamInvitesDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(trText('Cerrar')),
+          child: Text(trText('Close')),
         ),
       ],
     );

@@ -1,11 +1,11 @@
-import 'package:cotimax/core/constants/app_colors.dart';
-import 'package:cotimax/core/localization/app_localization.dart';
-import 'package:cotimax/core/routing/route_paths.dart';
-import 'package:cotimax/features/materiales/application/materiales_controller.dart';
-import 'package:cotimax/features/productos/application/productos_controller.dart';
-import 'package:cotimax/features/proveedores/application/proveedores_controller.dart';
-import 'package:cotimax/shared/models/domain_models.dart';
-import 'package:cotimax/shared/widgets/cotimax_widgets.dart';
+import 'package:invoicevelo/core/constants/app_colors.dart';
+import 'package:invoicevelo/core/localization/app_localization.dart';
+import 'package:invoicevelo/core/routing/route_paths.dart';
+import 'package:invoicevelo/features/materials/application/materials_controller.dart';
+import 'package:invoicevelo/features/products/application/products_controller.dart';
+import 'package:invoicevelo/features/vendors/application/vendors_controller.dart';
+import 'package:invoicevelo/shared/models/domain_models.dart';
+import 'package:invoicevelo/shared/widgets/app_widgets.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -21,81 +21,78 @@ class _LocalizedChoice {
 }
 
 const List<_LocalizedChoice> _materialTypeChoices = [
-  _LocalizedChoice(canonical: 'Materia prima', english: 'Raw material'),
-  _LocalizedChoice(canonical: 'Material base', english: 'Base material'),
+  _LocalizedChoice(canonical: 'Raw material', english: 'Raw material'),
+  _LocalizedChoice(canonical: 'Base material', english: 'Base material'),
   _LocalizedChoice(
-    canonical: 'Material auxiliar',
+    canonical: 'Auxiliary material',
     english: 'Auxiliary material',
   ),
-  _LocalizedChoice(canonical: 'Consumible', english: 'Consumable'),
-  _LocalizedChoice(canonical: 'Empaque', english: 'Packaging'),
-  _LocalizedChoice(canonical: 'Embalaje', english: 'Packing'),
-  _LocalizedChoice(canonical: 'Componente', english: 'Component'),
-  _LocalizedChoice(canonical: 'Refacción', english: 'Spare part'),
-  _LocalizedChoice(canonical: 'Insumo químico', english: 'Chemical input'),
-  _LocalizedChoice(canonical: 'Insumo textil', english: 'Textile input'),
-  _LocalizedChoice(canonical: 'Insumo eléctrico', english: 'Electrical input'),
-  _LocalizedChoice(
-    canonical: 'Insumo electrónico',
-    english: 'Electronic input',
-  ),
-  _LocalizedChoice(canonical: 'Insumo metálico', english: 'Metal input'),
-  _LocalizedChoice(canonical: 'Insumo plástico', english: 'Plastic input'),
-  _LocalizedChoice(canonical: 'Insumo de madera', english: 'Wood input'),
-  _LocalizedChoice(canonical: 'Insumo de vidrio', english: 'Glass input'),
-  _LocalizedChoice(canonical: 'Adhesivo', english: 'Adhesive'),
-  _LocalizedChoice(canonical: 'Pintura', english: 'Paint'),
-  _LocalizedChoice(canonical: 'Recubrimiento', english: 'Coating'),
-  _LocalizedChoice(canonical: 'Solvente', english: 'Solvent'),
-  _LocalizedChoice(canonical: 'Lubricante', english: 'Lubricant'),
-  _LocalizedChoice(canonical: 'Etiqueta', english: 'Label'),
-  _LocalizedChoice(canonical: 'Accesorio', english: 'Accessory'),
-  _LocalizedChoice(canonical: 'Herraje', english: 'Hardware'),
-  _LocalizedChoice(canonical: 'Tornillería', english: 'Fasteners'),
-  _LocalizedChoice(canonical: 'Cableado', english: 'Wiring'),
-  _LocalizedChoice(canonical: 'Aislante', english: 'Insulation'),
-  _LocalizedChoice(canonical: 'Otro', english: 'Other'),
+  _LocalizedChoice(canonical: 'Consumable', english: 'Consumable'),
+  _LocalizedChoice(canonical: 'Packaging', english: 'Packaging'),
+  _LocalizedChoice(canonical: 'Packing', english: 'Packing'),
+  _LocalizedChoice(canonical: 'Component', english: 'Component'),
+  _LocalizedChoice(canonical: 'Spare part', english: 'Spare part'),
+  _LocalizedChoice(canonical: 'Chemical input', english: 'Chemical input'),
+  _LocalizedChoice(canonical: 'Textile input', english: 'Textile input'),
+  _LocalizedChoice(canonical: 'Electrical input', english: 'Electrical input'),
+  _LocalizedChoice(canonical: 'Electronic input', english: 'Electronic input'),
+  _LocalizedChoice(canonical: 'Metal input', english: 'Metal input'),
+  _LocalizedChoice(canonical: 'Plastic input', english: 'Plastic input'),
+  _LocalizedChoice(canonical: 'Wood input', english: 'Wood input'),
+  _LocalizedChoice(canonical: 'Glass input', english: 'Glass input'),
+  _LocalizedChoice(canonical: 'Adhesive', english: 'Adhesive'),
+  _LocalizedChoice(canonical: 'Paint', english: 'Paint'),
+  _LocalizedChoice(canonical: 'Coating', english: 'Coating'),
+  _LocalizedChoice(canonical: 'Solvent', english: 'Solvent'),
+  _LocalizedChoice(canonical: 'Lubricant', english: 'Lubricant'),
+  _LocalizedChoice(canonical: 'Label', english: 'Label'),
+  _LocalizedChoice(canonical: 'Accessory', english: 'Accessory'),
+  _LocalizedChoice(canonical: 'Hardware', english: 'Hardware'),
+  _LocalizedChoice(canonical: 'Fasteners', english: 'Fasteners'),
+  _LocalizedChoice(canonical: 'Wiring', english: 'Wiring'),
+  _LocalizedChoice(canonical: 'Insulation', english: 'Insulation'),
+  _LocalizedChoice(canonical: 'Other', english: 'Other'),
 ];
 
 const List<_LocalizedChoice> _materialUnitChoices = [
-  _LocalizedChoice(canonical: 'pieza', english: 'piece'),
-  _LocalizedChoice(canonical: 'caja', english: 'box'),
-  _LocalizedChoice(canonical: 'paquete', english: 'package'),
-  _LocalizedChoice(canonical: 'bolsa', english: 'bag'),
-  _LocalizedChoice(canonical: 'rollo', english: 'roll'),
-  _LocalizedChoice(canonical: 'hoja', english: 'sheet'),
-  _LocalizedChoice(canonical: 'pliego', english: 'large sheet'),
-  _LocalizedChoice(canonical: 'juego', english: 'set'),
+  _LocalizedChoice(canonical: 'piece', english: 'piece'),
+  _LocalizedChoice(canonical: 'box', english: 'box'),
+  _LocalizedChoice(canonical: 'package', english: 'package'),
+  _LocalizedChoice(canonical: 'bag', english: 'bag'),
+  _LocalizedChoice(canonical: 'roll', english: 'roll'),
+  _LocalizedChoice(canonical: 'sheet', english: 'sheet'),
+  _LocalizedChoice(canonical: 'large sheet', english: 'large sheet'),
+  _LocalizedChoice(canonical: 'set', english: 'set'),
   _LocalizedChoice(canonical: 'kit', english: 'kit'),
-  _LocalizedChoice(canonical: 'par', english: 'pair'),
-  _LocalizedChoice(canonical: 'docena', english: 'dozen'),
-  _LocalizedChoice(canonical: 'ciento', english: 'hundred'),
-  _LocalizedChoice(canonical: 'millar', english: 'thousand'),
-  _LocalizedChoice(canonical: 'metro', english: 'meter'),
-  _LocalizedChoice(canonical: 'centímetro', english: 'centimeter'),
-  _LocalizedChoice(canonical: 'milímetro', english: 'millimeter'),
-  _LocalizedChoice(canonical: 'kilómetro', english: 'kilometer'),
-  _LocalizedChoice(canonical: 'metro cuadrado', english: 'square meter'),
-  _LocalizedChoice(canonical: 'metro cúbico', english: 'cubic meter'),
-  _LocalizedChoice(canonical: 'litro', english: 'liter'),
-  _LocalizedChoice(canonical: 'mililitro', english: 'milliliter'),
-  _LocalizedChoice(canonical: 'galón', english: 'gallon'),
-  _LocalizedChoice(canonical: 'kilogramo', english: 'kilogram'),
-  _LocalizedChoice(canonical: 'gramo', english: 'gram'),
-  _LocalizedChoice(canonical: 'miligramo', english: 'milligram'),
-  _LocalizedChoice(canonical: 'tonelada', english: 'ton'),
-  _LocalizedChoice(canonical: 'onza', english: 'ounce'),
-  _LocalizedChoice(canonical: 'libra', english: 'pound'),
-  _LocalizedChoice(canonical: 'yarda', english: 'yard'),
-  _LocalizedChoice(canonical: 'pie', english: 'foot'),
-  _LocalizedChoice(canonical: 'pulgada', english: 'inch'),
-  _LocalizedChoice(canonical: 'tambor', english: 'drum'),
-  _LocalizedChoice(canonical: 'tarima', english: 'pallet'),
-  _LocalizedChoice(canonical: 'contenedor', english: 'container'),
-  _LocalizedChoice(canonical: 'bote', english: 'can'),
-  _LocalizedChoice(canonical: 'frasco', english: 'jar'),
-  _LocalizedChoice(canonical: 'tubo', english: 'tube'),
-  _LocalizedChoice(canonical: 'Otra', english: 'Other'),
+  _LocalizedChoice(canonical: 'pair', english: 'pair'),
+  _LocalizedChoice(canonical: 'dozen', english: 'dozen'),
+  _LocalizedChoice(canonical: 'hundred', english: 'hundred'),
+  _LocalizedChoice(canonical: 'thousand', english: 'thousand'),
+  _LocalizedChoice(canonical: 'meter', english: 'meter'),
+  _LocalizedChoice(canonical: 'centimeter', english: 'centimeter'),
+  _LocalizedChoice(canonical: 'millimeter', english: 'millimeter'),
+  _LocalizedChoice(canonical: 'kilometer', english: 'kilometer'),
+  _LocalizedChoice(canonical: 'square meter', english: 'square meter'),
+  _LocalizedChoice(canonical: 'cubic meter', english: 'cubic meter'),
+  _LocalizedChoice(canonical: 'liter', english: 'liter'),
+  _LocalizedChoice(canonical: 'milliliter', english: 'milliliter'),
+  _LocalizedChoice(canonical: 'gallon', english: 'gallon'),
+  _LocalizedChoice(canonical: 'kilogram', english: 'kilogram'),
+  _LocalizedChoice(canonical: 'gram', english: 'gram'),
+  _LocalizedChoice(canonical: 'milligram', english: 'milligram'),
+  _LocalizedChoice(canonical: 'ton', english: 'ton'),
+  _LocalizedChoice(canonical: 'ounce', english: 'ounce'),
+  _LocalizedChoice(canonical: 'pound', english: 'pound'),
+  _LocalizedChoice(canonical: 'yard', english: 'yard'),
+  _LocalizedChoice(canonical: 'foot', english: 'foot'),
+  _LocalizedChoice(canonical: 'inch', english: 'inch'),
+  _LocalizedChoice(canonical: 'drum', english: 'drum'),
+  _LocalizedChoice(canonical: 'pallet', english: 'pallet'),
+  _LocalizedChoice(canonical: 'container', english: 'container'),
+  _LocalizedChoice(canonical: 'can', english: 'can'),
+  _LocalizedChoice(canonical: 'jar', english: 'jar'),
+  _LocalizedChoice(canonical: 'tube', english: 'tube'),
+  _LocalizedChoice(canonical: 'Other', english: 'Other'),
 ];
 
 bool _matchesLocalizedChoice(String raw, _LocalizedChoice choice) {
@@ -114,22 +111,22 @@ String? _matchLocalizedChoice(String? raw, List<_LocalizedChoice> choices) {
   return null;
 }
 
-class MaterialesPage extends ConsumerStatefulWidget {
-  MaterialesPage({super.key});
+class MaterialsPage extends ConsumerStatefulWidget {
+  MaterialsPage({super.key});
 
   @override
-  ConsumerState<MaterialesPage> createState() => _MaterialesPageState();
+  ConsumerState<MaterialsPage> createState() => _MaterialsPageState();
 }
 
-class _MaterialesPageState extends ConsumerState<MaterialesPage> {
+class _MaterialsPageState extends ConsumerState<MaterialsPage> {
   bool _handledCreateRoute = false;
   final Set<String> _selectedMaterialIds = <String>{};
-  String _tipoFilter = 'Todos';
-  String _activoFilter = 'Todos';
+  String _typeFilter = 'All';
+  String _activeFilter = 'All';
 
   @override
   Widget build(BuildContext context) {
-    final materialesAsync = ref.watch(materialesControllerProvider);
+    final materialsAsync = ref.watch(materialsControllerProvider);
     final shouldCreate =
         GoRouterState.of(context).uri.queryParameters['create'] == '1';
 
@@ -141,7 +138,7 @@ class _MaterialesPageState extends ConsumerState<MaterialesPage> {
         if (!mounted) return;
         await _openForm(context, null);
         if (mounted) {
-          context.go(RoutePaths.materiales);
+          context.go(RoutePaths.materials);
         }
       });
     }
@@ -149,17 +146,17 @@ class _MaterialesPageState extends ConsumerState<MaterialesPage> {
     return ListView(
       children: [
         PageHeader(
-          title: 'Materiales',
+          title: 'Materials',
           subtitle: '',
           actions: [
             ...buildImportExportHeaderActions(
               context,
-              entityLabel: 'materiales',
+              entityLabel: 'materials',
             ),
             ElevatedButton.icon(
               onPressed: () => _openForm(context, null),
               icon: Icon(Icons.add),
-              label: Text(trText('Nuevo material')),
+              label: Text(trText('New material')),
             ),
           ],
         ),
@@ -171,104 +168,103 @@ class _MaterialesPageState extends ConsumerState<MaterialesPage> {
               child: SizedBox(
                 width: 320,
                 child: SearchField(
-                  hint: 'Buscar por nombre, SKU o proveedor',
+                  hint: 'Search by name, SKU or vendor',
                   onChanged: (value) =>
-                      ref.read(materialesSearchProvider.notifier).state = value,
+                      ref.read(materialsSearchProvider.notifier).state = value,
                 ),
               ),
             ),
             SizedBox(
               width: 220,
               child: SelectField<String>(
-                label: 'Tipo',
-                value: _tipoFilter,
+                label: 'Type',
+                value: _typeFilter,
                 options: [
-                  'Todos',
+                  'All',
                   ..._materialTypeChoices.map((choice) => choice.canonical),
                 ],
                 onChanged: (value) =>
-                    setState(() => _tipoFilter = value ?? 'Todos'),
+                    setState(() => _typeFilter = value ?? 'All'),
               ),
             ),
             SizedBox(
               width: 220,
               child: SelectField<String>(
-                label: 'Activo',
-                value: _activoFilter,
-                options: ['Todos', 'Activos', 'Inactivos'],
+                label: 'Active',
+                value: _activeFilter,
+                options: ['All', 'Active', 'Inactive'],
                 onChanged: (value) =>
-                    setState(() => _activoFilter = value ?? 'Todos'),
+                    setState(() => _activeFilter = value ?? 'All'),
               ),
             ),
           ],
         ),
         SizedBox(height: 10),
-        materialesAsync.when(
-          loading: () => LoadingStateWidget(message: 'Cargando materiales...'),
+        materialsAsync.when(
+          loading: () => LoadingStateWidget(message: 'Loading materials...'),
           error: (_, __) => ErrorStateWidget(
-            message: 'No fue posible cargar materiales.',
-            onRetry: () => ref.invalidate(materialesControllerProvider),
+            message: 'Could not load materials.',
+            onRetry: () => ref.invalidate(materialsControllerProvider),
           ),
-          data: (materiales) {
-            if (materiales.isEmpty) {
+          data: (materials) {
+            if (materials.isEmpty) {
               return EmptyStateWidget(
-                title: 'Todavía no hay materiales',
-                subtitle: 'Registra tu primer material para comenzar.',
+                title: 'No materials yet',
+                subtitle: 'Add your first material to get started.',
                 action: ElevatedButton.icon(
                   onPressed: () => _openForm(context, null),
                   icon: Icon(Icons.add),
-                  label: Text(trText('Nuevo material')),
+                  label: Text(trText('New material')),
                 ),
               );
             }
 
-            final productosCatalogo =
-                ref.watch(productosControllerProvider).value ??
-                const <ProductoServicio>[];
-            final materialesFiltrados = materiales.where((material) {
-              final matchesTipo = _tipoFilter == 'Todos'
+            final productsCatalog =
+                ref.watch(productsControllerProvider).value ??
+                const <Product>[];
+            final materialsFiltered = materials.where((material) {
+              final matchesType = _typeFilter == 'All'
                   ? true
-                  : _tipoFilter == 'Otro'
+                  : _typeFilter == 'Other'
                   ? _matchLocalizedChoice(
-                          material.tipo,
+                          material.type,
                           _materialTypeChoices
-                              .where((choice) => choice.canonical != 'Otro')
+                              .where((choice) => choice.canonical != 'Other')
                               .toList(),
                         ) ==
                         null
                   : _matchesLocalizedChoice(
-                      material.tipo,
+                      material.type,
                       _materialTypeChoices.firstWhere(
-                        (choice) => choice.canonical == _tipoFilter,
+                        (choice) => choice.canonical == _typeFilter,
                       ),
                     );
-              final matchesActivo = _activoFilter == 'Todos'
+              final matchesActive = _activeFilter == 'All'
                   ? true
-                  : _activoFilter == 'Activos'
-                  ? material.activo
-                  : !material.activo;
-              return matchesTipo && matchesActivo;
+                  : _activeFilter == 'Active'
+                  ? material.active
+                  : !material.active;
+              return matchesType && matchesActive;
             }).toList();
 
-            if (materialesFiltrados.isEmpty) {
+            if (materialsFiltered.isEmpty) {
               return SectionCard(
                 child: InlineEmptyMessage(
-                  message:
-                      'No hay materiales que coincidan con los filtros actuales.',
+                  message: 'No materials match the current filters.',
                 ),
               );
             }
 
-            final productosMap = {
-              for (final producto in productosCatalogo) producto.id: producto,
+            final productsMap = {
+              for (final product in productsCatalog) product.id: product,
             };
 
             final allSelected =
-                _selectedMaterialIds.length == materialesFiltrados.length;
+                _selectedMaterialIds.length == materialsFiltered.length;
             final partiallySelected =
                 _selectedMaterialIds.isNotEmpty && !allSelected;
 
-            return CotimaxDataTable(
+            return AppDataTable(
               toolbar: _selectedMaterialIds.isEmpty
                   ? null
                   : TableSelectionToolbar(
@@ -277,13 +273,13 @@ class _MaterialesPageState extends ConsumerState<MaterialesPage> {
                       pluralLabel: 'materiales',
                       onEdit: _selectedMaterialIds.length == 1
                           ? () {
-                              final material = materiales.firstWhere(
+                              final material = materials.firstWhere(
                                 (item) => item.id == _selectedMaterialIds.first,
                               );
                               _openForm(context, material);
                             }
                           : null,
-                      onDelete: _deleteSelectedMateriales,
+                      onDelete: _deleteSelectedMaterials,
                       onClear: () =>
                           setState(() => _selectedMaterialIds.clear()),
                     ),
@@ -301,9 +297,7 @@ class _MaterialesPageState extends ConsumerState<MaterialesPage> {
                         if (value ?? false) {
                           _selectedMaterialIds
                             ..clear()
-                            ..addAll(
-                              materialesFiltrados.map((item) => item.id),
-                            );
+                            ..addAll(materialsFiltered.map((item) => item.id));
                         } else {
                           _selectedMaterialIds.clear();
                         }
@@ -311,18 +305,18 @@ class _MaterialesPageState extends ConsumerState<MaterialesPage> {
                     },
                   ),
                 ),
-                DataColumn(label: Text(trText('Nombre'))),
-                DataColumn(label: Text(trText('Tipo'))),
-                DataColumn(label: Text(trText('Unidad'))),
-                DataColumn(label: Text(trText('Costo'))),
+                DataColumn(label: Text(trText('Name'))),
+                DataColumn(label: Text(trText('Type'))),
+                DataColumn(label: Text(trText('Unit'))),
+                DataColumn(label: Text(trText('Cost'))),
                 DataColumn(label: Text(trText('Stock'))),
-                DataColumn(label: Text(trText('Proveedor'))),
-                DataColumn(label: Text(trText('Productos'))),
-                DataColumn(label: Text(trText('Actualizado'))),
-                DataColumn(label: Text(trText('Activo'))),
-                DataColumn(label: Text(trText('Acciones'))),
+                DataColumn(label: Text(trText('Vendor'))),
+                DataColumn(label: Text(trText('Products'))),
+                DataColumn(label: Text(trText('Updated'))),
+                DataColumn(label: Text(trText('Active'))),
+                DataColumn(label: Text(trText('Actions'))),
               ],
-              rows: materialesFiltrados
+              rows: materialsFiltered
                   .map(
                     (material) => DataRow(
                       selected: _selectedMaterialIds.contains(material.id),
@@ -348,7 +342,7 @@ class _MaterialesPageState extends ConsumerState<MaterialesPage> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Text(
-                                material.nombre,
+                                material.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 softWrap: false,
@@ -367,27 +361,27 @@ class _MaterialesPageState extends ConsumerState<MaterialesPage> {
                             ],
                           ),
                         ),
-                        DataCell(Text(trText(material.tipo))),
-                        DataCell(Text(trText(material.unidad))),
-                        DataCell(Text(formatMoney(material.costoUnitario))),
+                        DataCell(Text(trText(material.type))),
+                        DataCell(Text(trText(material.unit))),
+                        DataCell(Text(formatMoney(material.unitCost))),
                         DataCell(
-                          Text(material.stockDisponible.toStringAsFixed(0)),
+                          Text(material.availableStock.toStringAsFixed(0)),
                         ),
-                        DataCell(Text(material.proveedor)),
+                        DataCell(Text(material.vendor)),
                         DataCell(
                           Text(
-                            _productLabels(material.productoIds, productosMap),
+                            _productLabels(material.productIds, productsMap),
                           ),
                         ),
                         DataCell(
                           Text(
                             DateFormat(
-                              'dd/MM/yyyy',
+                              'MM/dd/yyyy',
                               currentIntlLocale(),
                             ).format(material.updatedAt),
                           ),
                         ),
-                        DataCell(Text(trText(material.activo ? 'Si' : 'No'))),
+                        DataCell(Text(trText(material.active ? 'Yes' : 'No'))),
                         DataCell(
                           RowActionMenu(
                             actions: [
@@ -401,14 +395,14 @@ class _MaterialesPageState extends ConsumerState<MaterialesPage> {
                                       color: AppColors.textPrimary,
                                     ),
                                     SizedBox(width: 8),
-                                    Text(trText('Editar')),
+                                    Text(trText('Edit')),
                                   ],
                                 ),
                                 onTap: () => _openForm(context, material),
                               ),
                               PopupMenuItem(
                                 value: 'delete',
-                                child: Text(trText('Eliminar')),
+                                child: Text(trText('Delete')),
                                 onTap: () => _deleteMaterial(material.id),
                               ),
                             ],
@@ -425,11 +419,11 @@ class _MaterialesPageState extends ConsumerState<MaterialesPage> {
     );
   }
 
-  Future<void> _openForm(BuildContext context, MaterialInsumo? material) async {
-    showCotimaxDialog<void>(
+  Future<void> _openForm(BuildContext context, MaterialItem? material) async {
+    showAppDialog<void>(
       context: context,
       builder: (_) => ModalBase(
-        title: material == null ? 'Nuevo material' : 'Editar material',
+        title: material == null ? 'New material' : 'Edit material',
         child: _MaterialForm(material: material),
       ),
     );
@@ -443,16 +437,16 @@ class _MaterialesPageState extends ConsumerState<MaterialesPage> {
       dependencyIds: [id],
       onConfirmAsync: () async {
         try {
-          await ref.read(materialesRepositoryProvider).delete(id);
-          ref.invalidate(materialesControllerProvider);
-          ref.invalidate(productosControllerProvider);
+          await ref.read(materialsRepositoryProvider).delete(id);
+          ref.invalidate(materialsControllerProvider);
+          ref.invalidate(productsControllerProvider);
           if (!mounted) return;
-          ToastHelper.showSuccess(context, 'Material eliminado.');
+          ToastHelper.showSuccess(context, 'Material deleted.');
         } catch (error) {
           if (!mounted) rethrow;
           ToastHelper.showError(
             context,
-            buildActionErrorMessage(error, 'No se pudo eliminar el material.'),
+            buildActionErrorMessage(error, 'Could not delete the material.'),
           );
           rethrow;
         }
@@ -461,43 +455,38 @@ class _MaterialesPageState extends ConsumerState<MaterialesPage> {
     if (!confirmed) return;
   }
 
-  Future<void> _deleteSelectedMateriales() async {
+  Future<void> _deleteSelectedMaterials() async {
     final count = _selectedMaterialIds.length;
     if (count == 0) return;
 
     final confirmed = await showDeleteConfirmation(
       context,
-      entityLabel: count == 1 ? 'material' : 'materiales seleccionados',
-      title: count == 1 ? 'Eliminar material' : 'Eliminar materiales',
+      entityLabel: count == 1 ? 'material' : 'selected materials',
+      title: count == 1 ? 'Delete material' : 'Delete materials',
       message: count == 1
-          ? '¿Estás seguro que quieres eliminar este material?'
-          : '¿Estás seguro que quieres eliminar los $count materiales seleccionados?',
+          ? 'Delete this material?'
+          : 'Delete the $count selected materials?',
       dependencyEntityType: 'material',
       dependencyIds: _selectedMaterialIds.toList(),
       onConfirmAsync: () async {
         try {
           final ids = _selectedMaterialIds.toList();
           for (final id in ids) {
-            await ref.read(materialesRepositoryProvider).delete(id);
+            await ref.read(materialsRepositoryProvider).delete(id);
           }
-          ref.invalidate(materialesControllerProvider);
-          ref.invalidate(productosControllerProvider);
+          ref.invalidate(materialsControllerProvider);
+          ref.invalidate(productsControllerProvider);
           if (!mounted) return;
           setState(() => _selectedMaterialIds.clear());
           ToastHelper.showSuccess(
             context,
-            count == 1
-                ? 'Material eliminado.'
-                : '$count materiales eliminados correctamente.',
+            count == 1 ? 'Material deleted.' : '$count materials deleted.',
           );
         } catch (error) {
           if (!mounted) rethrow;
           ToastHelper.showError(
             context,
-            buildActionErrorMessage(
-              error,
-              'No se pudieron eliminar los materiales.',
-            ),
+            buildActionErrorMessage(error, 'Could not delete the materials.'),
           );
           rethrow;
         }
@@ -506,19 +495,16 @@ class _MaterialesPageState extends ConsumerState<MaterialesPage> {
     if (!confirmed) return;
   }
 
-  String _productLabels(
-    List<String> ids,
-    Map<String, ProductoServicio> productosMap,
-  ) {
-    if (ids.isEmpty) return 'Sin relacion';
-    return ids.map((id) => productosMap[id]?.nombre ?? id).take(2).join(', ');
+  String _productLabels(List<String> ids, Map<String, Product> productsMap) {
+    if (ids.isEmpty) return 'Not linked';
+    return ids.map((id) => productsMap[id]?.name ?? id).take(2).join(', ');
   }
 }
 
 class _MaterialForm extends ConsumerStatefulWidget {
   _MaterialForm({this.material});
 
-  final MaterialInsumo? material;
+  final MaterialItem? material;
 
   @override
   ConsumerState<_MaterialForm> createState() => _MaterialFormState();
@@ -527,52 +513,52 @@ class _MaterialForm extends ConsumerStatefulWidget {
 class _MaterialFormState extends ConsumerState<_MaterialForm> {
   late final ScrollController _scrollController;
   int _tabIndex = 0;
-  late final TextEditingController _nombreController;
-  late final TextEditingController _descripcionController;
-  late final TextEditingController _tipoOtroController;
-  late final TextEditingController _unidadOtraController;
-  late final TextEditingController _costoController;
+  late final TextEditingController _nameController;
+  late final TextEditingController _descriptionController;
+  late final TextEditingController _typeOtherController;
+  late final TextEditingController _unitOtherController;
+  late final TextEditingController _costController;
   late final TextEditingController _stockController;
   late final TextEditingController _skuController;
-  late final TextEditingController _productosSearchController;
-  bool _activo = true;
-  late final Set<String> _productoIds;
-  late String _selectedTipo;
-  late String _selectedUnidad;
-  String? _selectedProveedorId;
-  String _productosQuery = '';
+  late final TextEditingController _productsSearchController;
+  bool _active = true;
+  late final Set<String> _productIds;
+  late String _selectedType;
+  late String _selectedUnit;
+  String? _selectedVendorId;
+  String _productsQuery = '';
   bool _isSaving = false;
-  bool _hasEditedProductoRelations = false;
+  bool _hasEditedProductRelations = false;
 
   @override
   void initState() {
     super.initState();
     _scrollController = ScrollController();
     final material = widget.material;
-    _nombreController = seededTextController(material?.nombre);
-    _descripcionController = seededTextController(material?.descripcion ?? '');
-    final initialTipo = _matchLocalizedChoice(
-      material?.tipo,
+    _nameController = seededTextController(material?.name);
+    _descriptionController = seededTextController(material?.description ?? '');
+    final initialType = _matchLocalizedChoice(
+      material?.type,
       _materialTypeChoices,
     );
-    final initialUnidad = _matchLocalizedChoice(
-      material?.unidad,
+    final initialUnit = _matchLocalizedChoice(
+      material?.unit,
       _materialUnitChoices,
     );
-    _selectedTipo =
-        initialTipo ?? (material == null ? 'Materia prima' : 'Otro');
-    _selectedUnidad = initialUnidad ?? (material == null ? 'pieza' : 'Otra');
-    _tipoOtroController = seededTextController(
-      initialTipo == null && material != null ? material.tipo : '',
+    _selectedType =
+        initialType ?? (material == null ? 'Raw material' : 'Other');
+    _selectedUnit = initialUnit ?? (material == null ? 'piece' : 'Other');
+    _typeOtherController = seededTextController(
+      initialType == null && material != null ? material.type : '',
     );
-    _unidadOtraController = seededTextController(
-      initialUnidad == null && material != null ? material.unidad : '',
+    _unitOtherController = seededTextController(
+      initialUnit == null && material != null ? material.unit : '',
     );
-    _costoController = seededTextController(
+    _costController = seededTextController(
       material == null
           ? ''
           : formatNumericValue(
-              material.costoUnitario,
+              material.unitCost,
               decimalDigits: 2,
               useGrouping: true,
             ),
@@ -580,26 +566,26 @@ class _MaterialFormState extends ConsumerState<_MaterialForm> {
     _stockController = seededTextController(
       material == null
           ? ''
-          : formatNumericValue(material.stockDisponible, decimalDigits: 0),
+          : formatNumericValue(material.availableStock, decimalDigits: 0),
     );
     _skuController = seededTextController(material?.sku);
-    _productosSearchController = seededTextController();
-    _activo = material?.activo ?? true;
-    _productoIds = {...?material?.productoIds};
-    _selectedProveedorId = material?.proveedorId;
+    _productsSearchController = seededTextController();
+    _active = material?.active ?? true;
+    _productIds = {...?material?.productIds};
+    _selectedVendorId = material?.vendorId;
   }
 
   @override
   void dispose() {
     _scrollController.dispose();
-    _nombreController.dispose();
-    _descripcionController.dispose();
-    _tipoOtroController.dispose();
-    _unidadOtraController.dispose();
-    _costoController.dispose();
+    _nameController.dispose();
+    _descriptionController.dispose();
+    _typeOtherController.dispose();
+    _unitOtherController.dispose();
+    _costController.dispose();
     _stockController.dispose();
     _skuController.dispose();
-    _productosSearchController.dispose();
+    _productsSearchController.dispose();
     super.dispose();
   }
 
@@ -610,15 +596,15 @@ class _MaterialFormState extends ConsumerState<_MaterialForm> {
       children: [
         Align(
           alignment: Alignment.centerLeft,
-          child: CotimaxTabTrack(
+          child: AppTabTrack(
             children: [
               _MaterialTabButton(
-                label: 'Crear',
+                label: 'Create',
                 selected: _tabIndex == 0,
                 onTap: () => setState(() => _tabIndex = 0),
               ),
               _MaterialTabButton(
-                label: 'Productos relacionados',
+                label: 'Related products',
                 selected: _tabIndex == 1,
                 onTap: () => setState(() => _tabIndex = 1),
               ),
@@ -643,7 +629,7 @@ class _MaterialFormState extends ConsumerState<_MaterialForm> {
             children: [
               OutlinedButton(
                 onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
-                child: Text(trText('Cancelar')),
+                child: Text(trText('Cancel')),
               ),
               ElevatedButton.icon(
                 onPressed: _isSaving ? null : _save,
@@ -659,9 +645,7 @@ class _MaterialFormState extends ConsumerState<_MaterialForm> {
                             : Icons.save_rounded,
                       ),
                 label: Text(
-                  widget.material == null
-                      ? 'Crear material'
-                      : 'Guardar material',
+                  widget.material == null ? 'Create material' : 'Save material',
                 ),
               ),
             ],
@@ -672,30 +656,30 @@ class _MaterialFormState extends ConsumerState<_MaterialForm> {
   }
 
   Widget _buildCreateTab() {
-    final proveedoresAsync = ref.watch(proveedoresControllerProvider);
+    final vendorsAsync = ref.watch(vendorsControllerProvider);
     return _MaterialSection(
-      title: widget.material == null ? 'Nuevo material' : 'Editar material',
+      title: widget.material == null ? 'New material' : 'Edit material',
       icon: FontAwesomeIcons.cubes.data,
       child: Column(
         children: [
-          _MaterialFieldRow(label: 'Nombre *', controller: _nombreController),
+          _MaterialFieldRow(label: 'Name *', controller: _nameController),
           _MaterialFieldRow(
-            label: 'Descripcion',
-            controller: _descripcionController,
+            label: 'Description',
+            controller: _descriptionController,
             maxLines: 4,
           ),
           _MaterialFieldRow(
-            label: 'Tipo',
+            label: 'Type',
             child: DropdownButtonFormField<String>(
-              initialValue: _selectedTipo,
+              initialValue: _selectedType,
               isExpanded: true,
               menuMaxHeight: 360,
-              borderRadius: cotimaxMenuBorderRadius,
+              borderRadius: appMenuBorderRadius,
               dropdownColor: AppColors.muted,
               elevation: 0,
-              icon: cotimaxDropdownIcon,
-              style: cotimaxDropdownTextStyle,
-              decoration: cotimaxDropdownDecoration(),
+              icon: appDropdownIcon,
+              style: appDropdownTextStyle,
+              decoration: appDropdownDecoration(),
               items: _materialTypeChoices
                   .map(
                     (choice) => DropdownMenuItem<String>(
@@ -703,32 +687,32 @@ class _MaterialFormState extends ConsumerState<_MaterialForm> {
                       child: Text(
                         tr(choice.canonical, choice.english),
                         overflow: TextOverflow.ellipsis,
-                        style: cotimaxDropdownTextStyle,
+                        style: appDropdownTextStyle,
                       ),
                     ),
                   )
                   .toList(),
               onChanged: (value) =>
-                  setState(() => _selectedTipo = value ?? 'Materia prima'),
+                  setState(() => _selectedType = value ?? 'Raw material'),
             ),
           ),
-          if (_selectedTipo == 'Otro')
+          if (_selectedType == 'Other')
             _MaterialFieldRow(
-              label: 'Especifica el tipo de material',
-              controller: _tipoOtroController,
+              label: 'Specify the material type',
+              controller: _typeOtherController,
             ),
           _MaterialFieldRow(
-            label: 'Unidad de medida',
+            label: 'Unit of measure',
             child: DropdownButtonFormField<String>(
-              initialValue: _selectedUnidad,
+              initialValue: _selectedUnit,
               isExpanded: true,
               menuMaxHeight: 360,
-              borderRadius: cotimaxMenuBorderRadius,
+              borderRadius: appMenuBorderRadius,
               dropdownColor: AppColors.muted,
               elevation: 0,
-              icon: cotimaxDropdownIcon,
-              style: cotimaxDropdownTextStyle,
-              decoration: cotimaxDropdownDecoration(),
+              icon: appDropdownIcon,
+              style: appDropdownTextStyle,
+              decoration: appDropdownDecoration(),
               items: _materialUnitChoices
                   .map(
                     (choice) => DropdownMenuItem<String>(
@@ -736,25 +720,25 @@ class _MaterialFormState extends ConsumerState<_MaterialForm> {
                       child: Text(
                         tr(choice.canonical, choice.english),
                         overflow: TextOverflow.ellipsis,
-                        style: cotimaxDropdownTextStyle,
+                        style: appDropdownTextStyle,
                       ),
                     ),
                   )
                   .toList(),
               onChanged: (value) =>
-                  setState(() => _selectedUnidad = value ?? 'pieza'),
+                  setState(() => _selectedUnit = value ?? 'piece'),
             ),
           ),
-          if (_selectedUnidad == 'Otra')
+          if (_selectedUnit == 'Other')
             _MaterialFieldRow(
-              label: 'Especifica la unidad de medida',
-              controller: _unidadOtraController,
+              label: 'Specify the unit of measure',
+              controller: _unitOtherController,
             ),
           _MaterialFieldRow(
-            label: 'Costo unitario por unidad',
-            controller: _costoController,
+            label: 'Unit cost per unit',
+            controller: _costController,
             suffixText: currentCurrencyCode(),
-            helper: 'Captura el costo de una sola unidad de medida.',
+            helper: 'Enter the cost of a single unit of measure.',
             keyboardType: TextInputType.numberWithOptions(decimal: true),
             inputFormatters: const [
               NumericTextInputFormatter(
@@ -765,16 +749,16 @@ class _MaterialFormState extends ConsumerState<_MaterialForm> {
             ],
           ),
           _MaterialFieldRow(
-            label: 'Stock disponible',
+            label: 'Stock on hand',
             controller: _stockController,
             keyboardType: TextInputType.numberWithOptions(decimal: true),
             inputFormatters: const [
               NumericTextInputFormatter(maxDecimalDigits: 2),
             ],
           ),
-          proveedoresAsync.when(
+          vendorsAsync.when(
             loading: () => _MaterialFieldRow(
-              label: 'Proveedor',
+              label: 'Vendor',
               child: SizedBox(
                 height: 20,
                 child: Align(
@@ -788,68 +772,68 @@ class _MaterialFormState extends ConsumerState<_MaterialForm> {
               ),
             ),
             error: (_, __) => _MaterialFieldRow(
-              label: 'Proveedor',
+              label: 'Vendor',
               child: EmptyFieldState(
-                hintText: 'No fue posible cargar proveedores.',
+                hintText: 'Unable to load vendors.',
                 message:
-                    'Puedes dejar este campo vacío o intentar cargar los proveedores nuevamente.',
-                buttonLabel: 'Agregar proveedor',
+                    'You can leave this field empty or try loading vendors again.',
+                buttonLabel: 'Add vendor',
                 onPressed: _goToCreateProvider,
               ),
             ),
-            data: (proveedores) {
-              if (proveedores.isEmpty) {
+            data: (vendors) {
+              if (vendors.isEmpty) {
                 return _MaterialFieldRow(
-                  label: 'Proveedor',
+                  label: 'Vendor',
                   child: EmptyFieldState(
-                    hintText: 'No hay proveedores registrados.',
+                    hintText: 'No vendors registered.',
                     message:
-                        'Puedes dejar este campo vacío o registrar un proveedor para vincularlo a este material.',
-                    buttonLabel: 'Agregar proveedor',
+                        'You can leave this field empty or register a vendor to link it to this material.',
+                    buttonLabel: 'Add vendor',
                     onPressed: _goToCreateProvider,
                   ),
                 );
               }
 
-              final resolvedProveedorId = _resolveProveedorId(proveedores);
+              final resolvedVendorId = _resolveVendorId(vendors);
               return _MaterialFieldRow(
-                label: 'Proveedor',
+                label: 'Vendor',
                 child: DropdownButtonFormField<String>(
-                  initialValue: resolvedProveedorId ?? '',
+                  initialValue: resolvedVendorId ?? '',
                   isExpanded: true,
                   menuMaxHeight: 320,
-                  borderRadius: cotimaxMenuBorderRadius,
+                  borderRadius: appMenuBorderRadius,
                   dropdownColor: AppColors.muted,
                   elevation: 0,
-                  icon: cotimaxDropdownIcon,
-                  style: cotimaxDropdownTextStyle,
-                  decoration: cotimaxDropdownDecoration(
-                    helperText: 'Campo opcional.',
+                  icon: appDropdownIcon,
+                  style: appDropdownTextStyle,
+                  decoration: appDropdownDecoration(
+                    helperText: 'Optional field.',
                   ),
                   items: [
                     DropdownMenuItem<String>(
                       value: '',
                       child: Text(
-                        tr('Sin proveedor', 'No supplier'),
+                        'No supplier',
                         overflow: TextOverflow.ellipsis,
-                        style: cotimaxDropdownTextStyle,
+                        style: appDropdownTextStyle,
                       ),
                     ),
-                    ...proveedores.map(
-                      (proveedor) => DropdownMenuItem<String>(
-                        value: proveedor.id,
+                    ...vendors.map(
+                      (vendor) => DropdownMenuItem<String>(
+                        value: vendor.id,
                         child: Text(
-                          proveedor.nombre.trim().isEmpty
-                              ? proveedor.empresa
-                              : proveedor.nombre,
+                          vendor.name.trim().isEmpty
+                              ? vendor.company
+                              : vendor.name,
                           overflow: TextOverflow.ellipsis,
-                          style: cotimaxDropdownTextStyle,
+                          style: appDropdownTextStyle,
                         ),
                       ),
                     ),
                   ],
                   onChanged: (value) => setState(() {
-                    _selectedProveedorId = value ?? '';
+                    _selectedVendorId = value ?? '';
                   }),
                 ),
               );
@@ -857,9 +841,9 @@ class _MaterialFormState extends ConsumerState<_MaterialForm> {
           ),
           _MaterialFieldRow(label: 'SKU', controller: _skuController),
           _MaterialSwitchRow(
-            label: 'Material activo',
-            value: _activo,
-            onChanged: (value) => setState(() => _activo = value),
+            label: 'Active material',
+            value: _active,
+            onChanged: (value) => setState(() => _active = value),
           ),
         ],
       ),
@@ -867,38 +851,37 @@ class _MaterialFormState extends ConsumerState<_MaterialForm> {
   }
 
   Widget _buildProductsTab() {
-    final productosCatalogo =
-        ref.watch(productosControllerProvider).value ??
-        const <ProductoServicio>[];
-    if (productosCatalogo.isEmpty) {
+    final productsCatalog =
+        ref.watch(productsControllerProvider).value ?? const <Product>[];
+    if (productsCatalog.isEmpty) {
       return _MaterialSection(
-        title: 'Relacion con productos',
+        title: 'Linked products',
         icon: FontAwesomeIcons.boxOpen.data,
         child: EmptyFieldState(
-          hintText: trText('No hay productos registrados.'),
-          message: 'No hay datos para relacionar este material con productos.',
-          buttonLabel: 'Agregar producto',
+          hintText: trText('No products have been registered.'),
+          message: 'No products to link this material to.',
+          buttonLabel: 'Add product',
           onPressed: _goToCreateProduct,
         ),
       );
     }
 
-    final productos = productosCatalogo.where((producto) {
-      if (_productosQuery.isEmpty) return true;
-      final query = _productosQuery.toLowerCase();
-      return producto.nombre.toLowerCase().contains(query) ||
-          producto.sku.toLowerCase().contains(query) ||
-          producto.categoriaId.toLowerCase().contains(query);
+    final products = productsCatalog.where((product) {
+      if (_productsQuery.isEmpty) return true;
+      final query = _productsQuery.toLowerCase();
+      return product.name.toLowerCase().contains(query) ||
+          product.sku.toLowerCase().contains(query) ||
+          product.categoryId.toLowerCase().contains(query);
     }).toList();
 
     return _MaterialSection(
-      title: 'Relacion con productos',
+      title: 'Linked products',
       icon: FontAwesomeIcons.boxOpen.data,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Selecciona los productos que requieren este material para su produccion.',
+            'Select the products that use this material.',
             style: TextStyle(
               color: AppColors.textSecondary,
               fontSize: 12,
@@ -907,19 +890,18 @@ class _MaterialFormState extends ConsumerState<_MaterialForm> {
           ),
           SizedBox(height: 12),
           SearchField(
-            controller: _productosSearchController,
-            hint: 'Buscar producto por nombre, SKU o categoria',
-            onChanged: (value) =>
-                setState(() => _productosQuery = value.trim()),
+            controller: _productsSearchController,
+            hint: 'Search products by name, SKU or category',
+            onChanged: (value) => setState(() => _productsQuery = value.trim()),
           ),
           SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: productos.isEmpty
+            children: products.isEmpty
                 ? [
                     Text(
-                      'No hay productos que coincidan con la busqueda.',
+                      'No products match your search.',
                       style: TextStyle(
                         color: AppColors.textSecondary,
                         fontSize: 12,
@@ -927,17 +909,17 @@ class _MaterialFormState extends ConsumerState<_MaterialForm> {
                       ),
                     ),
                   ]
-                : productos
+                : products
                       .map(
-                        (producto) => FilterChip(
-                          selected: _productoIds.contains(producto.id),
-                          label: Text(producto.nombre),
+                        (product) => FilterChip(
+                          selected: _productIds.contains(product.id),
+                          label: Text(product.name),
                           onSelected: (_) => setState(() {
-                            _hasEditedProductoRelations = true;
-                            if (_productoIds.contains(producto.id)) {
-                              _productoIds.remove(producto.id);
+                            _hasEditedProductRelations = true;
+                            if (_productIds.contains(product.id)) {
+                              _productIds.remove(product.id);
                             } else {
-                              _productoIds.add(producto.id);
+                              _productIds.add(product.id);
                             }
                           }),
                         ),
@@ -946,9 +928,9 @@ class _MaterialFormState extends ConsumerState<_MaterialForm> {
           ),
           SizedBox(height: 14),
           Text(
-            _productoIds.isEmpty
-                ? 'Sin productos relacionados'
-                : '${_productoIds.length} producto(s) relacionados',
+            _productIds.isEmpty
+                ? 'No linked products'
+                : '${_productIds.length} related product(s)',
             style: TextStyle(
               color: AppColors.textPrimary,
               fontSize: 13,
@@ -961,32 +943,30 @@ class _MaterialFormState extends ConsumerState<_MaterialForm> {
   }
 
   void _goToCreateProduct() {
-    context.go('${RoutePaths.productos}?create=1');
+    context.go('${RoutePaths.products}?create=1');
   }
 
   void _goToCreateProvider() {
-    context.go('${RoutePaths.proveedores}?create=1');
+    context.go('${RoutePaths.vendors}?create=1');
   }
 
-  String? _resolveProveedorId(List<Proveedor> proveedores) {
-    if (_selectedProveedorId != null && _selectedProveedorId!.isEmpty) {
+  String? _resolveVendorId(List<Vendor> vendors) {
+    if (_selectedVendorId != null && _selectedVendorId!.isEmpty) {
       return null;
     }
-    if (_selectedProveedorId != null &&
-        proveedores.any((proveedor) => proveedor.id == _selectedProveedorId)) {
-      return _selectedProveedorId;
+    if (_selectedVendorId != null &&
+        vendors.any((vendor) => vendor.id == _selectedVendorId)) {
+      return _selectedVendorId;
     }
-    final existingName = widget.material?.proveedor.trim() ?? '';
+    final existingName = widget.material?.vendor.trim() ?? '';
     if (existingName.isEmpty) return null;
-    for (final proveedor in proveedores) {
+    for (final vendor in vendors) {
       final providerName =
-          (proveedor.nombre.trim().isEmpty
-                  ? proveedor.empresa
-                  : proveedor.nombre)
+          (vendor.name.trim().isEmpty ? vendor.company : vendor.name)
               .trim()
               .toLowerCase();
       if (providerName == existingName.toLowerCase()) {
-        return proveedor.id;
+        return vendor.id;
       }
     }
     return null;
@@ -994,82 +974,71 @@ class _MaterialFormState extends ConsumerState<_MaterialForm> {
 
   Future<void> _save() async {
     if (_isSaving) return;
-    if (_selectedTipo == 'Otro' && _tipoOtroController.text.trim().isEmpty) {
-      ToastHelper.showError(
-        context,
-        tr('Especifica el tipo de material.', 'Specify the material type.'),
-      );
+    if (_selectedType == 'Other' && _typeOtherController.text.trim().isEmpty) {
+      ToastHelper.showError(context, 'Specify the material type.');
       return;
     }
-    if (_selectedUnidad == 'Otra' &&
-        _unidadOtraController.text.trim().isEmpty) {
-      ToastHelper.showError(
-        context,
-        tr('Especifica la unidad de medida.', 'Specify the unit of measure.'),
-      );
+    if (_selectedUnit == 'Other' && _unitOtherController.text.trim().isEmpty) {
+      ToastHelper.showError(context, 'Specify the unit of measure.');
       return;
     }
 
     final now = DateTime.now();
-    final proveedores =
-        ref.read(proveedoresControllerProvider).value ?? const <Proveedor>[];
-    final resolvedProveedorId = _resolveProveedorId(proveedores);
-    Proveedor? proveedor;
-    if (resolvedProveedorId != null) {
-      for (final item in proveedores) {
-        if (item.id == resolvedProveedorId) {
-          proveedor = item;
+    final vendors =
+        ref.read(vendorsControllerProvider).value ?? const <Vendor>[];
+    final resolvedVendorId = _resolveVendorId(vendors);
+    Vendor? vendor;
+    if (resolvedVendorId != null) {
+      for (final item in vendors) {
+        if (item.id == resolvedVendorId) {
+          vendor = item;
           break;
         }
       }
     }
-    final material = MaterialInsumo(
+    final material = MaterialItem(
       id: widget.material?.id ?? 'mat-${now.microsecondsSinceEpoch}',
-      nombre: _nombreController.text.trim(),
-      descripcion: _descripcionController.text.trim(),
-      tipo: _selectedTipo == 'Otro'
-          ? _tipoOtroController.text.trim()
-          : _selectedTipo,
-      unidad: _selectedUnidad == 'Otra'
-          ? _unidadOtraController.text.trim()
-          : _selectedUnidad,
-      costoUnitario: parseNumericText(_costoController.text) ?? 0,
-      stockDisponible: parseNumericText(_stockController.text) ?? 0,
-      proveedorId: resolvedProveedorId,
-      proveedor: proveedor == null
+      name: _nameController.text.trim(),
+      description: _descriptionController.text.trim(),
+      type: _selectedType == 'Other'
+          ? _typeOtherController.text.trim()
+          : _selectedType,
+      unit: _selectedUnit == 'Other'
+          ? _unitOtherController.text.trim()
+          : _selectedUnit,
+      unitCost: parseNumericText(_costController.text) ?? 0,
+      availableStock: parseNumericText(_stockController.text) ?? 0,
+      vendorId: resolvedVendorId,
+      vendor: vendor == null
           ? ''
-          : (proveedor.nombre.trim().isEmpty
-                ? proveedor.empresa
-                : proveedor.nombre),
+          : (vendor.name.trim().isEmpty ? vendor.company : vendor.name),
       sku: _skuController.text.trim(),
-      productoIds: _productoIds.toList(),
-      activo: _activo,
+      productIds: _productIds.toList(),
+      active: _active,
       createdAt: widget.material?.createdAt ?? now,
       updatedAt: now,
     );
 
     setState(() => _isSaving = true);
     try {
-      final shouldSyncProductoIds =
-          widget.material == null || _hasEditedProductoRelations;
+      final shouldSyncProductIds =
+          widget.material == null || _hasEditedProductRelations;
       await ref
-          .read(materialesRepositoryProvider)
-          .upsert(material, syncProductoIds: shouldSyncProductoIds);
-      ref.invalidate(materialesControllerProvider);
-      ref.invalidate(productosControllerProvider);
+          .read(materialsRepositoryProvider)
+          .upsert(material, syncProductIds: shouldSyncProductIds);
+      ref.invalidate(materialsControllerProvider);
+      ref.invalidate(productsControllerProvider);
       if (!mounted) return;
       ToastHelper.showSuccess(
         context,
-        widget.material == null
-            ? 'Material creado correctamente.'
-            : 'Material actualizado correctamente.',
+        widget.material == null ? 'Material created.' : 'Material updated.',
       );
       Navigator.of(context).pop();
     } catch (error) {
       if (!mounted) return;
       ToastHelper.showError(
         context,
-        buildActionErrorMessage(error, 'No se pudo guardar el material.'),
+        buildActionErrorMessage(error, 'Could not save the material.'),
       );
     } finally {
       if (mounted) {
@@ -1092,7 +1061,7 @@ class _MaterialTabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CotimaxTabPill(label: label, selected: selected, onTap: onTap);
+    return AppTabPill(label: label, selected: selected, onTap: onTap);
   }
 }
 
@@ -1238,18 +1207,24 @@ class _MaterialSwitchRow extends StatelessWidget {
       padding: EdgeInsets.only(bottom: 4),
       child: Row(
         children: [
-          SizedBox(
-            width: 220,
-            child: Text(
-              label,
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+          Flexible(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: 0, maxWidth: 220),
+              child: SizedBox(
+                width: 220,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ),
           ),
-          CotimaxSwitch(value: value, onChanged: onChanged),
+          const SizedBox(width: 8),
+          AppSwitch(value: value, onChanged: onChanged),
         ],
       ),
     );

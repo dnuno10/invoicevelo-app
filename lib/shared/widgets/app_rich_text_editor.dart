@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:cotimax/core/constants/app_colors.dart';
-import 'package:cotimax/core/constants/app_spacing.dart';
-import 'package:cotimax/core/localization/app_localization.dart';
+import 'package:invoicevelo/core/constants/app_colors.dart';
+import 'package:invoicevelo/core/constants/app_spacing.dart';
+import 'package:invoicevelo/core/localization/app_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 
@@ -95,8 +95,8 @@ List<Map<String, dynamic>>? _tryParseStoredDelta(String raw) {
   }
 }
 
-class CotimaxRichTextEditor extends StatefulWidget {
-  const CotimaxRichTextEditor({
+class AppRichTextEditor extends StatefulWidget {
+  const AppRichTextEditor({
     required this.controller,
     required this.placeholder,
     this.editorHeight = 180,
@@ -110,10 +110,10 @@ class CotimaxRichTextEditor extends StatefulWidget {
   final bool readOnly;
 
   @override
-  State<CotimaxRichTextEditor> createState() => _CotimaxRichTextEditorState();
+  State<AppRichTextEditor> createState() => _AppRichTextEditorState();
 }
 
-class _CotimaxRichTextEditorState extends State<CotimaxRichTextEditor> {
+class _AppRichTextEditorState extends State<AppRichTextEditor> {
   late final FocusNode _focusNode;
   late final ScrollController _scrollController;
 
@@ -274,7 +274,7 @@ class _CotimaxRichTextEditorState extends State<CotimaxRichTextEditor> {
                           '16px': '16',
                           '18px': '18',
                           '24px': '24',
-                          'Limpiar': '0',
+                          'Clear': '0',
                         },
                         defaultDisplayText: '14px',
                       ),

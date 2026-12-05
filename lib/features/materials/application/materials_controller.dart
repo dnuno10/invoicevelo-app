@@ -1,20 +1,24 @@
-import 'package:cotimax/core/services/app_repositories.dart';
-import 'package:cotimax/core/services/backend_providers.dart';
-import 'package:cotimax/shared/models/domain_models.dart';
+import 'package:invoicevelo/core/services/app_repositories.dart';
+import 'package:invoicevelo/core/services/backend_providers.dart';
+import 'package:invoicevelo/core/services/data_backend.dart';
+import 'package:invoicevelo/core/services/supabase_repositories.dart';
+import 'package:invoicevelo/shared/models/domain_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
-final materialesRepositoryProvider = Provider<MaterialesRepository>((ref) {
-  ref.watch(authSessionUserIdProvider);
-  return SupabaseMaterialesRepository(ref.watch(supabaseClientProvider));
+final materialsRepositoryProvider = Provider<MaterialsRepository>((ref) {
+  ref.watch(sessionEpochProvider);
+  return DataBackend.usesSupabase
+      ? SupabaseMaterialsRepository(DataBackend.client!)
+      : LocalMaterialsRepository(ref.watch(localDatabaseProvider));
 });
 
-final materialesSearchProvider = StateProvider<String>((ref) => '');
+final materialsSearchProvider = StateProvider<String>((ref) => '');
 
-final materialesControllerProvider = FutureProvider<List<MaterialInsumo>>((
+final materialsControllerProvider = FutureProvider<List<MaterialItem>>((
   ref,
 ) async {
   return ref
-      .watch(materialesRepositoryProvider)
-      .getAll(query: ref.watch(materialesSearchProvider));
+      .watch(materialsRepositoryProvider)
+      .getAll(query: ref.watch(materialsSearchProvider));
 });

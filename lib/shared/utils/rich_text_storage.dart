@@ -1,9 +1,9 @@
 import 'dart:convert';
 
-// Lectura del texto enriquecido guardado (Delta de Quill en JSON o texto plano)
-// sin depender de flutter_quill. La usa el motor de PDF, que también se compila
-// para el servidor. Debe comportarse igual que las funciones homónimas de
-// cotimax_rich_text_editor.dart (ver test/rich_text_storage_test.dart).
+// Reads stored rich text (a Quill Delta as JSON, or plain text) without
+// depending on flutter_quill. Used by the PDF engine, which also compiles for
+// the server. Must behave like the functions of the same name in
+// app_rich_text_editor.dart (see test/rich_text_storage_test.dart).
 
 /// Operaciones Delta normalizadas, equivalentes a
 /// `richTextDocumentFromStorage(stored).toDelta().toJson()`.
@@ -33,7 +33,7 @@ List<Map<String, dynamic>> richTextOpsFromStorage(String? stored) {
       'insert': insert,
       if (attributes != null && attributes.isNotEmpty) 'attributes': attributes,
     };
-    // Quill compone inserciones de texto consecutivas con los mismos atributos.
+    // Quill merges consecutive text inserts that share attributes.
     if (ops.isNotEmpty &&
         insert is String &&
         ops.last['insert'] is String &&
@@ -44,7 +44,7 @@ List<Map<String, dynamic>> richTextOpsFromStorage(String? stored) {
     ops.add(normalized);
   }
 
-  // Un documento de Quill siempre termina en salto de línea.
+  // A Quill document always ends with a newline.
   final endsWithNewline =
       ops.isNotEmpty &&
       ops.last['insert'] is String &&
@@ -66,7 +66,7 @@ String richTextPlainTextFromStoragePure(String? stored) {
   final buffer = StringBuffer();
   for (final op in richTextOpsFromStorage(stored)) {
     final insert = op['insert'];
-    // Quill representa los embeds (imágenes, etc.) con U+FFFC.
+    // Quill represents embeds (images, etc.) as U+FFFC.
     buffer.write(insert is String ? insert : '￼');
   }
   return buffer.toString().trim();

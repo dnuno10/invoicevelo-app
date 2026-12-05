@@ -1,12 +1,12 @@
 {
-    "name": "cotimax",
-    "short_name": "cotimax",
+    "name": "InvoiceVelo",
+    "short_name": "InvoiceVelo",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#FFFFFF",
+    "theme_color": "#3370FF",
+    "description": "Estimates, invoices, sales tax and payments for US small businesses.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

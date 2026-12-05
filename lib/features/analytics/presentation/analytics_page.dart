@@ -1,65 +1,66 @@
 import 'dart:math' as math;
 
-import 'package:cotimax/core/constants/app_colors.dart';
-import 'package:cotimax/core/localization/app_localization.dart';
-import 'package:cotimax/features/clientes/application/clientes_controller.dart';
-import 'package:cotimax/features/cotizaciones/application/cotizaciones_controller.dart';
-import 'package:cotimax/features/gastos/application/gastos_controller.dart';
-import 'package:cotimax/features/ingresos/application/ingresos_controller.dart';
-import 'package:cotimax/features/productos/application/productos_controller.dart';
-import 'package:cotimax/shared/enums/app_enums.dart';
-import 'package:cotimax/shared/models/domain_models.dart';
-import 'package:cotimax/shared/widgets/cotimax_widgets.dart';
+import 'package:invoicevelo/core/constants/app_colors.dart';
+import 'package:invoicevelo/core/localization/app_localization.dart';
+import 'package:invoicevelo/features/customers/application/customers_controller.dart';
+import 'package:invoicevelo/features/estimates/application/estimates_controller.dart';
+import 'package:invoicevelo/features/expenses/application/expenses_controller.dart';
+import 'package:invoicevelo/features/incomes/application/incomes_controller.dart';
+import 'package:invoicevelo/features/products/application/products_controller.dart';
+import 'package:invoicevelo/shared/enums/app_enums.dart';
+import 'package:invoicevelo/shared/models/domain_models.dart';
+import 'package:invoicevelo/shared/widgets/app_widgets.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-class AnaliticaPage extends ConsumerStatefulWidget {
-  AnaliticaPage({super.key});
+class AnalyticsPage extends ConsumerStatefulWidget {
+  AnalyticsPage({super.key});
 
   @override
-  ConsumerState<AnaliticaPage> createState() => _AnaliticaPageState();
+  ConsumerState<AnalyticsPage> createState() => _AnalyticsPageState();
 }
 
-class _AnaliticaPageState extends ConsumerState<AnaliticaPage> {
+class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
   _ProjectionRangeOption _selectedProjection = projectionRangeOptions.last;
 
   @override
   Widget build(BuildContext context) {
-    final ingresos =
-        ref.watch(ingresosControllerProvider).value ?? const <Ingreso>[];
-    final gastos = ref.watch(gastosControllerProvider).value ?? const <Gasto>[];
-    final cotizaciones =
-        ref.watch(cotizacionesControllerProvider).value ?? const <Cotizacion>[];
-    final detalles =
-        ref.watch(detalleCotizacionesControllerProvider).value ??
-        const <DetalleCotizacion>[];
-    final clientes = {
+    final incomes =
+        ref.watch(incomesControllerProvider).value ?? const <Income>[];
+    final expenses =
+        ref.watch(expensesControllerProvider).value ?? const <Expense>[];
+    final estimates =
+        ref.watch(estimatesControllerProvider).value ?? const <SalesDocument>[];
+    final details =
+        ref.watch(estimateLinesControllerProvider).value ??
+        const <DocumentLine>[];
+    final customers = {
       for (final item
-          in (ref.watch(clientesControllerProvider).value ?? const <Cliente>[]))
+          in (ref.watch(customersControllerProvider).value ??
+              const <Customer>[]))
         item.id: item,
     };
-    final categorias = {
+    final categories = {
       for (final item
-          in (ref.watch(gastoCategoriasControllerProvider).value ??
-              const <GastoCategoria>[]))
+          in (ref.watch(expenseCategoriesControllerProvider).value ??
+              const <ExpenseCategory>[]))
         item.id: item,
     };
-    final productos = {
+    final products = {
       for (final item
-          in (ref.watch(productosControllerProvider).value ??
-              const <ProductoServicio>[]))
+          in (ref.watch(productsControllerProvider).value ?? const <Product>[]))
         item.id: item,
     };
-    final recurrentes =
-        ref.watch(gastosRecurrentesControllerProvider).value ??
-        const <GastoRecurrente>[];
-    final linkedIncomeByExpense = _incomeByLinkedExpense(ingresos);
-    final linkedExpenseTotal = gastos.fold<double>(
+    final recurringItems =
+        ref.watch(recurringExpensesControllerProvider).value ??
+        const <RecurringExpense>[];
+    final linkedIncomeByExpense = _incomeByLinkedExpense(incomes);
+    final linkedExpenseTotal = expenses.fold<double>(
       0,
       (sum, item) =>
-          sum + (linkedIncomeByExpense.containsKey(item.id) ? item.monto : 0),
+          sum + (linkedIncomeByExpense.containsKey(item.id) ? item.amount : 0),
     );
     final linkedIncomeTotal = linkedIncomeByExpense.values.fold<double>(
       0,
@@ -70,67 +71,69 @@ class _AnaliticaPageState extends ConsumerState<AnaliticaPage> {
         ? 0.0
         : linkedIncomeTotal / linkedExpenseTotal;
 
-    final actualMonths = _buildHistoricalMonths(
-      ingresos: ingresos,
-      gastos: gastos,
-      cotizaciones: cotizaciones,
-      detalles: detalles,
-      clientes: clientes,
-      categorias: categorias,
-      productos: productos,
+    final currentMonths = _buildHistoricalMonths(
+      incomes: incomes,
+      expenses: expenses,
+      estimates: estimates,
+      details: details,
+      customers: customers,
+      categories: categories,
+      products: products,
       months: 6,
     );
     final weeklyRows = _buildWeeklyRows(
-      ingresos: ingresos,
-      gastos: gastos,
-      cotizaciones: cotizaciones,
-      detalles: detalles,
-      productos: productos,
+      incomes: incomes,
+      expenses: expenses,
+      estimates: estimates,
+      details: details,
+      products: products,
       weeks: 8,
     );
     final forecastMonths = _buildForecastMonths(
-      actualMonths: actualMonths,
-      recurrentes: recurrentes,
+      currentMonths: currentMonths,
+      recurringItems: recurringItems,
       horizon: 12,
     );
     final forecastWeeks = _buildForecastWeeks(
-      actualWeeks: weeklyRows,
-      recurrentes: recurrentes,
+      currentWeeks: weeklyRows,
+      recurringItems: recurringItems,
       horizon: 2,
     );
     final projectionRows = _selectedProjection.isWeekly
         ? forecastWeeks.take(_selectedProjection.periodCount).toList()
         : forecastMonths.take(_selectedProjection.periodCount).toList();
-    final totalForecastIngresos = projectionRows.fold<double>(
+    final totalForecastIncomes = projectionRows.fold<double>(
       0,
-      (sum, item) => sum + item.ingresos,
+      (sum, item) => sum + item.incomes,
     );
-    final totalForecastGastos = projectionRows.fold<double>(
+    final totalForecastExpenses = projectionRows.fold<double>(
       0,
-      (sum, item) => sum + item.gastos,
+      (sum, item) => sum + item.expenses,
     );
-    final totalForecastLibre = projectionRows.fold<double>(
+    final totalForecastFree = projectionRows.fold<double>(
       0,
-      (sum, item) => sum + item.dineroLibre,
+      (sum, item) => sum + item.moneyFree,
     );
-    final recentCoverage = actualMonths.isEmpty
+    final recentCoverage = currentMonths.isEmpty
         ? 0.0
-        : actualMonths.last.coverageRatio;
-    final burnMultiple = actualMonths.isEmpty
+        : currentMonths.last.coverageRatio;
+    final burnMultiple = currentMonths.isEmpty
         ? 0.0
-        : actualMonths.last.burnMultiple;
-    final annualRunRate = actualMonths.isEmpty
+        : currentMonths.last.burnMultiple;
+    final annualRunRate = currentMonths.isEmpty
         ? 0.0
-        : actualMonths.map((item) => item.ingresos).reduce((a, b) => a + b) /
-              actualMonths.length *
+        : currentMonths.map((item) => item.incomes).reduce((a, b) => a + b) /
+              currentMonths.length *
               12;
-    final averageFreeCash = actualMonths.isEmpty
+    final averageFreeCash = currentMonths.isEmpty
         ? 0.0
-        : actualMonths.map((item) => item.flujoCaja).reduce((a, b) => a + b) /
-              actualMonths.length;
+        : currentMonths
+                  .map((item) => item.flowCashbox)
+                  .reduce((a, b) => a + b) /
+              currentMonths.length;
     final scenarioBase = projectionRows.isEmpty
         ? 0.0
-        : totalForecastLibre / projectionRows.length;
+        : totalForecastFree / projectionRows.length;
     final scenarioConservative = scenarioBase * 0.88;
     final scenarioExpansion = scenarioBase * 1.12;
 
@@ -138,9 +141,9 @@ class _AnaliticaPageState extends ConsumerState<AnaliticaPage> {
       child: Column(
         children: [
           PageHeader(
-            title: 'Analítica',
+            title: 'Analytics',
             subtitle:
-                'Lectura financiera avanzada con flujo libre, cobertura, burn multiple y proyecciones operativas.',
+                'Advanced view: free cash flow, coverage, burn multiple and projections.',
           ),
           SizedBox(height: 18),
           LayoutBuilder(
@@ -151,7 +154,7 @@ class _AnaliticaPageState extends ConsumerState<AnaliticaPage> {
                   children: [
                     _WeeklyPulseCard(rows: weeklyRows),
                     SizedBox(height: 12),
-                    _MonthlyBarCard(rows: actualMonths),
+                    _MonthlyBarCard(rows: currentMonths),
                   ],
                 );
               }
@@ -161,20 +164,20 @@ class _AnaliticaPageState extends ConsumerState<AnaliticaPage> {
                 children: [
                   Expanded(child: _WeeklyPulseCard(rows: weeklyRows)),
                   SizedBox(width: 12),
-                  Expanded(child: _MonthlyBarCard(rows: actualMonths)),
+                  Expanded(child: _MonthlyBarCard(rows: currentMonths)),
                 ],
               );
             },
           ),
           SizedBox(height: 12),
           SectionCard(
-            title: 'Indicadores clave',
+            title: 'Key indicators',
             child: _AnalyticsSummaryStrip(
               items: [
                 _AnalyticsSummaryItem(
-                  title: 'Cobertura operativa',
+                  title: 'Operating coverage',
                   value: '${recentCoverage.toStringAsFixed(2)}x',
-                  subtitle: 'Ingresos / gastos del ultimo mes',
+                  subtitle: 'Income vs. expenses, last month',
                   accent: AppColors.primary,
                 ),
                 _AnalyticsSummaryItem(
@@ -182,19 +185,19 @@ class _AnaliticaPageState extends ConsumerState<AnaliticaPage> {
                   value: burnMultiple.isFinite
                       ? '${burnMultiple.toStringAsFixed(2)}x'
                       : '0.00x',
-                  subtitle: 'Gastos / utilidad confirmada',
+                  subtitle: 'Expenses / confirmed profit',
                   accent: AppColors.accent,
                 ),
                 _AnalyticsSummaryItem(
-                  title: 'Run rate anual',
-                  value: formatMxn(annualRunRate),
-                  subtitle: 'Promedio mensual anualizado',
+                  title: 'Annual run rate',
+                  value: formatMoney(annualRunRate),
+                  subtitle: 'Annualized monthly average',
                   accent: AppColors.success,
                 ),
                 _AnalyticsSummaryItem(
-                  title: 'Flujo libre promedio',
-                  value: formatMxn(averageFreeCash),
-                  subtitle: 'Ingreso cobrado menos gasto mensual',
+                  title: 'Average free cash flow',
+                  value: formatMoney(averageFreeCash),
+                  subtitle: 'Collected income minus monthly expenses',
                   accent: AppColors.warning,
                 ),
               ],
@@ -202,27 +205,27 @@ class _AnaliticaPageState extends ConsumerState<AnaliticaPage> {
           ),
           SizedBox(height: 12),
           SectionCard(
-            title: 'Impacto de gastos vinculados',
+            title: 'Linked expense impact',
             child: _AnalyticsSummaryStrip(
               items: [
                 _AnalyticsSummaryItem(
-                  title: 'Ingresos atribuidos',
-                  value: formatMxn(linkedIncomeTotal),
-                  subtitle: 'Ingresos relacionados a un gasto específico',
+                  title: 'Attributed income',
+                  value: formatMoney(linkedIncomeTotal),
+                  subtitle: 'Income linked to a specific expense',
                   accent: AppColors.primary,
                 ),
                 _AnalyticsSummaryItem(
-                  title: 'Diferencia neta',
-                  value: formatMxn(linkedDelta),
-                  subtitle: 'Ingresos vinculados menos gasto relacionado',
+                  title: 'Net difference',
+                  value: formatMoney(linkedDelta),
+                  subtitle: 'Linked income minus related expense',
                   accent: linkedDelta >= 0
                       ? AppColors.success
                       : AppColors.error,
                 ),
                 _AnalyticsSummaryItem(
-                  title: 'Cobertura vinculada',
+                  title: 'Linked coverage',
                   value: '${linkedCoverage.toStringAsFixed(2)}x',
-                  subtitle: 'Ingreso relacionado / gasto relacionado',
+                  subtitle: 'Linked income / linked expense',
                   accent: AppColors.accent,
                 ),
               ],
@@ -231,9 +234,9 @@ class _AnaliticaPageState extends ConsumerState<AnaliticaPage> {
           SizedBox(height: 12),
           _ProjectionCard(
             rows: projectionRows,
-            totalIngresos: totalForecastIngresos,
-            totalGastos: totalForecastGastos,
-            totalLibre: totalForecastLibre,
+            totalIncomes: totalForecastIncomes,
+            totalExpenses: totalForecastExpenses,
+            totalFree: totalForecastFree,
             selectedProjection: _selectedProjection,
             onProjectionChanged: (value) {
               setState(() => _selectedProjection = value);
@@ -241,25 +244,25 @@ class _AnaliticaPageState extends ConsumerState<AnaliticaPage> {
           ),
           SizedBox(height: 12),
           SectionCard(
-            title: 'Escenarios y lectura',
+            title: 'Scenarios and interpretation',
             child: _AnalyticsSummaryStrip(
               items: [
                 _AnalyticsSummaryItem(
-                  title: 'Escenario conservador',
-                  value: formatMxn(scenarioConservative),
-                  subtitle: '12% menos dinero libre promedio',
+                  title: 'Conservative scenario',
+                  value: formatMoney(scenarioConservative),
+                  subtitle: '12% lower average free cash',
                   accent: AppColors.warning,
                 ),
                 _AnalyticsSummaryItem(
-                  title: 'Escenario base',
-                  value: formatMxn(scenarioBase),
-                  subtitle: 'Promedio esperado por mes',
+                  title: 'Base scenario',
+                  value: formatMoney(scenarioBase),
+                  subtitle: 'Expected monthly average',
                   accent: AppColors.primary,
                 ),
                 _AnalyticsSummaryItem(
-                  title: 'Escenario expansion',
-                  value: formatMxn(scenarioExpansion),
-                  subtitle: '12% mas dinero libre promedio',
+                  title: 'Expansion scenario',
+                  value: formatMoney(scenarioExpansion),
+                  subtitle: '12% higher average free cash',
                   accent: AppColors.success,
                 ),
               ],
@@ -267,7 +270,7 @@ class _AnaliticaPageState extends ConsumerState<AnaliticaPage> {
           ),
           SizedBox(height: 12),
           _ResultsBreakdownList(
-            rows: [...actualMonths, ...projectionRows],
+            rows: [...currentMonths, ...projectionRows],
             selectedProjection: _selectedProjection,
             onProjectionChanged: (value) {
               setState(() => _selectedProjection = value);
@@ -387,12 +390,12 @@ class _WeeklyPulseCard extends StatelessWidget {
   Widget build(BuildContext context) {
     if (rows.isEmpty) {
       return SectionCard(
-        title: 'Pulso semanal',
+        title: 'Weekly pulse',
         trailing: _AnalyticsLegend(
           items: [
-            ('Gastos', AppColors.accent),
-            ('Utilidad confirmada', AppColors.primary),
-            ('Dinero libre', AppColors.success),
+            ('Expenses', AppColors.accent),
+            ('Confirmed profit', AppColors.primary),
+            ('Free cash', AppColors.success),
           ],
         ),
         child: InlineEmptyMessage(),
@@ -403,29 +406,25 @@ class _WeeklyPulseCard extends StatelessWidget {
         ? 10.0
         : rows
                   .expand(
-                    (row) => [
-                      row.gastos,
-                      row.utilidadConfirmada,
-                      row.dineroLibre,
-                    ],
+                    (row) => [row.expenses, row.profitConfirmed, row.moneyFree],
                   )
                   .reduce(math.max) *
               1.18;
 
     return SectionCard(
-      title: 'Pulso semanal',
+      title: 'Weekly pulse',
       trailing: _AnalyticsLegend(
         items: [
-          ('Gastos', AppColors.accent),
-          ('Utilidad confirmada', AppColors.primary),
-          ('Dinero libre', AppColors.success),
+          ('Expenses', AppColors.accent),
+          ('Confirmed profit', AppColors.primary),
+          ('Free cash', AppColors.success),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Compara el gasto semanal contra la utilidad confirmada por cotizaciones aprobadas para entender cuanto dinero queda realmente libre.',
+            'Compares weekly spending with profit from accepted estimates to show how much cash is really free.',
             style: TextStyle(
               color: AppColors.textSecondary,
               fontSize: 12,
@@ -460,15 +459,18 @@ class _WeeklyPulseCard extends StatelessWidget {
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      reservedSize: 94,
-                      getTitlesWidget: (value, _) => Text(
-                        formatMxn(value),
-                        style: TextStyle(
-                          color: AppColors.textMuted,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      reservedSize: 56,
+                      getTitlesWidget: (value, meta) =>
+                          hideOffGridAxisLabel(value, meta)
+                          ? const SizedBox.shrink()
+                          : Text(
+                              formatMoneyAxis(value),
+                              style: TextStyle(
+                                color: AppColors.textMuted,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                     ),
                   ),
                   bottomTitles: AxisTitles(
@@ -497,19 +499,19 @@ class _WeeklyPulseCard extends StatelessWidget {
                 lineBarsData: [
                   _analyticsLine(
                     rows: rows,
-                    selector: (row) => row.gastos,
+                    selector: (row) => row.expenses,
                     color: AppColors.accent,
                     fillOpacity: 0.02,
                   ),
                   _analyticsLine(
                     rows: rows,
-                    selector: (row) => row.utilidadConfirmada,
+                    selector: (row) => row.profitConfirmed,
                     color: AppColors.primary,
                     fillOpacity: 0.08,
                   ),
                   _analyticsLine(
                     rows: rows,
-                    selector: (row) => row.dineroLibre,
+                    selector: (row) => row.moneyFree,
                     color: AppColors.success,
                     fillOpacity: 0.04,
                   ),
@@ -521,7 +523,7 @@ class _WeeklyPulseCard extends StatelessWidget {
                     getTooltipItems: (spots) => spots
                         .map(
                           (spot) => LineTooltipItem(
-                            formatMxn(spot.y),
+                            formatMoney(spot.y),
                             TextStyle(
                               color: AppColors.white,
                               fontWeight: FontWeight.w700,
@@ -549,12 +551,12 @@ class _MonthlyBarCard extends StatelessWidget {
   Widget build(BuildContext context) {
     if (rows.isEmpty) {
       return SectionCard(
-        title: 'Cierre mensual',
+        title: 'Monthly close',
         trailing: _AnalyticsLegend(
           items: [
-            ('Ingresos', AppColors.primary),
-            ('Gastos', AppColors.accent),
-            ('Flujo de caja', AppColors.success),
+            ('Income', AppColors.primary),
+            ('Expenses', AppColors.accent),
+            ('Cash flow', AppColors.success),
           ],
         ),
         child: InlineEmptyMessage(),
@@ -564,24 +566,24 @@ class _MonthlyBarCard extends StatelessWidget {
     final maxY = rows.isEmpty
         ? 10.0
         : rows
-                  .expand((row) => [row.ingresos, row.gastos, row.flujoCaja])
+                  .expand((row) => [row.incomes, row.expenses, row.flowCashbox])
                   .reduce(math.max) *
               1.18;
 
     return SectionCard(
-      title: 'Cierre mensual',
+      title: 'Monthly close',
       trailing: _AnalyticsLegend(
         items: [
-          ('Ingresos', AppColors.primary),
-          ('Gastos', AppColors.accent),
-          ('Flujo de caja', AppColors.success),
+          ('Income', AppColors.primary),
+          ('Expenses', AppColors.accent),
+          ('Cash flow', AppColors.success),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Lectura mensual mas directa: cuanto entro, cuanto salio y cuanto flujo quedo despues de operar.',
+            'Monthly view: money in, money out and what was left.',
             style: TextStyle(
               color: AppColors.textSecondary,
               fontSize: 12,
@@ -615,15 +617,18 @@ class _MonthlyBarCard extends StatelessWidget {
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      reservedSize: 94,
-                      getTitlesWidget: (value, _) => Text(
-                        formatMxn(value),
-                        style: TextStyle(
-                          color: AppColors.textMuted,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      reservedSize: 56,
+                      getTitlesWidget: (value, meta) =>
+                          hideOffGridAxisLabel(value, meta)
+                          ? const SizedBox.shrink()
+                          : Text(
+                              formatMoneyAxis(value),
+                              style: TextStyle(
+                                color: AppColors.textMuted,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                     ),
                   ),
                   bottomTitles: AxisTitles(
@@ -657,9 +662,9 @@ class _MonthlyBarCard extends StatelessWidget {
                         x: entry.key,
                         barsSpace: 6,
                         barRods: [
-                          _barRod(entry.value.ingresos, AppColors.primary),
-                          _barRod(entry.value.gastos, AppColors.accent),
-                          _barRod(entry.value.flujoCaja, AppColors.success),
+                          _barRod(entry.value.incomes, AppColors.primary),
+                          _barRod(entry.value.expenses, AppColors.accent),
+                          _barRod(entry.value.flowCashbox, AppColors.success),
                         ],
                       ),
                     )
@@ -669,9 +674,9 @@ class _MonthlyBarCard extends StatelessWidget {
                   touchTooltipData: BarTouchTooltipData(
                     getTooltipColor: (_) => AppColors.ink,
                     getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                      final labels = ['Ingresos', 'Gastos', 'Flujo'];
+                      final labels = ['Income', 'Expenses', 'Flow'];
                       return BarTooltipItem(
-                        '${labels[rodIndex]} ${formatMxn(rod.toY)}',
+                        '${labels[rodIndex]} ${formatMoney(rod.toY)}',
                         TextStyle(
                           color: AppColors.white,
                           fontWeight: FontWeight.w700,
@@ -692,17 +697,17 @@ class _MonthlyBarCard extends StatelessWidget {
 class _ProjectionCard extends StatelessWidget {
   _ProjectionCard({
     required this.rows,
-    required this.totalIngresos,
-    required this.totalGastos,
-    required this.totalLibre,
+    required this.totalIncomes,
+    required this.totalExpenses,
+    required this.totalFree,
     required this.selectedProjection,
     required this.onProjectionChanged,
   });
 
   final List<_AnalyticsRow> rows;
-  final double totalIngresos;
-  final double totalGastos;
-  final double totalLibre;
+  final double totalIncomes;
+  final double totalExpenses;
+  final double totalFree;
   final _ProjectionRangeOption selectedProjection;
   final ValueChanged<_ProjectionRangeOption> onProjectionChanged;
 
@@ -710,7 +715,7 @@ class _ProjectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     if (rows.isEmpty) {
       return SectionCard(
-        title: 'Proyeccion operativa',
+        title: 'Operating projection',
         trailing: SizedBox(
           width: 170,
           child: _ProjectionRangeDropdown(
@@ -727,16 +732,16 @@ class _ProjectionCard extends StatelessWidget {
         : rows
                   .expand(
                     (row) => [
-                      row.ingresos,
-                      row.gastos,
-                      math.max(0, row.dineroLibre),
+                      row.incomes,
+                      row.expenses,
+                      math.max(0, row.moneyFree),
                     ],
                   )
                   .reduce(math.max) *
               1.18;
 
     return SectionCard(
-      title: 'Proyeccion operativa',
+      title: 'Operating projection',
       trailing: SizedBox(
         width: 170,
         child: _ProjectionRangeDropdown(
@@ -750,22 +755,22 @@ class _ProjectionCard extends StatelessWidget {
           _AnalyticsSummaryStrip(
             items: [
               _AnalyticsSummaryItem(
-                title: 'Ingresos proyectados',
-                value: formatMxn(totalIngresos),
-                subtitle: 'Total en el horizonte seleccionado',
+                title: 'Projected income',
+                value: formatMoney(totalIncomes),
+                subtitle: 'Total over the selected horizon',
                 accent: AppColors.primary,
               ),
               _AnalyticsSummaryItem(
-                title: 'Gastos proyectados',
-                value: formatMxn(totalGastos),
-                subtitle: 'Base operativa esperada',
+                title: 'Projected expenses',
+                value: formatMoney(totalExpenses),
+                subtitle: 'Expected operating base',
                 accent: AppColors.accent,
               ),
               _AnalyticsSummaryItem(
-                title: 'Dinero libre proyectado',
-                value: formatMxn(totalLibre),
-                subtitle: 'Resultado neto proyectado',
-                accent: totalLibre >= 0 ? AppColors.success : AppColors.error,
+                title: 'Projected free cash',
+                value: formatMoney(totalFree),
+                subtitle: 'Projected net result',
+                accent: totalFree >= 0 ? AppColors.success : AppColors.error,
               ),
             ],
           ),
@@ -796,15 +801,18 @@ class _ProjectionCard extends StatelessWidget {
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      reservedSize: 94,
-                      getTitlesWidget: (value, _) => Text(
-                        formatMxn(value),
-                        style: TextStyle(
-                          color: AppColors.textMuted,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      reservedSize: 56,
+                      getTitlesWidget: (value, meta) =>
+                          hideOffGridAxisLabel(value, meta)
+                          ? const SizedBox.shrink()
+                          : Text(
+                              formatMoneyAxis(value),
+                              style: TextStyle(
+                                color: AppColors.textMuted,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                     ),
                   ),
                   bottomTitles: AxisTitles(
@@ -840,18 +848,18 @@ class _ProjectionCard extends StatelessWidget {
                 lineBarsData: [
                   _analyticsLine(
                     rows: rows,
-                    selector: (row) => row.ingresos,
+                    selector: (row) => row.incomes,
                     color: AppColors.primary,
                     fillOpacity: 0.06,
                   ),
                   _analyticsLine(
                     rows: rows,
-                    selector: (row) => row.gastos,
+                    selector: (row) => row.expenses,
                     color: AppColors.accent,
                   ),
                   _analyticsLine(
                     rows: rows,
-                    selector: (row) => math.max(0, row.dineroLibre),
+                    selector: (row) => math.max(0, row.moneyFree),
                     color: AppColors.success,
                     fillOpacity: 0.04,
                   ),
@@ -863,7 +871,7 @@ class _ProjectionCard extends StatelessWidget {
                     getTooltipItems: (spots) => spots
                         .map(
                           (spot) => LineTooltipItem(
-                            formatMxn(spot.y),
+                            formatMoney(spot.y),
                             TextStyle(
                               color: AppColors.white,
                               fontWeight: FontWeight.w700,
@@ -906,12 +914,16 @@ class _AnalyticsLegend extends StatelessWidget {
                   ),
                 ),
                 SizedBox(width: 6),
-                Text(
-                  trText(item.$1),
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
+                Flexible(
+                  child: Text(
+                    trText(item.$1),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
@@ -934,12 +946,12 @@ class _ProjectionRangeDropdown extends StatelessWidget {
       initialValue: value,
       isExpanded: true,
       menuMaxHeight: 320,
-      borderRadius: cotimaxMenuBorderRadius,
+      borderRadius: appMenuBorderRadius,
       dropdownColor: AppColors.muted,
       elevation: 0,
-      icon: cotimaxDropdownIcon,
-      style: cotimaxDropdownTextStyle,
-      decoration: cotimaxDropdownDecoration(
+      icon: appDropdownIcon,
+      style: appDropdownTextStyle,
+      decoration: appDropdownDecoration(
         isDense: true,
         contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       ),
@@ -950,7 +962,7 @@ class _ProjectionRangeDropdown extends StatelessWidget {
               child: Text(
                 trText(option.label),
                 overflow: TextOverflow.ellipsis,
-                style: cotimaxDropdownTextStyle,
+                style: appDropdownTextStyle,
               ),
             ),
           )
@@ -978,7 +990,7 @@ class _ResultsBreakdownList extends StatelessWidget {
   Widget build(BuildContext context) {
     if (rows.isEmpty) {
       return SectionCard(
-        title: 'Tabla de resultados',
+        title: 'Results table',
         trailing: SizedBox(
           width: 170,
           child: _ProjectionRangeDropdown(
@@ -991,7 +1003,7 @@ class _ResultsBreakdownList extends StatelessWidget {
     }
 
     return SectionCard(
-      title: 'Tabla de resultados',
+      title: 'Results table',
       trailing: SizedBox(
         width: 170,
         child: _ProjectionRangeDropdown(
@@ -1008,7 +1020,7 @@ class _ResultsBreakdownList extends StatelessWidget {
                 Expanded(
                   flex: 2,
                   child: Text(
-                    trText('Periodo'),
+                    trText('Period'),
                     style: TextStyle(
                       color: AppColors.textSecondary,
                       fontWeight: FontWeight.w700,
@@ -1018,7 +1030,7 @@ class _ResultsBreakdownList extends StatelessWidget {
                 ),
                 Expanded(
                   child: Text(
-                    trText('Ingresos'),
+                    trText('Income'),
                     style: TextStyle(
                       color: AppColors.textSecondary,
                       fontWeight: FontWeight.w700,
@@ -1028,7 +1040,7 @@ class _ResultsBreakdownList extends StatelessWidget {
                 ),
                 Expanded(
                   child: Text(
-                    trText('Gastos'),
+                    trText('Expenses'),
                     style: TextStyle(
                       color: AppColors.textSecondary,
                       fontWeight: FontWeight.w700,
@@ -1038,7 +1050,7 @@ class _ResultsBreakdownList extends StatelessWidget {
                 ),
                 Expanded(
                   child: Text(
-                    trText('Libre'),
+                    trText('Free cash'),
                     style: TextStyle(
                       color: AppColors.textSecondary,
                       fontWeight: FontWeight.w700,
@@ -1070,7 +1082,7 @@ class _ResultsExpansionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final periodType = row.isProjected
-        ? trText('Proyeccion')
+        ? trText('Projection')
         : trText('Actual');
 
     return Theme(
@@ -1124,7 +1136,7 @@ class _ResultsExpansionRow extends StatelessWidget {
               ),
               Expanded(
                 child: Text(
-                  formatMxn(row.ingresos),
+                  formatMoney(row.incomes),
                   style: TextStyle(
                     color: AppColors.textPrimary,
                     fontWeight: FontWeight.w600,
@@ -1134,7 +1146,7 @@ class _ResultsExpansionRow extends StatelessWidget {
               ),
               Expanded(
                 child: Text(
-                  formatMxn(row.gastos),
+                  formatMoney(row.expenses),
                   style: TextStyle(
                     color: AppColors.textPrimary,
                     fontWeight: FontWeight.w600,
@@ -1144,9 +1156,9 @@ class _ResultsExpansionRow extends StatelessWidget {
               ),
               Expanded(
                 child: Text(
-                  formatMxn(row.dineroLibre),
+                  formatMoney(row.moneyFree),
                   style: TextStyle(
-                    color: row.dineroLibre >= 0
+                    color: row.moneyFree >= 0
                         ? AppColors.success
                         : AppColors.error,
                     fontWeight: FontWeight.w700,
@@ -1159,10 +1171,7 @@ class _ResultsExpansionRow extends StatelessWidget {
           subtitle: Padding(
             padding: EdgeInsets.only(top: 6),
             child: Text(
-              tr(
-                '$periodType • ${row.sections.length} secciones',
-                '$periodType • ${row.sections.length} sections',
-              ),
+              '$periodType • ${row.sections.length} sections',
               style: TextStyle(
                 color: AppColors.textSecondary,
                 fontSize: 11,
@@ -1217,27 +1226,27 @@ class _PeriodMetricsStrip extends StatelessWidget {
       runSpacing: 10,
       children: [
         _PeriodMetricLine(
-          label: trText('Ingresos'),
-          value: formatMxn(row.ingresos),
+          label: trText('Income'),
+          value: formatMoney(row.incomes),
           color: AppColors.primary,
         ),
         _PeriodMetricLine(
-          label: trText('Gastos'),
-          value: formatMxn(row.gastos),
+          label: trText('Expenses'),
+          value: formatMoney(row.expenses),
           color: AppColors.accent,
         ),
         _PeriodMetricLine(
-          label: trText('Utilidad confirmada'),
-          value: formatMxn(row.utilidadConfirmada),
+          label: trText('Confirmed profit'),
+          value: formatMoney(row.profitConfirmed),
           color: AppColors.success,
         ),
         _PeriodMetricLine(
-          label: trText('Flujo libre'),
-          value: formatMxn(row.dineroLibre),
-          color: row.dineroLibre >= 0 ? AppColors.success : AppColors.error,
+          label: trText('Free cash'),
+          value: formatMoney(row.moneyFree),
+          color: row.moneyFree >= 0 ? AppColors.success : AppColors.error,
         ),
         _PeriodMetricLine(
-          label: trText('Cobertura'),
+          label: trText('Coverage'),
           value: '${row.coverageRatio.toStringAsFixed(2)}x',
           color: AppColors.textSecondary,
         ),
@@ -1262,7 +1271,7 @@ class _PeriodMetricLine extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.09),
+        color: const Color(0xFFF2F2F2),
         borderRadius: BorderRadius.circular(14),
       ),
       child: RichText(
@@ -1325,7 +1334,7 @@ class _BreakdownSectionCard extends StatelessWidget {
               ),
               SizedBox(width: 12),
               Text(
-                formatMxn(section.total),
+                formatMoney(section.total),
                 style: TextStyle(
                   color: tone,
                   fontWeight: FontWeight.w700,
@@ -1336,10 +1345,7 @@ class _BreakdownSectionCard extends StatelessWidget {
           ),
           SizedBox(height: 4),
           Text(
-            tr(
-              '${section.items.length} movimientos',
-              '${section.items.length} entries',
-            ),
+            '${section.items.length} entries',
             style: TextStyle(
               color: AppColors.textSecondary,
               fontWeight: FontWeight.w600,
@@ -1377,9 +1383,7 @@ class _BreakdownSectionItemTile extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
-        color: highlighted
-            ? AppColors.primary.withValues(alpha: 0.06)
-            : Colors.transparent,
+        color: highlighted ? AppColors.hover : Colors.transparent,
         border: Border(
           bottom: isLast
               ? BorderSide.none
@@ -1404,7 +1408,7 @@ class _BreakdownSectionItemTile extends StatelessWidget {
               ),
               SizedBox(width: 12),
               Text(
-                formatMxn(item.amount),
+                formatMoney(item.amount),
                 style: TextStyle(
                   color: positive ? AppColors.success : AppColors.error,
                   fontWeight: FontWeight.w700,
@@ -1463,13 +1467,13 @@ BarChartRodData _barRod(double value, Color color) {
 }
 
 List<_AnalyticsRow> _buildHistoricalMonths({
-  required List<Ingreso> ingresos,
-  required List<Gasto> gastos,
-  required List<Cotizacion> cotizaciones,
-  required List<DetalleCotizacion> detalles,
-  required Map<String, Cliente> clientes,
-  required Map<String, GastoCategoria> categorias,
-  required Map<String, ProductoServicio> productos,
+  required List<Income> incomes,
+  required List<Expense> expenses,
+  required List<SalesDocument> estimates,
+  required List<DocumentLine> details,
+  required Map<String, Customer> customers,
+  required Map<String, ExpenseCategory> categories,
+  required Map<String, Product> products,
   required int months,
 }) {
   final now = DateTime.now();
@@ -1477,81 +1481,80 @@ List<_AnalyticsRow> _buildHistoricalMonths({
     months,
     (index) => DateTime(now.year, now.month - (months - 1 - index)),
   );
-  final quoteUtilityByMonth = _approvedQuoteUtilityByMonth(
-    cotizaciones: cotizaciones,
-    detalles: detalles,
-    productos: productos,
+  final estimateUtilityByMonth = _approvedEstimateUtilityByMonth(
+    estimates: estimates,
+    details: details,
+    products: products,
   );
 
   return monthKeys.map((monthKey) {
-    final ingresosDelMes =
-        ingresos.where((item) => _sameMonth(item.fecha, monthKey)).toList()
-          ..sort((a, b) => b.fecha.compareTo(a.fecha));
-    final gastosDelMes =
-        gastos.where((item) => _sameMonth(item.fecha, monthKey)).toList()
-          ..sort((a, b) => b.fecha.compareTo(a.fecha));
-    final cotizacionesDelMes = _approvedQuoteItemsForMonth(
+    final incomesOfMonth =
+        incomes.where((item) => _sameMonth(item.date, monthKey)).toList()
+          ..sort((a, b) => b.date.compareTo(a.date));
+    final expensesOfMonth =
+        expenses.where((item) => _sameMonth(item.date, monthKey)).toList()
+          ..sort((a, b) => b.date.compareTo(a.date));
+    final estimatesOfMonth = _approvedEstimateItemsForMonth(
       monthKey: monthKey,
-      cotizaciones: cotizaciones,
-      detalles: detalles,
-      clientes: clientes,
-      productos: productos,
+      estimates: estimates,
+      details: details,
+      customers: customers,
+      products: products,
     );
-    final ingresosMes = ingresosDelMes.fold<double>(
+    final incomesMonth = incomesOfMonth.fold<double>(
       0,
-      (sum, item) => sum + item.monto,
+      (sum, item) => sum + item.amount,
     );
-    final gastosMes = gastosDelMes.fold<double>(
+    final expensesMonth = expensesOfMonth.fold<double>(
       0,
-      (sum, item) => sum + item.monto,
+      (sum, item) => sum + item.amount,
     );
-    final utilidadMes = quoteUtilityByMonth[monthKey] ?? 0.0;
+    final profitMonth = estimateUtilityByMonth[monthKey] ?? 0.0;
 
     return _AnalyticsRow(
       period: monthKey,
       label: DateFormat('MMM yy', currentIntlLocale()).format(monthKey),
-      ingresos: ingresosMes,
-      gastos: gastosMes,
-      utilidadConfirmada: utilidadMes,
-      flujoCaja: ingresosMes - gastosMes,
-      dineroLibre: utilidadMes - gastosMes,
+      incomes: incomesMonth,
+      expenses: expensesMonth,
+      profitConfirmed: profitMonth,
+      flowCashbox: incomesMonth - expensesMonth,
+      moneyFree: profitMonth - expensesMonth,
       isProjected: false,
       sections: [
         _AnalyticsSection(
-          title: 'Cotizaciones aprobadas',
-          total: cotizacionesDelMes.fold<double>(
+          title: 'Accepted estimates',
+          total: estimatesOfMonth.fold<double>(
             0,
             (sum, item) => sum + item.amount,
           ),
-          items: cotizacionesDelMes,
+          items: estimatesOfMonth,
         ),
         _AnalyticsSection(
-          title: 'Ingresos cobrados',
-          total: ingresosMes,
-          items: ingresosDelMes
+          title: 'Collected income',
+          total: incomesMonth,
+          items: incomesOfMonth
               .map(
                 (item) => _AnalyticsSectionItem(
-                  label:
-                      clientes[item.clienteId]?.nombre ?? 'Ingreso registrado',
+                  label: customers[item.customerId]?.name ?? 'Recorded income',
                   subtitle:
-                      '${DateFormat('dd/MM/yyyy', currentIntlLocale()).format(item.fecha)} • ${trText(item.metodoPago.label)} • ${item.referencia}',
-                  amount: item.monto,
+                      '${DateFormat('MM/dd/yyyy', currentIntlLocale()).format(item.date)} • ${trText(item.paymentMethod.label)} • ${item.reference}',
+                  amount: item.amount,
                 ),
               )
               .toList(),
         ),
         _AnalyticsSection(
-          title: 'Gastos del periodo',
-          total: -gastosMes,
-          items: gastosDelMes
+          title: 'Period expenses',
+          total: -expensesMonth,
+          items: expensesOfMonth
               .map(
                 (item) => _AnalyticsSectionItem(
                   label:
-                      categorias[item.gastoCategoriaId]?.nombre ??
-                      item.gastoCategoriaId,
+                      categories[item.expenseCategoryId]?.name ??
+                      item.expenseCategoryId,
                   subtitle:
-                      '${DateFormat('dd/MM/yyyy', currentIntlLocale()).format(item.fecha)} • ${item.proveedor} • ${item.descripcion}',
-                  amount: -item.monto,
+                      '${DateFormat('MM/dd/yyyy', currentIntlLocale()).format(item.date)} • ${item.vendor} • ${item.description}',
+                  amount: -item.amount,
                 ),
               )
               .toList(),
@@ -1562,30 +1565,30 @@ List<_AnalyticsRow> _buildHistoricalMonths({
 }
 
 List<_AnalyticsRow> _buildForecastMonths({
-  required List<_AnalyticsRow> actualMonths,
-  required List<GastoRecurrente> recurrentes,
+  required List<_AnalyticsRow> currentMonths,
+  required List<RecurringExpense> recurringItems,
   required int horizon,
 }) {
-  final incomeSeries = actualMonths.map((item) => item.ingresos).toList();
-  final expenseSeries = actualMonths.map((item) => item.gastos).toList();
-  final utilitySeries = actualMonths
-      .map((item) => item.utilidadConfirmada)
+  final incomeSeries = currentMonths.map((item) => item.incomes).toList();
+  final expenseSeries = currentMonths.map((item) => item.expenses).toList();
+  final utilitySeries = currentMonths
+      .map((item) => item.profitConfirmed)
       .toList();
-  final recurringExpense = _monthlyRecurringExpenseEstimate(recurrentes);
+  final recurringExpense = _monthlyRecurringExpenseEstimate(recurringItems);
   final incomeTrend = _growthTrend(incomeSeries);
   final expenseTrend = _growthTrend(expenseSeries);
   final utilityTrend = _growthTrend(utilitySeries);
   final rows = <_AnalyticsRow>[];
-  var currentMonth = actualMonths.isEmpty
+  var currentMonth = currentMonths.isEmpty
       ? DateTime(DateTime.now().year, DateTime.now().month)
-      : actualMonths.last.period;
+      : currentMonths.last.period;
 
   for (var index = 0; index < horizon; index++) {
     currentMonth = DateTime(currentMonth.year, currentMonth.month + 1);
-    final projectedIngresos = math
+    final projectedIncomes = math
         .max(0, _weightedAverage(incomeSeries) * (1 + (incomeTrend * 0.35)))
         .toDouble();
-    final projectedGastos = math
+    final projectedExpenses = math
         .max(
           recurringExpense,
           _weightedAverage(expenseSeries) * (1 + (expenseTrend * 0.25)),
@@ -1598,52 +1601,51 @@ List<_AnalyticsRow> _buildForecastMonths({
     final row = _AnalyticsRow(
       period: currentMonth,
       label: DateFormat('MMM yy', currentIntlLocale()).format(currentMonth),
-      ingresos: projectedIngresos,
-      gastos: projectedGastos,
-      utilidadConfirmada: projectedUtility,
-      flujoCaja: projectedIngresos - projectedGastos,
-      dineroLibre: projectedUtility - projectedGastos,
+      incomes: projectedIncomes,
+      expenses: projectedExpenses,
+      profitConfirmed: projectedUtility,
+      flowCashbox: projectedIncomes - projectedExpenses,
+      moneyFree: projectedUtility - projectedExpenses,
       isProjected: true,
       sections: [
         _AnalyticsSection(
-          title: 'Ingresos proyectados',
-          total: projectedIngresos,
+          title: 'Projected income',
+          total: projectedIncomes,
           items: [
             _AnalyticsSectionItem(
-              label: 'Tendencia de ingresos cobrados',
-              subtitle: 'Estimado con promedio ponderado y tendencia reciente',
-              amount: projectedIngresos,
+              label: 'Collected income trend',
+              subtitle: 'Estimated using weighted average and recent trend',
+              amount: projectedIncomes,
             ),
           ],
         ),
         _AnalyticsSection(
-          title: 'Utilidad confirmada proyectada',
+          title: 'Projected confirmed profit',
           total: projectedUtility,
           items: [
             _AnalyticsSectionItem(
-              label: 'Cotizaciones aprobadas estimadas',
-              subtitle: 'Modelo basado en aprobaciones y utilidad historica',
+              label: 'Estimated accepted estimates',
+              subtitle: 'Model based on approvals and historical profit',
               amount: projectedUtility,
             ),
           ],
         ),
         _AnalyticsSection(
-          title: 'Gastos proyectados',
-          total: -projectedGastos,
+          title: 'Projected expenses',
+          total: -projectedExpenses,
           items: [
             _AnalyticsSectionItem(
-              label: 'Base operativa y gasto recurrente',
-              subtitle:
-                  'Incluye tendencia de gasto y cargas recurrentes activas',
-              amount: -projectedGastos,
+              label: 'Operating base and recurring expense',
+              subtitle: 'Includes spending trend and active recurring charges',
+              amount: -projectedExpenses,
             ),
           ],
         ),
       ],
     );
     rows.add(row);
-    incomeSeries.add(projectedIngresos);
-    expenseSeries.add(projectedGastos);
+    incomeSeries.add(projectedIncomes);
+    expenseSeries.add(projectedExpenses);
     utilitySeries.add(projectedUtility);
   }
 
@@ -1651,30 +1653,30 @@ List<_AnalyticsRow> _buildForecastMonths({
 }
 
 List<_AnalyticsRow> _buildForecastWeeks({
-  required List<_AnalyticsRow> actualWeeks,
-  required List<GastoRecurrente> recurrentes,
+  required List<_AnalyticsRow> currentWeeks,
+  required List<RecurringExpense> recurringItems,
   required int horizon,
 }) {
-  final incomeSeries = actualWeeks.map((item) => item.ingresos).toList();
-  final expenseSeries = actualWeeks.map((item) => item.gastos).toList();
-  final utilitySeries = actualWeeks
-      .map((item) => item.utilidadConfirmada)
+  final incomeSeries = currentWeeks.map((item) => item.incomes).toList();
+  final expenseSeries = currentWeeks.map((item) => item.expenses).toList();
+  final utilitySeries = currentWeeks
+      .map((item) => item.profitConfirmed)
       .toList();
-  final recurringExpense = _weeklyRecurringExpenseEstimate(recurrentes);
+  final recurringExpense = _weeklyRecurringExpenseEstimate(recurringItems);
   final incomeTrend = _growthTrend(incomeSeries);
   final expenseTrend = _growthTrend(expenseSeries);
   final utilityTrend = _growthTrend(utilitySeries);
   final rows = <_AnalyticsRow>[];
-  var currentWeek = actualWeeks.isEmpty
+  var currentWeek = currentWeeks.isEmpty
       ? _startOfWeek(DateTime.now())
-      : actualWeeks.last.period;
+      : currentWeeks.last.period;
 
   for (var index = 0; index < horizon; index++) {
     currentWeek = currentWeek.add(Duration(days: 7));
-    final projectedIngresos = math
+    final projectedIncomes = math
         .max(0, _weightedAverage(incomeSeries) * (1 + (incomeTrend * 0.18)))
         .toDouble();
-    final projectedGastos = math
+    final projectedExpenses = math
         .max(
           recurringExpense,
           _weightedAverage(expenseSeries) * (1 + (expenseTrend * 0.14)),
@@ -1686,52 +1688,52 @@ List<_AnalyticsRow> _buildForecastWeeks({
 
     final row = _AnalyticsRow(
       period: currentWeek,
-      label: 'Sem ${index + 1}',
-      ingresos: projectedIngresos,
-      gastos: projectedGastos,
-      utilidadConfirmada: projectedUtility,
-      flujoCaja: projectedIngresos - projectedGastos,
-      dineroLibre: projectedUtility - projectedGastos,
+      label: 'Wk ${index + 1}',
+      incomes: projectedIncomes,
+      expenses: projectedExpenses,
+      profitConfirmed: projectedUtility,
+      flowCashbox: projectedIncomes - projectedExpenses,
+      moneyFree: projectedUtility - projectedExpenses,
       isProjected: true,
       sections: [
         _AnalyticsSection(
-          title: 'Ingresos proyectados',
-          total: projectedIngresos,
+          title: 'Projected income',
+          total: projectedIncomes,
           items: [
             _AnalyticsSectionItem(
-              label: 'Tendencia semanal de ingresos',
-              subtitle: 'Proyeccion basada en semanas recientes',
-              amount: projectedIngresos,
+              label: 'Weekly income trend',
+              subtitle: 'Projection based on recent weeks',
+              amount: projectedIncomes,
             ),
           ],
         ),
         _AnalyticsSection(
-          title: 'Utilidad confirmada proyectada',
+          title: 'Projected confirmed profit',
           total: projectedUtility,
           items: [
             _AnalyticsSectionItem(
-              label: 'Cotizaciones aprobadas esperadas',
-              subtitle: 'Estimado con comportamiento reciente',
+              label: 'Expected accepted estimates',
+              subtitle: 'Estimated from recent behavior',
               amount: projectedUtility,
             ),
           ],
         ),
         _AnalyticsSection(
-          title: 'Gastos proyectados',
-          total: -projectedGastos,
+          title: 'Projected expenses',
+          total: -projectedExpenses,
           items: [
             _AnalyticsSectionItem(
-              label: 'Carga operativa semanal',
-              subtitle: 'Incluye recurrencias activas y tendencia de gasto',
-              amount: -projectedGastos,
+              label: 'Weekly operating load',
+              subtitle: 'Includes active recurring items and spending trend',
+              amount: -projectedExpenses,
             ),
           ],
         ),
       ],
     );
     rows.add(row);
-    incomeSeries.add(projectedIngresos);
-    expenseSeries.add(projectedGastos);
+    incomeSeries.add(projectedIncomes);
+    expenseSeries.add(projectedExpenses);
     utilitySeries.add(projectedUtility);
   }
 
@@ -1739,18 +1741,18 @@ List<_AnalyticsRow> _buildForecastWeeks({
 }
 
 List<_AnalyticsRow> _buildWeeklyRows({
-  required List<Ingreso> ingresos,
-  required List<Gasto> gastos,
-  required List<Cotizacion> cotizaciones,
-  required List<DetalleCotizacion> detalles,
-  required Map<String, ProductoServicio> productos,
+  required List<Income> incomes,
+  required List<Expense> expenses,
+  required List<SalesDocument> estimates,
+  required List<DocumentLine> details,
+  required Map<String, Product> products,
   required int weeks,
 }) {
   final currentWeek = _startOfWeek(DateTime.now());
-  final quoteUtilityByWeek = _approvedQuoteUtilityByWeek(
-    cotizaciones: cotizaciones,
-    detalles: detalles,
-    productos: productos,
+  final estimateUtilityByWeek = _approvedEstimateUtilityByWeek(
+    estimates: estimates,
+    details: details,
+    products: products,
   );
 
   return List.generate(weeks, (index) {
@@ -1758,93 +1760,91 @@ List<_AnalyticsRow> _buildWeeklyRows({
       Duration(days: (weeks - 1 - index) * 7),
     );
     final weekEnd = weekStart.add(Duration(days: 6));
-    final ingresosSemana = ingresos
+    final incomesWeek = incomes
         .where(
           (item) =>
-              !item.fecha.isBefore(weekStart) && !item.fecha.isAfter(weekEnd),
+              !item.date.isBefore(weekStart) && !item.date.isAfter(weekEnd),
         )
-        .fold<double>(0, (sum, item) => sum + item.monto);
-    final gastosSemana = gastos
+        .fold<double>(0, (sum, item) => sum + item.amount);
+    final expensesWeek = expenses
         .where(
           (item) =>
-              !item.fecha.isBefore(weekStart) && !item.fecha.isAfter(weekEnd),
+              !item.date.isBefore(weekStart) && !item.date.isAfter(weekEnd),
         )
-        .fold<double>(0, (sum, item) => sum + item.monto);
-    final utilidadSemana = quoteUtilityByWeek[weekStart] ?? 0.0;
+        .fold<double>(0, (sum, item) => sum + item.amount);
+    final profitWeek = estimateUtilityByWeek[weekStart] ?? 0.0;
 
     return _AnalyticsRow(
       period: weekStart,
-      label: DateFormat('dd MMM', currentIntlLocale()).format(weekStart),
-      ingresos: ingresosSemana,
-      gastos: gastosSemana,
-      utilidadConfirmada: utilidadSemana,
-      flujoCaja: ingresosSemana - gastosSemana,
-      dineroLibre: utilidadSemana - gastosSemana,
+      label: DateFormat('MMM d', currentIntlLocale()).format(weekStart),
+      incomes: incomesWeek,
+      expenses: expensesWeek,
+      profitConfirmed: profitWeek,
+      flowCashbox: incomesWeek - expensesWeek,
+      moneyFree: profitWeek - expensesWeek,
       isProjected: false,
       sections: const [],
     );
   });
 }
 
-Map<DateTime, double> _approvedQuoteUtilityByMonth({
-  required List<Cotizacion> cotizaciones,
-  required List<DetalleCotizacion> detalles,
-  required Map<String, ProductoServicio> productos,
+Map<DateTime, double> _approvedEstimateUtilityByMonth({
+  required List<SalesDocument> estimates,
+  required List<DocumentLine> details,
+  required Map<String, Product> products,
 }) {
   final approved = {
-    for (final item in cotizaciones.where((item) => item.estatus.isClosedWon))
+    for (final item in estimates.where((item) => item.status.isClosedWon))
       item.id: item,
   };
   final map = <DateTime, double>{};
 
-  for (final item in detalles) {
-    final cotizacion = approved[item.cotizacionId];
-    if (cotizacion == null) continue;
+  for (final item in details) {
+    final estimate = approved[item.estimateId];
+    if (estimate == null) continue;
     final monthKey = DateTime(
-      cotizacion.fechaEmision.year,
-      cotizacion.fechaEmision.month,
+      estimate.issueDate.year,
+      estimate.issueDate.month,
     );
-    final cost =
-        (productos[item.productoServicioId]?.costo ?? 0) * item.cantidad;
+    final cost = (products[item.productId]?.cost ?? 0) * item.quantity;
     map.update(
       monthKey,
-      (value) => value + (item.importe - cost),
-      ifAbsent: () => item.importe - cost,
+      (value) => value + (item.amount - cost),
+      ifAbsent: () => item.amount - cost,
     );
   }
 
   return map;
 }
 
-List<_AnalyticsSectionItem> _approvedQuoteItemsForMonth({
+List<_AnalyticsSectionItem> _approvedEstimateItemsForMonth({
   required DateTime monthKey,
-  required List<Cotizacion> cotizaciones,
-  required List<DetalleCotizacion> detalles,
-  required Map<String, Cliente> clientes,
-  required Map<String, ProductoServicio> productos,
+  required List<SalesDocument> estimates,
+  required List<DocumentLine> details,
+  required Map<String, Customer> customers,
+  required Map<String, Product> products,
 }) {
-  final approved = cotizaciones
+  final approved = estimates
       .where(
         (item) =>
-            item.estatus.isClosedWon && _sameMonth(item.fechaEmision, monthKey),
+            item.status.isClosedWon && _sameMonth(item.issueDate, monthKey),
       )
       .toList();
   final items = <_AnalyticsSectionItem>[];
 
-  for (final cotizacion in approved) {
-    final lines = detalles
-        .where((item) => item.cotizacionId == cotizacion.id)
+  for (final estimate in approved) {
+    final lines = details
+        .where((item) => item.estimateId == estimate.id)
         .toList();
     final utility = lines.fold<double>(0, (sum, line) {
-      final cost =
-          (productos[line.productoServicioId]?.costo ?? 0) * line.cantidad;
-      return sum + (line.importe - cost);
+      final cost = (products[line.productId]?.cost ?? 0) * line.quantity;
+      return sum + (line.amount - cost);
     });
     items.add(
       _AnalyticsSectionItem(
-        label: cotizacion.folio,
+        label: estimate.folio,
         subtitle:
-            '${clientes[cotizacion.clienteId]?.nombre ?? cotizacion.clienteId} • ${DateFormat('dd/MM/yyyy', currentIntlLocale()).format(cotizacion.fechaEmision)}',
+            '${customers[estimate.customerId]?.name ?? estimate.customerId} • ${DateFormat('MM/dd/yyyy', currentIntlLocale()).format(estimate.issueDate)}',
         amount: utility,
       ),
     );
@@ -1853,27 +1853,26 @@ List<_AnalyticsSectionItem> _approvedQuoteItemsForMonth({
   return items;
 }
 
-Map<DateTime, double> _approvedQuoteUtilityByWeek({
-  required List<Cotizacion> cotizaciones,
-  required List<DetalleCotizacion> detalles,
-  required Map<String, ProductoServicio> productos,
+Map<DateTime, double> _approvedEstimateUtilityByWeek({
+  required List<SalesDocument> estimates,
+  required List<DocumentLine> details,
+  required Map<String, Product> products,
 }) {
   final approved = {
-    for (final item in cotizaciones.where((item) => item.estatus.isClosedWon))
+    for (final item in estimates.where((item) => item.status.isClosedWon))
       item.id: item,
   };
   final map = <DateTime, double>{};
 
-  for (final item in detalles) {
-    final cotizacion = approved[item.cotizacionId];
-    if (cotizacion == null) continue;
-    final weekKey = _startOfWeek(cotizacion.fechaEmision);
-    final cost =
-        (productos[item.productoServicioId]?.costo ?? 0) * item.cantidad;
+  for (final item in details) {
+    final estimate = approved[item.estimateId];
+    if (estimate == null) continue;
+    final weekKey = _startOfWeek(estimate.issueDate);
+    final cost = (products[item.productId]?.cost ?? 0) * item.quantity;
     map.update(
       weekKey,
-      (value) => value + (item.importe - cost),
-      ifAbsent: () => item.importe - cost,
+      (value) => value + (item.amount - cost),
+      ifAbsent: () => item.amount - cost,
     );
   }
 
@@ -1899,30 +1898,29 @@ double _growthTrend(List<double> source) {
   return growth.clamp(-0.18, 0.18);
 }
 
-double _monthlyRecurringExpenseEstimate(List<GastoRecurrente> rows) {
+double _monthlyRecurringExpenseEstimate(List<RecurringExpense> rows) {
   var total = 0.0;
-  for (final item in rows.where((row) => row.activo)) {
-    total += switch (item.frecuencia) {
-      RecurrenceFrequency.ninguna => 0,
-      RecurrenceFrequency.cadaDia => item.monto * 30,
-      RecurrenceFrequency.diasDeLaSemana =>
-        item.monto * item.diasSemana.length * 4.2,
-      RecurrenceFrequency.finDeSemana => item.monto * 8.6,
-      RecurrenceFrequency.cadaSemana => item.monto * 4.33,
-      RecurrenceFrequency.cadaDosSemanas => item.monto * 2.16,
-      RecurrenceFrequency.cadaCuatroSemanas => item.monto * 1.08,
-      RecurrenceFrequency.cadaMes => item.monto,
-      RecurrenceFrequency.cadaDosMeses => item.monto / 2,
-      RecurrenceFrequency.cadaTresMeses => item.monto / 3,
-      RecurrenceFrequency.cadaCuatroMeses => item.monto / 4,
-      RecurrenceFrequency.cadaSeisMeses => item.monto / 6,
-      RecurrenceFrequency.cadaAnio => item.monto / 12,
+  for (final item in rows.where((row) => row.active)) {
+    total += switch (item.frequency) {
+      RecurrenceFrequency.none => 0,
+      RecurrenceFrequency.everyDay => item.amount * 30,
+      RecurrenceFrequency.weekdays => item.amount * item.daysWeek.length * 4.2,
+      RecurrenceFrequency.weekend => item.amount * 8.6,
+      RecurrenceFrequency.everyWeek => item.amount * 4.33,
+      RecurrenceFrequency.everyTwoWeeks => item.amount * 2.16,
+      RecurrenceFrequency.everyFourWeeks => item.amount * 1.08,
+      RecurrenceFrequency.everyMonth => item.amount,
+      RecurrenceFrequency.everyTwoMonths => item.amount / 2,
+      RecurrenceFrequency.everyThreeMonths => item.amount / 3,
+      RecurrenceFrequency.everyFourMonths => item.amount / 4,
+      RecurrenceFrequency.everySixMonths => item.amount / 6,
+      RecurrenceFrequency.everyYear => item.amount / 12,
     };
   }
   return total;
 }
 
-double _weeklyRecurringExpenseEstimate(List<GastoRecurrente> rows) {
+double _weeklyRecurringExpenseEstimate(List<RecurringExpense> rows) {
   return _monthlyRecurringExpenseEstimate(rows) / 4.33;
 }
 
@@ -1938,12 +1936,12 @@ DateTime _startOfWeek(DateTime value) {
   ).subtract(Duration(days: value.weekday - 1));
 }
 
-Map<String, double> _incomeByLinkedExpense(List<Ingreso> ingresos) {
+Map<String, double> _incomeByLinkedExpense(List<Income> incomes) {
   final map = <String, double>{};
-  for (final item in ingresos) {
-    final gastoId = item.gastoFuenteId.trim();
-    if (gastoId.isEmpty) continue;
-    map[gastoId] = (map[gastoId] ?? 0) + item.monto;
+  for (final item in incomes) {
+    final expenseId = item.sourceExpenseId.trim();
+    if (expenseId.isEmpty) continue;
+    map[expenseId] = (map[expenseId] ?? 0) + item.amount;
   }
   return map;
 }
@@ -1952,28 +1950,28 @@ class _AnalyticsRow {
   _AnalyticsRow({
     required this.period,
     required this.label,
-    required this.ingresos,
-    required this.gastos,
-    required this.utilidadConfirmada,
-    required this.flujoCaja,
-    required this.dineroLibre,
+    required this.incomes,
+    required this.expenses,
+    required this.profitConfirmed,
+    required this.flowCashbox,
+    required this.moneyFree,
     required this.isProjected,
     required this.sections,
   });
 
   final DateTime period;
   final String label;
-  final double ingresos;
-  final double gastos;
-  final double utilidadConfirmada;
-  final double flujoCaja;
-  final double dineroLibre;
+  final double incomes;
+  final double expenses;
+  final double profitConfirmed;
+  final double flowCashbox;
+  final double moneyFree;
   final bool isProjected;
   final List<_AnalyticsSection> sections;
 
-  double get coverageRatio => gastos == 0 ? 0 : ingresos / gastos;
+  double get coverageRatio => expenses == 0 ? 0 : incomes / expenses;
   double get burnMultiple =>
-      utilidadConfirmada <= 0 ? 0 : gastos / utilidadConfirmada;
+      profitConfirmed <= 0 ? 0 : expenses / profitConfirmed;
 }
 
 class _AnalyticsSection {
@@ -2013,13 +2011,13 @@ class _ProjectionRangeOption {
 }
 
 const projectionRangeOptions = <_ProjectionRangeOption>[
-  _ProjectionRangeOption(label: '1 semana', periodCount: 1, isWeekly: true),
-  _ProjectionRangeOption(label: '2 semanas', periodCount: 2, isWeekly: true),
-  _ProjectionRangeOption(label: '1 mes', periodCount: 1, isWeekly: false),
-  _ProjectionRangeOption(label: '2 meses', periodCount: 2, isWeekly: false),
-  _ProjectionRangeOption(label: '3 meses', periodCount: 3, isWeekly: false),
-  _ProjectionRangeOption(label: '4 meses', periodCount: 4, isWeekly: false),
-  _ProjectionRangeOption(label: '5 meses', periodCount: 5, isWeekly: false),
-  _ProjectionRangeOption(label: '6 meses', periodCount: 6, isWeekly: false),
-  _ProjectionRangeOption(label: '1 año', periodCount: 12, isWeekly: false),
+  _ProjectionRangeOption(label: '1 week', periodCount: 1, isWeekly: true),
+  _ProjectionRangeOption(label: '2 weeks', periodCount: 2, isWeekly: true),
+  _ProjectionRangeOption(label: '1 month', periodCount: 1, isWeekly: false),
+  _ProjectionRangeOption(label: '2 months', periodCount: 2, isWeekly: false),
+  _ProjectionRangeOption(label: '3 months', periodCount: 3, isWeekly: false),
+  _ProjectionRangeOption(label: '4 months', periodCount: 4, isWeekly: false),
+  _ProjectionRangeOption(label: '5 months', periodCount: 5, isWeekly: false),
+  _ProjectionRangeOption(label: '6 months', periodCount: 6, isWeekly: false),
+  _ProjectionRangeOption(label: '1 year', periodCount: 12, isWeekly: false),
 ];

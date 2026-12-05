@@ -4,7 +4,7 @@ import 'dart:async';
 import 'dart:html' as html;
 import 'dart:typed_data';
 
-import 'package:cotimax/core/platform/product_image_picker_types.dart';
+import 'package:invoicevelo/core/platform/product_image_picker_types.dart';
 
 Future<ProductImagePickResult?> pickProductImage() async {
   final input = html.FileUploadInputElement()..accept = 'image/*';

@@ -1,23 +1,30 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:cotimax/core/constants/app_colors.dart';
-import 'package:cotimax/core/constants/app_spacing.dart';
-import 'package:cotimax/core/localization/app_localization.dart';
-import 'package:cotimax/core/platform/logo_picker.dart';
-import 'package:cotimax/features/configuracion/application/configuracion_controller.dart';
-import 'package:cotimax/features/clientes/application/clientes_controller.dart';
-import 'package:cotimax/features/materiales/application/materiales_controller.dart';
-import 'package:cotimax/features/cotizaciones/application/cotizacion_pdf_service.dart';
-import 'package:cotimax/features/cotizaciones/application/cotizaciones_controller.dart';
-import 'package:cotimax/features/integraciones/presentation/api_keys_section.dart';
-import 'package:cotimax/features/productos/application/productos_controller.dart';
-import 'package:cotimax/features/usuarios/application/usuarios_controller.dart';
-import 'package:cotimax/shared/enums/app_enums.dart';
-import 'package:cotimax/shared/models/domain_models.dart';
-import 'package:cotimax/shared/widgets/cotimax_rich_text_editor.dart';
-import 'package:cotimax/shared/widgets/cotimax_widgets.dart';
+import 'package:invoicevelo/core/constants/app_colors.dart';
+import 'package:invoicevelo/core/constants/app_spacing.dart';
+import 'package:invoicevelo/core/localization/app_localization.dart';
+import 'package:invoicevelo/core/platform/logo_picker.dart';
+import 'package:invoicevelo/core/utils/uuid.dart';
+import 'package:invoicevelo/features/settings/application/settings_controller.dart';
+import 'package:invoicevelo/features/auth/application/auth_controller.dart';
+import 'package:invoicevelo/core/routing/route_paths.dart';
+import 'package:invoicevelo/features/customers/application/customers_controller.dart';
+import 'package:invoicevelo/features/materials/application/materials_controller.dart';
+import 'package:invoicevelo/features/estimates/application/estimate_pdf_service.dart';
+import 'package:invoicevelo/features/estimates/application/estimates_controller.dart';
+import 'package:invoicevelo/features/products/application/products_controller.dart';
+import 'package:invoicevelo/features/users/application/users_controller.dart';
+import 'package:invoicevelo/shared/enums/app_enums.dart';
+import 'package:invoicevelo/shared/models/domain_models.dart';
+import 'package:invoicevelo/shared/widgets/app_rich_text_editor.dart';
+import 'package:invoicevelo/shared/widgets/app_widgets.dart';
+import 'package:invoicevelo/shared/widgets/us_fields.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import 'package:invoicevelo/features/billing/application/subscription_controller.dart';
+import 'package:invoicevelo/features/billing/presentation/upgrade_widgets.dart';
+import 'package:invoicevelo/shared/widgets/searchable_dropdown.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,77 +32,30 @@ import 'package:go_router/go_router.dart';
 import 'package:printing/printing.dart';
 
 List<({String value, String label})> localizationCurrencyOptions = [
-  (value: 'MXN', label: 'MXN - Peso mexicano'),
-  (value: 'USD', label: 'USD - Dólar estadounidense'),
-  (value: 'EUR', label: 'EUR - Euro'),
-  (value: 'GBP', label: 'GBP - Libra esterlina'),
-  (value: 'CAD', label: 'CAD - Dólar canadiense'),
-  (value: 'BRL', label: 'BRL - Real brasileño'),
-  (value: 'ARS', label: 'ARS - Peso argentino'),
-  (value: 'CLP', label: 'CLP - Peso chileno'),
-  (value: 'COP', label: 'COP - Peso colombiano'),
-  (value: 'PEN', label: 'PEN - Sol peruano'),
-  (value: 'UYU', label: 'UYU - Peso uruguayo'),
-  (value: 'PYG', label: 'PYG - Guaraní paraguayo'),
-  (value: 'BOB', label: 'BOB - Boliviano'),
-  (value: 'GTQ', label: 'GTQ - Quetzal guatemalteco'),
-  (value: 'CRC', label: 'CRC - Colón costarricense'),
-  (value: 'DOP', label: 'DOP - Peso dominicano'),
-  (value: 'JPY', label: 'JPY - Yen japonés'),
-  (value: 'CNY', label: 'CNY - Yuan chino'),
-  (value: 'INR', label: 'INR - Rupia india'),
-  (value: 'AUD', label: 'AUD - Dólar australiano'),
-  (value: 'NZD', label: 'NZD - Dólar neozelandés'),
-  (value: 'CHF', label: 'CHF - Franco suizo'),
-  (value: 'SEK', label: 'SEK - Corona sueca'),
-  (value: 'NOK', label: 'NOK - Corona noruega'),
-  (value: 'DKK', label: 'DKK - Corona danesa'),
-  (value: 'SGD', label: 'SGD - Dólar de Singapur'),
-  (value: 'HKD', label: 'HKD - Dólar de Hong Kong'),
-  (value: 'KRW', label: 'KRW - Won surcoreano'),
-  (value: 'ZAR', label: 'ZAR - Rand sudafricano'),
-  (value: 'AED', label: 'AED - Dírham de Emiratos'),
-];
-
-List<({String value, String label})> localizationLanguageOptions = [
-  (value: 'es-MX', label: 'Español'),
-  (value: 'en-US', label: 'Inglés'),
+  (value: 'USD', label: 'USD — US dollar (\$)'),
 ];
 
 List<({String value, String label})> localizationTimezoneOptions = [
-  (value: 'America/Tijuana', label: 'América/Tijuana (UTC-08:00)'),
-  (value: 'America/Hermosillo', label: 'América/Hermosillo (UTC-07:00)'),
-  (value: 'America/Mazatlan', label: 'América/Mazatlán (UTC-07:00)'),
-  (value: 'America/Mexico_City', label: 'América/Ciudad de México (UTC-06:00)'),
-  (value: 'America/Monterrey', label: 'América/Monterrey (UTC-06:00)'),
-  (value: 'America/Bogota', label: 'América/Bogotá (UTC-05:00)'),
-  (value: 'America/Lima', label: 'América/Lima (UTC-05:00)'),
-  (value: 'America/Santiago', label: 'América/Santiago (UTC-04:00)'),
-  (value: 'America/Caracas', label: 'América/Caracas (UTC-04:00)'),
-  (
-    value: 'America/Argentina/Buenos_Aires',
-    label: 'América/Buenos Aires (UTC-03:00)',
-  ),
-  (value: 'Europe/Madrid', label: 'Europa/Madrid (UTC+01:00)'),
-  (value: 'UTC', label: 'UTC (UTC+00:00)'),
+  (value: 'America/New_York', label: 'Eastern Time — New York'),
+  (value: 'America/Chicago', label: 'Central Time — Chicago'),
+  (value: 'America/Denver', label: 'Mountain Time — Denver'),
+  (value: 'America/Phoenix', label: 'Mountain Time (no DST) — Phoenix'),
+  (value: 'America/Los_Angeles', label: 'Pacific Time — Los Angeles'),
+  (value: 'America/Anchorage', label: 'Alaska Time — Anchorage'),
+  (value: 'Pacific/Honolulu', label: 'Hawaii Time — Honolulu'),
+  (value: 'America/Puerto_Rico', label: 'Atlantic Time — Puerto Rico'),
 ];
 
 List<({String value, String label})> localizationDateFormatOptions = [
-  (value: 'dd/MM/yyyy', label: 'dd/MM/yyyy'),
-  (value: 'dd-MM-yyyy', label: 'dd-MM-yyyy'),
-  (value: 'MM/dd/yyyy', label: 'MM/dd/yyyy'),
-  (value: 'yyyy-MM-dd', label: 'yyyy-MM-dd'),
-  (value: 'dd MMM yyyy', label: 'dd MMM yyyy'),
-  (value: 'MMMM dd, yyyy', label: 'MMMM dd, yyyy'),
+  (value: 'MM/dd/yyyy', label: '12/31/2026'),
+  (value: 'MMM d, yyyy', label: 'Dec 31, 2026'),
+  (value: 'MMMM d, yyyy', label: 'December 31, 2026'),
+  (value: 'yyyy-MM-dd', label: '2026-12-31 (ISO)'),
 ];
 
 List<({String value, String label})> localizationMoneyFormatOptions = [
-  (value: 'symbol_before', label: 'Símbolo antes del monto'),
-  (value: 'symbol_after', label: 'Símbolo después del monto'),
-  (value: 'code_before', label: 'Código antes del monto'),
-  (value: 'code_after', label: 'Código después del monto'),
-  (value: 'symbol_space_before', label: 'Símbolo antes con espacio'),
-  (value: 'code_space_before', label: 'Código antes con espacio'),
+  (value: 'symbol_before', label: '\$1,234.56'),
+  (value: 'code_before', label: 'USD 1,234.56'),
 ];
 
 String _resolveLocalizationValue(
@@ -112,30 +72,36 @@ String _resolveLocalizationValue(
   return options.first.value;
 }
 
-class ConfiguracionPage extends ConsumerStatefulWidget {
-  ConfiguracionPage({super.key});
+class SettingsPage extends ConsumerStatefulWidget {
+  SettingsPage({super.key});
 
   @override
-  ConsumerState<ConfiguracionPage> createState() => _ConfiguracionPageState();
+  ConsumerState<SettingsPage> createState() => _SettingsPageState();
 }
 
-class _ConfiguracionPageState extends ConsumerState<ConfiguracionPage> {
+class _SettingsPageState extends ConsumerState<SettingsPage> {
+  /// Template and font changes are Pro.
+  Future<void> _gatedDesign(VoidCallback apply) async {
+    if (!await requirePro(context, ref, ProFeature.documentDesign)) return;
+    if (mounted) setState(apply);
+  }
+
   int _mainTabIndex = 0;
   int _accountTabIndex = 0;
   int _invoiceTabIndex = 0;
   int _companyTabIndex = 0;
 
   String _invoiceDesign = 'Clean';
-  String _quoteDesign = 'corporativo';
+  String _documentDesign = 'corporate';
   String _creditDesign = 'Clean';
   String _purchaseOrderDesign = 'Clean';
-  String _pageOrientation = 'Retrato';
-  String _pageSize = 'A4';
+  String _pageOrientation = 'portrait';
+  String _pageSize = 'Letter';
   String _fontSize = '18';
-  String _logoSizeMode = 'Porcentaje';
+  String _logoSizeMode = 'percent';
   String _primaryFont = 'Arimo';
   String _secondaryFont = 'Arimo';
-  String _emptyColumnsMode = 'Espectaculo';
+  String _emptyColumnsMode = 'Show';
   bool _showPaidStamp = false;
   bool _showShippingAddress = false;
   bool _showPageNumber = false;
@@ -150,13 +116,12 @@ class _ConfiguracionPageState extends ConsumerState<ConfiguracionPage> {
   Timer? _designPreviewInputDebounce;
 
   static const _mainTabs = [
-    'Gestión de cuenta',
-    'Perfil',
-    'Empresa',
-    'Localización',
-    'Diseño de cotización',
-    'Impuestos',
-    'Integraciones',
+    'Account Management',
+    'Profile',
+    'Company',
+    'Localization',
+    'Document design',
+    'Taxes',
   ];
 
   static const _mainTabIcons = <IconData>[
@@ -166,16 +131,11 @@ class _ConfiguracionPageState extends ConsumerState<ConfiguracionPage> {
     Icons.language_outlined,
     Icons.design_services_outlined,
     Icons.percent_rounded,
-    Icons.hub_outlined,
   ];
 
-  static const _accountTabs = [
-    'Descripción general',
-    'Apariencia',
-    'Zona peligrosa',
-  ];
+  static const _accountTabs = ['Overview', 'Appearance', 'Danger Zone'];
 
-  static const _invoiceTabs = ['Configuración General', 'Cliente'];
+  static const _invoiceTabs = ['General Settings', 'Customer'];
 
   @override
   void initState() {
@@ -186,7 +146,7 @@ class _ConfiguracionPageState extends ConsumerState<ConfiguracionPage> {
     _backgroundColorController = TextEditingController(text: 'F7F9FC');
     _neutralColorController = TextEditingController(text: '1F2937');
     _logoSizeController.addListener(_handleDesignDraftInputChanged);
-    unawaited(CotizacionPdfService.prewarmDefaultAssets());
+    unawaited(EstimatePdfService.prewarmDefaultAssets());
   }
 
   @override
@@ -201,86 +161,86 @@ class _ConfiguracionPageState extends ConsumerState<ConfiguracionPage> {
     super.dispose();
   }
 
-  void _seedDesignStateFromEmpresa(EmpresaPerfil empresa) {
-    final version = '${empresa.id}-${empresa.updatedAt.microsecondsSinceEpoch}';
+  void _seedDesignStateFromCompany(CompanyProfile company) {
+    final version = '${company.id}-${company.updatedAt.microsecondsSinceEpoch}';
     if (_designSeedVersion == version) return;
     _designSeedVersion = version;
-    _quoteDesign = _normalizeQuoteDesignOption(
-      empresa.themeSeleccionado.trim().isEmpty
-          ? 'corporativo'
-          : empresa.themeSeleccionado.trim(),
+    _documentDesign = _normalizeDocumentDesignOption(
+      company.selectedTheme.trim().isEmpty
+          ? 'corporate'
+          : company.selectedTheme.trim(),
     );
-    _pageOrientation = empresa.quotePageOrientation;
-    _pageSize = empresa.quotePageSize;
-    _fontSize = empresa.quoteFontSize.toString();
-    _logoSizeMode = empresa.quoteLogoSizeMode;
-    _logoSizeController.text = empresa.quoteLogoSizeValue.toStringAsFixed(0);
-    _primaryFont = empresa.quotePrimaryFont;
-    _secondaryFont = empresa.quoteSecondaryFont;
-    _emptyColumnsMode = empresa.quoteEmptyColumnsMode;
-    _showPaidStamp = empresa.quoteShowPaidStamp;
-    _showShippingAddress = empresa.quoteShowShippingAddress;
-    _showPageNumber = empresa.quoteShowPageNumber;
-    CotizacionPdfService.prewarmFonts(_primaryFont);
-    _primaryColorController.text = empresa.colorPrimario.replaceAll('#', '');
-    _secondaryColorController.text = empresa.colorSecundario.replaceAll(
+    _pageOrientation = company.documentPageOrientation;
+    _pageSize = company.documentPageSize;
+    _fontSize = company.documentFontSize.toString();
+    _logoSizeMode = company.documentLogoSizeMode;
+    _logoSizeController.text = company.documentLogoSizeValue.toStringAsFixed(0);
+    _primaryFont = company.documentPrimaryFont;
+    _secondaryFont = company.documentSecondaryFont;
+    _emptyColumnsMode = company.documentEmptyColumnsMode;
+    _showPaidStamp = company.documentShowPaidStamp;
+    _showShippingAddress = company.documentShowShippingAddress;
+    _showPageNumber = company.documentShowPageNumber;
+    EstimatePdfService.prewarmFonts(_primaryFont);
+    _primaryColorController.text = company.primaryColor.replaceAll('#', '');
+    _secondaryColorController.text = company.secondaryColor.replaceAll('#', '');
+    _backgroundColorController.text = company.backgroundColor.replaceAll(
       '#',
       '',
     );
-    _backgroundColorController.text = empresa.colorFondo.replaceAll('#', '');
-    _neutralColorController.text = empresa.colorNeutro.replaceAll('#', '');
+    _neutralColorController.text = company.neutralColor.replaceAll('#', '');
   }
 
   void _handleDesignDraftInputChanged() {
     _designPreviewInputDebounce?.cancel();
     _designPreviewInputDebounce = Timer(const Duration(milliseconds: 180), () {
-      if (!mounted || _mainTabIndex != 3) return;
+      if (!mounted || _mainTabIndex != 4) return;
       setState(() {});
     });
   }
 
-  Future<void> _saveQuoteDesign(
-    EmpresaPerfil empresa, {
+  Future<void> _saveDocumentDesign(
+    CompanyProfile company, {
     bool showToast = true,
   }) async {
     if (_isSavingDesign) return;
     setState(() => _isSavingDesign = true);
     try {
       await ref
-          .read(configuracionRepositoryProvider)
-          .updateEmpresa(
-            empresa.copyWith(
-              colorPrimario:
+          .read(settingsRepositoryProvider)
+          .updateCompany(
+            company.copyWith(
+              primaryColor:
                   '#${_primaryColorController.text.replaceAll('#', '').trim()}',
-              colorSecundario:
+              secondaryColor:
                   '#${_secondaryColorController.text.replaceAll('#', '').trim()}',
-              colorFondo:
+              backgroundColor:
                   '#${_backgroundColorController.text.replaceAll('#', '').trim()}',
-              colorNeutro:
+              neutralColor:
                   '#${_neutralColorController.text.replaceAll('#', '').trim()}',
-              themeSeleccionado: _quoteDesign.trim().isEmpty
-                  ? 'corporativo'
-                  : _normalizeQuoteDesignOption(_quoteDesign.trim()),
-              quotePageOrientation: _pageOrientation,
-              quotePageSize: _pageSize,
-              quoteFontSize: int.tryParse(_fontSize) ?? 18,
-              quoteLogoSizeMode: _logoSizeMode,
-              quoteLogoSizeValue:
+              selectedTheme: _documentDesign.trim().isEmpty
+                  ? 'corporate'
+                  : _normalizeDocumentDesignOption(_documentDesign.trim()),
+              documentPageOrientation: _pageOrientation,
+              documentPageSize: _pageSize,
+              documentFontSize: int.tryParse(_fontSize) ?? 18,
+              documentLogoSizeMode: _logoSizeMode,
+              documentLogoSizeValue:
                   double.tryParse(_logoSizeController.text.trim()) ?? 24,
-              quotePrimaryFont: _primaryFont,
-              quoteSecondaryFont: _secondaryFont,
-              quoteEmptyColumnsMode: _emptyColumnsMode,
-              quoteShowPaidStamp: _showPaidStamp,
-              quoteShowShippingAddress: _showShippingAddress,
-              quoteEmbedAttachments: false,
-              quoteShowPageNumber: _showPageNumber,
+              documentPrimaryFont: _primaryFont,
+              documentSecondaryFont: _secondaryFont,
+              documentEmptyColumnsMode: _emptyColumnsMode,
+              documentShowPaidStamp: _showPaidStamp,
+              documentShowShippingAddress: _showShippingAddress,
+              documentEmbedAttachments: false,
+              documentShowPageNumber: _showPageNumber,
             ),
           );
-      ref.invalidate(empresaPerfilControllerProvider);
-      await ref.read(empresaPerfilControllerProvider.future);
+      ref.invalidate(companyProfileControllerProvider);
+      await ref.read(companyProfileControllerProvider.future);
       if (!mounted) return;
       if (showToast) {
-        ToastHelper.show(context, 'Diseño de cotización guardado.');
+        ToastHelper.show(context, 'Document design saved.');
       }
     } finally {
       if (mounted) {
@@ -289,22 +249,22 @@ class _ConfiguracionPageState extends ConsumerState<ConfiguracionPage> {
     }
   }
 
-  Future<void> _refreshQuoteDesignPreview() async {
+  Future<void> _refreshDocumentDesignPreview() async {
     if (!mounted) return;
     setState(() {});
   }
 
-  void _resetQuoteDesignDraft() {
+  void _resetDocumentDesignDraft() {
     if (_isSavingDesign) return;
     setState(() {
-      _quoteDesign = 'corporativo';
-      _pageOrientation = 'Retrato';
-      _pageSize = 'A4';
+      _documentDesign = 'corporate';
+      _pageOrientation = 'portrait';
+      _pageSize = 'Letter';
       _fontSize = '18';
-      _logoSizeMode = 'Porcentaje';
+      _logoSizeMode = 'percent';
       _primaryFont = 'Arimo';
       _secondaryFont = 'Arimo';
-      _emptyColumnsMode = 'Espectaculo';
+      _emptyColumnsMode = 'Show';
       _showPaidStamp = false;
       _showShippingAddress = false;
       _showPageNumber = false;
@@ -324,22 +284,23 @@ class _ConfiguracionPageState extends ConsumerState<ConfiguracionPage> {
     if (mainTabParam != null) {
       final normalizedMain = mainTabParam.trim().toLowerCase();
       final desiredTab = switch (normalizedMain) {
-        'cuenta' || 'account' || 'gestion' || 'gestion_de_cuenta' => 0,
-        'perfil' || 'profile' || 'usuario' || 'user' => 1,
-        'empresa' || 'company' => 2,
-        'localizacion' || 'localización' || 'locale' => 3,
-        'diseno' || 'diseño' || 'design' || 'cotizacion' => 4,
-        'impuestos' || 'tax' || 'taxes' => 5,
-        'integraciones' || 'api' || 'mcp' || 'muse' => 6,
+        'account' => 0,
+        'profile' || 'user' => 1,
+        'company' => 2,
+        'localization' || 'locale' => 3,
+        'design' => 4,
+        'tax' || 'taxes' => 5,
         _ => null,
       };
       if (desiredTab != null && desiredTab != _mainTabIndex) {
         _mainTabIndex = desiredTab;
       }
     }
-    if (companyTabParam == 'defaults' && _companyTabIndex != 2) {
+    if (companyTabParam == 'defaults' && _companyTabIndex != 3) {
+      _companyTabIndex = 3;
+    } else if (companyTabParam == 'logo' && _companyTabIndex != 2) {
       _companyTabIndex = 2;
-    } else if (companyTabParam == 'logo' && _companyTabIndex != 1) {
+    } else if (companyTabParam == 'invoicing' && _companyTabIndex != 1) {
       _companyTabIndex = 1;
     } else if (companyTabParam == 'details' && _companyTabIndex != 0) {
       _companyTabIndex = 0;
@@ -348,33 +309,33 @@ class _ConfiguracionPageState extends ConsumerState<ConfiguracionPage> {
       _invoiceTabIndex = _invoiceTabs.length - 1;
     }
 
-    final perfil = ref.watch(empresaPerfilControllerProvider);
-    final usuarioActual = ref.watch(usuarioActualControllerProvider);
+    final profile = ref.watch(companyProfileControllerProvider);
+    final currentUser = ref.watch(currentUserControllerProvider);
 
     return ListView(
       children: [
-        PageHeader(title: 'Configuración', subtitle: ''),
+        PageHeader(title: 'Settings', subtitle: ''),
         SizedBox(height: 12),
-        perfil.when(
+        profile.when(
           loading: LoadingSkeleton.new,
           error: (_, __) => ErrorStateWidget(
-            message: 'No se pudo cargar la configuración.',
+            message: 'Could not load settings.',
             onRetry: () {
-              ref.invalidate(empresaPerfilControllerProvider);
-              ref.invalidate(usuarioActualControllerProvider);
+              ref.invalidate(companyProfileControllerProvider);
+              ref.invalidate(currentUserControllerProvider);
             },
           ),
-          data: (empresa) => usuarioActual.when(
+          data: (company) => currentUser.when(
             loading: LoadingSkeleton.new,
             error: (_, __) => ErrorStateWidget(
-              message: 'No se pudo cargar la configuración.',
+              message: 'Could not load settings.',
               onRetry: () {
-                ref.invalidate(empresaPerfilControllerProvider);
-                ref.invalidate(usuarioActualControllerProvider);
+                ref.invalidate(companyProfileControllerProvider);
+                ref.invalidate(currentUserControllerProvider);
               },
             ),
-            data: (usuario) {
-              _seedDesignStateFromEmpresa(empresa);
+            data: (user) {
+              _seedDesignStateFromCompany(company);
               final wideSettings = MediaQuery.sizeOf(context).width >= 1100;
               final settingsNav = wideSettings
                   ? Column(
@@ -392,7 +353,7 @@ class _ConfiguracionPageState extends ConsumerState<ConfiguracionPage> {
                         ),
                       ),
                     )
-                  : CotimaxTabTrack(
+                  : AppTabTrack(
                       children: List.generate(
                         _mainTabs.length,
                         (index) => _TopConfigTab(
@@ -417,22 +378,31 @@ class _ConfiguracionPageState extends ConsumerState<ConfiguracionPage> {
                     ),
                     SizedBox(height: 20),
                   ],
+                  if (_mainTabIndex == 0) ...[
+                    const PlanSettingsCard(),
+                    SizedBox(height: 16),
+                  ],
+                  if (_mainTabIndex == 4 &&
+                      ref.watch(isProProvider) == false) ...[
+                    const ProLockHint(feature: ProFeature.documentDesign),
+                    SizedBox(height: 16),
+                  ],
                   if (_mainTabIndex == 0)
                     _AccountManagementSection(
-                      empresa: empresa,
-                      usuario: usuario,
+                      company: company,
+                      user: user,
                       tabIndex: _accountTabIndex,
                       tabs: _accountTabs,
                       onTabChanged: (index) =>
                           setState(() => _accountTabIndex = index),
                     ),
-                  if (_mainTabIndex == 1) _UserProfileSection(usuario: usuario),
+                  if (_mainTabIndex == 1) _UserProfileSection(user: user),
                   if (_mainTabIndex == 2)
                     _CompanySettingsSection(
                       key: ValueKey(
-                        'company-${empresa.updatedAt.microsecondsSinceEpoch}-${usuario.updatedAt.microsecondsSinceEpoch}-$_companyTabIndex',
+                        'company-${company.updatedAt.microsecondsSinceEpoch}-${user.updatedAt.microsecondsSinceEpoch}-$_companyTabIndex',
                       ),
-                      empresa: empresa,
+                      company: company,
                       initialTabIndex: _companyTabIndex,
                       onTabChanged: (index) =>
                           setState(() => _companyTabIndex = index),
@@ -440,17 +410,17 @@ class _ConfiguracionPageState extends ConsumerState<ConfiguracionPage> {
                   if (_mainTabIndex == 3)
                     _LocalizationSettingsSection(
                       key: ValueKey(
-                        'localizacion-${empresa.updatedAt.microsecondsSinceEpoch}',
+                        'localizacion-${company.updatedAt.microsecondsSinceEpoch}',
                       ),
-                      empresa: empresa,
+                      company: company,
                     ),
                   if (_mainTabIndex == 4)
                     _InvoiceDesignSection(
-                      empresa: empresa,
+                      company: company,
                       tabIndex: _invoiceTabIndex,
                       tabs: _invoiceTabs,
                       invoiceDesign: _invoiceDesign,
-                      quoteDesign: _quoteDesign,
+                      documentDesign: _documentDesign,
                       creditDesign: _creditDesign,
                       purchaseOrderDesign: _purchaseOrderDesign,
                       pageOrientation: _pageOrientation,
@@ -469,8 +439,8 @@ class _ConfiguracionPageState extends ConsumerState<ConfiguracionPage> {
                           setState(() => _invoiceTabIndex = index),
                       onInvoiceDesignChanged: (value) =>
                           setState(() => _invoiceDesign = value),
-                      onQuoteDesignChanged: (value) =>
-                          setState(() => _quoteDesign = value),
+                      onDocumentDesignChanged: (value) =>
+                          _gatedDesign(() => _documentDesign = value),
                       onCreditDesignChanged: (value) =>
                           setState(() => _creditDesign = value),
                       onPurchaseOrderDesignChanged: (value) =>
@@ -484,24 +454,23 @@ class _ConfiguracionPageState extends ConsumerState<ConfiguracionPage> {
                       onLogoSizeModeChanged: (value) =>
                           setState(() => _logoSizeMode = value),
                       onPrimaryFontChanged: (value) =>
-                          setState(() => _primaryFont = value),
+                          _gatedDesign(() => _primaryFont = value),
                       onSecondaryFontChanged: (value) =>
-                          setState(() => _secondaryFont = value),
+                          _gatedDesign(() => _secondaryFont = value),
                       onShowPageNumberChanged: (value) =>
                           setState(() => _showPageNumber = value),
                       isSaving: _isSavingDesign,
-                      onColorApplied: _refreshQuoteDesignPreview,
-                      onReset: _resetQuoteDesignDraft,
-                      onSave: () => _saveQuoteDesign(empresa),
+                      onColorApplied: _refreshDocumentDesignPreview,
+                      onReset: _resetDocumentDesignDraft,
+                      onSave: () => _saveDocumentDesign(company),
                     ),
                   if (_mainTabIndex == 5)
                     _TaxSettingsSection(
                       key: ValueKey(
-                        'impuestos-${empresa.updatedAt.microsecondsSinceEpoch}',
+                        'impuestos-${company.updatedAt.microsecondsSinceEpoch}',
                       ),
-                      empresa: empresa,
+                      company: company,
                     ),
-                  if (_mainTabIndex == 6) ApiKeysSection(),
                 ],
               );
               return SectionCard(
@@ -613,21 +582,21 @@ class _TopConfigTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CotimaxTabPill(label: label, selected: selected, onTap: onTap);
+    return AppTabPill(label: label, selected: selected, onTap: onTap);
   }
 }
 
 class _AccountManagementSection extends ConsumerWidget {
   _AccountManagementSection({
-    required this.empresa,
-    required this.usuario,
+    required this.company,
+    required this.user,
     required this.tabIndex,
     required this.tabs,
     required this.onTabChanged,
   });
 
-  final EmpresaPerfil empresa;
-  final UsuarioActual usuario;
+  final CompanyProfile company;
+  final CurrentUser user;
   final int tabIndex;
   final List<String> tabs;
   final ValueChanged<int> onTabChanged;
@@ -637,7 +606,7 @@ class _AccountManagementSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        CotimaxTabTrack(
+        AppTabTrack(
           children: List.generate(
             tabs.length,
             (index) => _TopConfigTab(
@@ -648,9 +617,9 @@ class _AccountManagementSection extends ConsumerWidget {
           ),
         ),
         SizedBox(height: 20),
-        if (tabIndex == 0) _GeneralAccountPanel(empresa: empresa),
+        if (tabIndex == 0) _GeneralAccountPanel(company: company),
         if (tabIndex == 1)
-          _AppearanceAccountPanel(initialDarkMode: usuario.modoOscuro),
+          _AppearanceAccountPanel(initialDarkMode: user.darkMode),
         if (tabIndex == 2) _DangerZonePanel(),
       ],
     );
@@ -669,12 +638,12 @@ class _AppearanceAccountPanel extends ConsumerStatefulWidget {
 
 class _AppearanceAccountPanelState
     extends ConsumerState<_AppearanceAccountPanel> {
-  late bool _modoOscuro;
+  late bool _darkMode;
 
   @override
   void initState() {
     super.initState();
-    _modoOscuro = widget.initialDarkMode;
+    _darkMode = widget.initialDarkMode;
   }
 
   @override
@@ -682,20 +651,20 @@ class _AppearanceAccountPanelState
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialDarkMode != widget.initialDarkMode &&
         !ref.read(themeChangeInProgressProvider)) {
-      _modoOscuro = widget.initialDarkMode;
+      _darkMode = widget.initialDarkMode;
     }
   }
 
   Future<void> _handleDarkModeChanged(bool value) async {
-    if (_modoOscuro == value || ref.read(themeChangeInProgressProvider)) {
+    if (_darkMode == value || ref.read(themeChangeInProgressProvider)) {
       return;
     }
 
-    final previousValue = _modoOscuro;
+    final previousValue = _darkMode;
     final nextThemeMode = value ? ThemeMode.dark : ThemeMode.light;
     final previousThemeMode = previousValue ? ThemeMode.dark : ThemeMode.light;
 
-    setState(() => _modoOscuro = value);
+    setState(() => _darkMode = value);
     ref.read(themeChangeInProgressProvider.notifier).state = true;
     await WidgetsBinding.instance.endOfFrame;
     ref.read(themeModeOverrideProvider.notifier).state = nextThemeMode;
@@ -703,19 +672,19 @@ class _AppearanceAccountPanelState
 
     try {
       await ref
-          .read(configuracionRepositoryProvider)
-          .updateUsuarioActualThemeMode(value);
-      ref.invalidate(usuarioActualControllerProvider);
-      await ref.read(usuarioActualControllerProvider.future);
+          .read(settingsRepositoryProvider)
+          .updateCurrentUserThemeMode(value);
+      ref.invalidate(currentUserControllerProvider);
+      await ref.read(currentUserControllerProvider.future);
       ref.read(themeModeOverrideProvider.notifier).state = null;
 
       if (!mounted) return;
-      ToastHelper.show(context, 'Modo oscuro actualizado.');
+      ToastHelper.show(context, 'Dark mode updated.');
     } catch (_) {
       ref.read(themeModeOverrideProvider.notifier).state = previousThemeMode;
       if (mounted) {
-        setState(() => _modoOscuro = previousValue);
-        ToastHelper.show(context, 'No se pudo actualizar el modo oscuro.');
+        setState(() => _darkMode = previousValue);
+        ToastHelper.show(context, 'Could not update dark mode.');
       }
     } finally {
       ref.read(themeChangeInProgressProvider.notifier).state = false;
@@ -725,15 +694,14 @@ class _AppearanceAccountPanelState
   @override
   Widget build(BuildContext context) {
     return _FormShellCard(
-      title: 'Apariencia',
+      title: 'Appearance',
       icon: Icons.dark_mode_outlined,
       child: Column(
         children: [
           _DesignToggleRow(
-            label: 'Modo oscuro',
-            value: _modoOscuro,
-            helper:
-                'Aplica la interfaz oscura en toda la aplicación para tu usuario.',
+            label: 'Dark mode',
+            value: _darkMode,
+            helper: 'Use the dark theme across the app for your user.',
             onChanged: _handleDarkModeChanged,
           ),
         ],
@@ -743,9 +711,9 @@ class _AppearanceAccountPanelState
 }
 
 class _UserProfileSection extends ConsumerStatefulWidget {
-  _UserProfileSection({required this.usuario});
+  _UserProfileSection({required this.user});
 
-  final UsuarioActual usuario;
+  final CurrentUser user;
 
   @override
   ConsumerState<_UserProfileSection> createState() =>
@@ -753,51 +721,51 @@ class _UserProfileSection extends ConsumerStatefulWidget {
 }
 
 class _UserProfileSectionState extends ConsumerState<_UserProfileSection> {
-  late final TextEditingController _nombreController;
+  late final TextEditingController _nameController;
   bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
-    _nombreController = TextEditingController(text: widget.usuario.nombre);
+    _nameController = TextEditingController(text: widget.user.name);
   }
 
   @override
   void didUpdateWidget(covariant _UserProfileSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.usuario.updatedAt != widget.usuario.updatedAt && !_isSaving) {
-      _nombreController.text = widget.usuario.nombre;
+    if (oldWidget.user.updatedAt != widget.user.updatedAt && !_isSaving) {
+      _nameController.text = widget.user.name;
     }
   }
 
   @override
   void dispose() {
-    _nombreController.dispose();
+    _nameController.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     if (_isSaving) return;
-    final nextName = _nombreController.text.trim();
+    final nextName = _nameController.text.trim();
     if (nextName.isEmpty) {
-      ToastHelper.showWarning(context, 'Ingresa tu nombre.');
+      ToastHelper.showWarning(context, 'Enter your name.');
       return;
     }
 
     setState(() => _isSaving = true);
     try {
       await ref
-          .read(configuracionRepositoryProvider)
-          .updateUsuarioActualNombre(nextName);
-      ref.invalidate(usuarioActualControllerProvider);
-      ref.invalidate(usuariosControllerProvider);
+          .read(settingsRepositoryProvider)
+          .updateCurrentUserName(nextName);
+      ref.invalidate(currentUserControllerProvider);
+      ref.invalidate(usersControllerProvider);
       if (!mounted) return;
-      ToastHelper.showSuccess(context, 'Nombre actualizado.');
+      ToastHelper.showSuccess(context, 'Name updated.');
     } catch (error) {
       if (!mounted) return;
       ToastHelper.showError(
         context,
-        buildActionErrorMessage(error, 'No se pudo actualizar tu nombre.'),
+        buildActionErrorMessage(error, 'Could not update your name.'),
       );
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -810,21 +778,21 @@ class _UserProfileSectionState extends ConsumerState<_UserProfileSection> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _FormShellCard(
-          title: 'Perfil',
+          title: 'Profile',
           icon: Icons.person_outline_rounded,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _EditableFieldRow(
-                label: trText('Nombre de usuario'),
-                controller: _nombreController,
+                label: trText('User name'),
+                controller: _nameController,
               ),
               SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
                     child: Text(
-                      '${trText('Rol')}: ${userRoleLabel(widget.usuario.rol)}',
+                      '${trText('Rol')}: ${userRoleLabel(widget.user.role)}',
                       style: TextStyle(
                         color: AppColors.textSecondary,
                         fontWeight: FontWeight.w600,
@@ -840,7 +808,7 @@ class _UserProfileSectionState extends ConsumerState<_UserProfileSection> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : Icon(Icons.save_rounded),
-                    label: Text(trText('Guardar')),
+                    label: Text(trText('Save')),
                   ),
                 ],
               ),
@@ -853,27 +821,25 @@ class _UserProfileSectionState extends ConsumerState<_UserProfileSection> {
 }
 
 class _GeneralAccountPanel extends ConsumerWidget {
-  _GeneralAccountPanel({required this.empresa});
+  _GeneralAccountPanel({required this.company});
 
-  final EmpresaPerfil empresa;
+  final CompanyProfile company;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final clientes =
-        ref.watch(clientesControllerProvider).value ?? const <Cliente>[];
-    final productos =
-        ref.watch(productosControllerProvider).value ??
-        const <ProductoServicio>[];
-    final materiales =
-        ref.watch(materialesControllerProvider).value ??
-        const <MaterialInsumo>[];
-    final cotizaciones =
-        ref.watch(cotizacionesControllerProvider).value ?? const <Cotizacion>[];
+    final customers =
+        ref.watch(customersControllerProvider).value ?? const <Customer>[];
+    final products =
+        ref.watch(productsControllerProvider).value ?? const <Product>[];
+    final materials =
+        ref.watch(materialsControllerProvider).value ?? const <MaterialItem>[];
+    final estimates =
+        ref.watch(estimatesControllerProvider).value ?? const <SalesDocument>[];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _FormShellCard(
-          title: 'Resumen de cuenta',
+          title: 'Account summary',
           icon: Icons.badge_rounded,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -887,23 +853,23 @@ class _GeneralAccountPanel extends ConsumerWidget {
                     children: [
                       _AccountMetricCard(
                         icon: Icons.apartment_rounded,
-                        label: 'Cuenta',
-                        value: 'Cotimax Pro',
+                        label: 'Plan',
+                        value: 'InvoiceVelo',
                       ),
                       _AccountMetricCard(
                         icon: Icons.all_inclusive_rounded,
-                        label: 'Capacidad',
-                        value: 'Sin límites',
+                        label: 'Capacity',
+                        value: 'Unlimited',
                       ),
                       _AccountMetricCard(
                         icon: Icons.group_rounded,
-                        label: 'Empresas por cuenta',
+                        label: 'Companies per account',
                         value: '1',
                       ),
                       _AccountMetricCard(
                         icon: Icons.verified_rounded,
-                        label: 'Estado',
-                        value: 'Activo',
+                        label: 'State',
+                        value: 'Active',
                       ),
                     ],
                   );
@@ -912,7 +878,7 @@ class _GeneralAccountPanel extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        empresa.nombreComercial,
+                        company.tradeName,
                         style: TextStyle(
                           color: AppColors.textPrimary,
                           fontSize: 20,
@@ -921,7 +887,7 @@ class _GeneralAccountPanel extends ConsumerWidget {
                       ),
                       SizedBox(height: 6),
                       Text(
-                        'Cuenta principal y datos de contacto de la empresa.',
+                        'Main account and company contact details.',
                         style: TextStyle(
                           color: AppColors.textSecondary,
                           fontSize: 13,
@@ -931,18 +897,18 @@ class _GeneralAccountPanel extends ConsumerWidget {
                       SizedBox(height: 16),
                       _AccountDetailLine(
                         icon: Icons.mail_outline_rounded,
-                        label: 'Correo principal',
-                        value: empresa.correo,
+                        label: 'Primary email',
+                        value: company.email,
                       ),
                       _AccountDetailLine(
                         icon: Icons.call_outlined,
-                        label: 'Teléfono',
-                        value: empresa.telefono,
+                        label: 'Phone',
+                        value: company.phone,
                       ),
                       _AccountDetailLine(
                         icon: Icons.language_rounded,
-                        label: 'Sitio web',
-                        value: empresa.sitioWeb,
+                        label: 'Website',
+                        value: company.website,
                       ),
                     ],
                   );
@@ -969,12 +935,12 @@ class _GeneralAccountPanel extends ConsumerWidget {
         ),
         SizedBox(height: 12),
         _FormShellCard(
-          title: 'Actividad actual',
+          title: 'Current activity',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Consulta el volumen actual de información de tu empresa. No hay límites de uso.',
+                'Current data volume for your company. There are no usage limits.',
                 style: TextStyle(
                   color: AppColors.textSecondary,
                   fontSize: 13,
@@ -988,23 +954,23 @@ class _GeneralAccountPanel extends ConsumerWidget {
                 children: [
                   _AccountMetricCard(
                     icon: Icons.people_alt_rounded,
-                    label: 'Clientes',
-                    value: '${clientes.length}',
+                    label: 'Customers',
+                    value: '${customers.length}',
                   ),
                   _AccountMetricCard(
                     icon: Icons.inventory_2_rounded,
-                    label: 'Productos',
-                    value: '${productos.length}',
+                    label: 'Products',
+                    value: '${products.length}',
                   ),
                   _AccountMetricCard(
                     icon: Icons.precision_manufacturing_rounded,
-                    label: 'Materiales',
-                    value: '${materiales.length}',
+                    label: 'Materials',
+                    value: '${materials.length}',
                   ),
                   _AccountMetricCard(
                     icon: Icons.request_quote_rounded,
-                    label: 'Cotizaciones',
-                    value: '${cotizaciones.length}',
+                    label: 'Estimates',
+                    value: '${estimates.length}',
                   ),
                 ],
               ),
@@ -1016,30 +982,43 @@ class _GeneralAccountPanel extends ConsumerWidget {
   }
 }
 
-class _DangerZonePanel extends StatelessWidget {
+class _DangerZonePanel extends ConsumerWidget {
   _DangerZonePanel();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    Future<void> eraseAll() async {
+      final confirmed = await showDeleteConfirmation(
+        context,
+        entityLabel: 'company data',
+        title: 'Erase all company data?',
+        message:
+            'This permanently deletes every customer, vendor, product, estimate, invoice, payment and expense, then signs you out. Export anything you need for your records first (the IRS generally expects records to be kept for at least 3 years).',
+      );
+      if (!confirmed) return;
+      try {
+        await ref.read(settingsRepositoryProvider).deleteCompany();
+        await ref.read(authControllerProvider.notifier).signOut();
+        if (context.mounted) context.go(RoutePaths.login);
+      } catch (error) {
+        if (context.mounted) {
+          ToastHelper.showError(
+            context,
+            buildActionErrorMessage(error, 'Could not erase the data.'),
+          );
+        }
+      }
+    }
+
     return _FormShellCard(
-      title: 'Zona peligrosa',
+      title: 'Danger Zone',
       icon: Icons.warning_amber_rounded,
       child: Column(
         children: [
           _DangerActionCard(
-            icon: Icons.auto_delete_outlined,
-            label: 'Purgar Datos',
-            onTap: () =>
-                ToastHelper.show(context, 'Purgar datos disponible pronto.'),
-          ),
-          SizedBox(height: 12),
-          _DangerActionCard(
-            icon: Icons.delete_outline_rounded,
-            label: 'Eliminar cuenta',
-            onTap: () => ToastHelper.show(
-              context,
-              'Eliminación de cuenta disponible pronto.',
-            ),
+            icon: Icons.delete_forever_outlined,
+            label: 'Erase all company data',
+            onTap: eraseAll,
           ),
         ],
       ),
@@ -1050,12 +1029,12 @@ class _DangerZonePanel extends StatelessWidget {
 class _CompanySettingsSection extends ConsumerStatefulWidget {
   _CompanySettingsSection({
     super.key,
-    required this.empresa,
+    required this.company,
     required this.initialTabIndex,
     required this.onTabChanged,
   });
 
-  final EmpresaPerfil empresa;
+  final CompanyProfile company;
   final int initialTabIndex;
   final ValueChanged<int> onTabChanged;
 
@@ -1066,65 +1045,75 @@ class _CompanySettingsSection extends ConsumerStatefulWidget {
 
 class _CompanySettingsSectionState
     extends ConsumerState<_CompanySettingsSection> {
-  static const _tabs = ['Detalles de empresa', 'Logo', 'Valores por defecto'];
+  static const _tabs = ['Company details', 'Invoicing', 'Logo', 'Defaults'];
 
   int _tabIndex = 0;
-  late final TextEditingController _nombreComercialController;
-  late final TextEditingController _nombreFiscalController;
-  late final TextEditingController _rfcController;
-  late final TextEditingController _correoController;
-  late final TextEditingController _telefonoController;
-  late final TextEditingController _sitioWebController;
-  late final TextEditingController _calleController;
-  late final TextEditingController _apartamentoSuiteController;
-  late final TextEditingController _ciudadController;
-  late final TextEditingController _estadoController;
-  late final TextEditingController _codigoPostalController;
-  late final TextEditingController _paisController;
-  late final quill.QuillController _notasDefaultController;
-  late final quill.QuillController _notasPrivadasDefaultController;
-  late final quill.QuillController _terminosDefaultController;
-  late final quill.QuillController _piePaginaDefaultController;
+  late final TextEditingController _tradeNameController;
+  late final TextEditingController _legalNameController;
+  late final TextEditingController _taxIdController;
+  late final TextEditingController _emailController;
+  late final TextEditingController _phoneController;
+  late final TextEditingController _websiteController;
+  late final TextEditingController _salesTaxPermitController;
+  late final TextEditingController _paymentInstructionsController;
+  late final TextEditingController _estimatePrefixController;
+  late final TextEditingController _invoicePrefixController;
+  late final TextEditingController _lateFeeController;
+  late final TextEditingController _estimateValidDaysController;
+  late final AddressControllers _address;
+  late PaymentTerms _defaultTerms;
+  late int _fiscalYearStartMonth;
+  late AccountingBasis _accountingBasis;
+  late final quill.QuillController _notesDefaultController;
+  late final quill.QuillController _privateNotesDefaultController;
+  late final quill.QuillController _termsDefaultController;
+  late final quill.QuillController _footerDefaultController;
   late String _logoDataUrl;
   bool _isSaving = false;
 
-  EmpresaPerfil get _empresa => widget.empresa;
+  CompanyProfile get _company => widget.company;
 
   @override
   void initState() {
     super.initState();
     _tabIndex = widget.initialTabIndex;
-    _nombreComercialController = TextEditingController(
-      text: _empresa.nombreComercial,
+    _tradeNameController = TextEditingController(text: _company.tradeName);
+    _legalNameController = TextEditingController(text: _company.legalName);
+    _taxIdController = TextEditingController(text: _company.taxId);
+    _emailController = TextEditingController(text: _company.email);
+    _phoneController = TextEditingController(text: _company.phone);
+    _websiteController = TextEditingController(text: _company.website);
+    _salesTaxPermitController = TextEditingController(
+      text: _company.salesTaxPermit,
     );
-    _nombreFiscalController = TextEditingController(
-      text: _empresa.nombreFiscal,
+    _paymentInstructionsController = TextEditingController(
+      text: _company.paymentInstructions,
     );
-    _rfcController = TextEditingController(text: _empresa.rfc);
-    _correoController = TextEditingController(text: _empresa.correo);
-    _telefonoController = TextEditingController(text: _empresa.telefono);
-    _sitioWebController = TextEditingController(text: _empresa.sitioWeb);
-    _calleController = TextEditingController(text: _empresa.calle);
-    _apartamentoSuiteController = TextEditingController(
-      text: _empresa.apartamentoSuite,
+    _estimatePrefixController = TextEditingController(
+      text: _company.estimatePrefix,
     );
-    _ciudadController = TextEditingController(text: _empresa.ciudad);
-    _estadoController = TextEditingController(text: _empresa.estadoProvincia);
-    _codigoPostalController = TextEditingController(
-      text: _empresa.codigoPostal,
+    _invoicePrefixController = TextEditingController(
+      text: _company.invoicePrefix,
     );
-    _paisController = TextEditingController(text: _empresa.pais);
-    _notasDefaultController = buildRichTextController(_empresa.notasDefault);
-    _notasPrivadasDefaultController = buildRichTextController(
-      _empresa.notasPrivadasDefault,
+    _lateFeeController = TextEditingController(
+      text: _company.lateFeePercent == 0
+          ? ''
+          : _company.lateFeePercent.toString(),
     );
-    _terminosDefaultController = buildRichTextController(
-      _empresa.terminosDefault,
+    _estimateValidDaysController = TextEditingController(
+      text: _company.estimateValidDays.toString(),
     );
-    _piePaginaDefaultController = buildRichTextController(
-      _empresa.piePaginaDefault,
+    _address = AddressControllers(_company.postalAddress);
+    _defaultTerms = _company.defaultPaymentTerms;
+    _fiscalYearStartMonth = _company.fiscalYearStartMonth;
+    _accountingBasis = _company.accountingBasis;
+    _notesDefaultController = buildRichTextController(_company.notesDefault);
+    _privateNotesDefaultController = buildRichTextController(
+      _company.privateNotesDefault,
     );
-    _logoDataUrl = _empresa.logoUrl;
+    _termsDefaultController = buildRichTextController(_company.termsDefault);
+    _footerDefaultController = buildRichTextController(_company.footerDefault);
+    _logoDataUrl = _company.logoUrl;
   }
 
   @override
@@ -1134,56 +1123,47 @@ class _CompanySettingsSectionState
         widget.initialTabIndex != _tabIndex) {
       _tabIndex = widget.initialTabIndex;
     }
-    if (oldWidget.empresa.logoUrl != widget.empresa.logoUrl &&
-        _logoDataUrl == oldWidget.empresa.logoUrl) {
-      _logoDataUrl = widget.empresa.logoUrl;
+    if (oldWidget.company.logoUrl != widget.company.logoUrl &&
+        _logoDataUrl == oldWidget.company.logoUrl) {
+      _logoDataUrl = widget.company.logoUrl;
     }
   }
 
   @override
   void dispose() {
-    _nombreComercialController.dispose();
-    _nombreFiscalController.dispose();
-    _rfcController.dispose();
-    _correoController.dispose();
-    _telefonoController.dispose();
-    _sitioWebController.dispose();
-    _calleController.dispose();
-    _apartamentoSuiteController.dispose();
-    _ciudadController.dispose();
-    _estadoController.dispose();
-    _codigoPostalController.dispose();
-    _paisController.dispose();
-    _notasDefaultController.dispose();
-    _notasPrivadasDefaultController.dispose();
-    _terminosDefaultController.dispose();
-    _piePaginaDefaultController.dispose();
+    _tradeNameController.dispose();
+    _legalNameController.dispose();
+    _taxIdController.dispose();
+    _emailController.dispose();
+    _phoneController.dispose();
+    _websiteController.dispose();
+    _salesTaxPermitController.dispose();
+    _paymentInstructionsController.dispose();
+    _estimatePrefixController.dispose();
+    _invoicePrefixController.dispose();
+    _lateFeeController.dispose();
+    _estimateValidDaysController.dispose();
+    _address.dispose();
+    _notesDefaultController.dispose();
+    _privateNotesDefaultController.dispose();
+    _termsDefaultController.dispose();
+    _footerDefaultController.dispose();
     super.dispose();
   }
 
   Future<void> _saveCompanyDetails() async {
-    final nombreComercial = _nombreComercialController.text.trim();
-    final nombreFiscal = _nombreFiscalController.text.trim();
-    final calle = _calleController.text.trim();
-    final apartamentoSuite = _apartamentoSuiteController.text.trim();
-    final ciudad = _ciudadController.text.trim();
-    final estadoProvincia = _estadoController.text.trim();
-    final codigoPostal = _codigoPostalController.text.trim();
-    final pais = _paisController.text.trim();
-    final direccionCompuesta = [
-      calle,
-      if (apartamentoSuite.isNotEmpty) apartamentoSuite,
-      if (ciudad.isNotEmpty) ciudad,
-      if (estadoProvincia.isNotEmpty) estadoProvincia,
-      if (codigoPostal.isNotEmpty) codigoPostal,
-      if (pais.isNotEmpty) pais,
-    ].where((part) => part.trim().isNotEmpty).join(', ');
+    final tradeName = _tradeNameController.text.trim();
+    final legalName = _legalNameController.text.trim();
+    final address = _address.value;
+    final einError = validateEin(_taxIdController.text);
+    final zipError = _address.isUs ? validateUsZip(address.postalCode) : null;
+    if (einError != null || zipError != null) {
+      ToastHelper.showWarning(context, einError ?? zipError!);
+      return;
+    }
 
-    if (nombreComercial.isEmpty || nombreFiscal.isEmpty) {
-      ToastHelper.show(
-        context,
-        'Nombre comercial y nombre fiscal son obligatorios.',
-      );
+    if (tradeName.isEmpty || legalName.isEmpty) {
+      ToastHelper.show(context, 'Business name and legal name are required.');
       return;
     }
 
@@ -1191,38 +1171,36 @@ class _CompanySettingsSectionState
 
     try {
       await ref
-          .read(configuracionRepositoryProvider)
-          .updateEmpresaDatos(
-            _empresa.copyWith(
-              nombreComercial: nombreComercial,
-              nombreFiscal: nombreFiscal,
-              rfc: _rfcController.text.trim(),
-              correo: _correoController.text.trim(),
-              telefono: _telefonoController.text.trim(),
-              sitioWeb: _sitioWebController.text.trim(),
-              direccion: direccionCompuesta,
-              calle: calle,
-              apartamentoSuite: apartamentoSuite,
-              ciudad: ciudad,
-              estadoProvincia: estadoProvincia,
-              codigoPostal: codigoPostal,
-              pais: pais,
+          .read(settingsRepositoryProvider)
+          .updateCompanyData(
+            _company.copyWith(
+              tradeName: tradeName,
+              legalName: legalName,
+              taxId: _taxIdController.text.trim(),
+              email: _emailController.text.trim(),
+              phone: _phoneController.text.trim(),
+              website: _websiteController.text.trim(),
+              salesTaxPermit: _salesTaxPermitController.text.trim(),
+              address: address.singleLine,
+              street: address.street,
+              apartmentSuite: address.apartmentSuite,
+              city: address.city,
+              stateProvince: address.state,
+              postalCode: address.postalCode,
+              country: address.country,
               logoUrl: _logoDataUrl.trim(),
             ),
           );
-      CotizacionPdfService.invalidateCompanyCache();
-      ref.invalidate(empresaPerfilControllerProvider);
+      EstimatePdfService.invalidateCompanyCache();
+      ref.invalidate(companyProfileControllerProvider);
 
       if (!mounted) return;
-      ToastHelper.show(context, 'Datos de empresa guardados.');
+      ToastHelper.show(context, 'Company details saved.');
     } catch (error) {
       if (!mounted) return;
       ToastHelper.showError(
         context,
-        buildActionErrorMessage(
-          error,
-          'No se pudieron guardar los datos de la empresa.',
-        ),
+        buildActionErrorMessage(error, 'Could not save the company details.'),
       );
     } finally {
       if (mounted) {
@@ -1239,7 +1217,7 @@ class _CompanySettingsSectionState
 
   Future<void> _saveLogo() async {
     if (_logoDataUrl.trim().isEmpty) {
-      ToastHelper.show(context, 'Carga un logo antes de guardar.');
+      ToastHelper.show(context, 'Upload a logo before saving.');
       return;
     }
 
@@ -1247,12 +1225,12 @@ class _CompanySettingsSectionState
 
     try {
       await ref
-          .read(configuracionRepositoryProvider)
-          .updateEmpresa(_empresa.copyWith(logoUrl: _logoDataUrl.trim()));
-      ref.invalidate(empresaPerfilControllerProvider);
+          .read(settingsRepositoryProvider)
+          .updateCompany(_company.copyWith(logoUrl: _logoDataUrl.trim()));
+      ref.invalidate(companyProfileControllerProvider);
 
       if (!mounted) return;
-      ToastHelper.show(context, 'Logo actualizado.');
+      ToastHelper.show(context, 'Logo updated.');
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
@@ -1260,32 +1238,32 @@ class _CompanySettingsSectionState
     }
   }
 
-  Future<void> _saveQuoteDefaults() async {
+  Future<void> _saveDocumentDefaults() async {
     setState(() => _isSaving = true);
 
     try {
       await ref
-          .read(configuracionRepositoryProvider)
-          .updateEmpresa(
-            _empresa.copyWith(
-              notasDefault: serializeRichTextController(
-                _notasDefaultController,
+          .read(settingsRepositoryProvider)
+          .updateCompany(
+            _company.copyWith(
+              notesDefault: serializeRichTextController(
+                _notesDefaultController,
               ),
-              notasPrivadasDefault: serializeRichTextController(
-                _notasPrivadasDefaultController,
+              privateNotesDefault: serializeRichTextController(
+                _privateNotesDefaultController,
               ),
-              terminosDefault: serializeRichTextController(
-                _terminosDefaultController,
+              termsDefault: serializeRichTextController(
+                _termsDefaultController,
               ),
-              piePaginaDefault: serializeRichTextController(
-                _piePaginaDefaultController,
+              footerDefault: serializeRichTextController(
+                _footerDefaultController,
               ),
             ),
           );
-      ref.invalidate(empresaPerfilControllerProvider);
+      ref.invalidate(companyProfileControllerProvider);
 
       if (!mounted) return;
-      ToastHelper.show(context, 'Valores por defecto de cotización guardados.');
+      ToastHelper.show(context, 'Document defaults saved.');
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
@@ -1295,52 +1273,51 @@ class _CompanySettingsSectionState
 
   Widget _buildCompanyDetailsTab() {
     return _FormShellCard(
-      title: 'Detalles de empresa',
+      title: 'Company details',
       icon: Icons.apartment_rounded,
       child: Column(
         children: [
           _EditableFieldRow(
-            label: 'Nombre comercial',
-            controller: _nombreComercialController,
+            label: 'Trade name',
+            controller: _tradeNameController,
           ),
           _EditableFieldRow(
-            label: 'Nombre fiscal',
-            controller: _nombreFiscalController,
+            label: 'Legal name',
+            controller: _legalNameController,
           ),
-          _EditableFieldRow(label: 'RFC', controller: _rfcController),
           _EditableFieldRow(
-            label: 'Correo',
-            controller: _correoController,
+            label: 'EIN',
+            controller: _taxIdController,
+            hintText: '12-3456789',
+            inputFormatters: const [EinInputFormatter()],
+          ),
+          _EditableFieldRow(
+            label: 'Sales tax permit #',
+            controller: _salesTaxPermitController,
+            hintText: 'State seller\'s permit / sales tax ID',
+          ),
+          _EditableFieldRow(
+            label: 'Email',
+            controller: _emailController,
             keyboardType: TextInputType.emailAddress,
           ),
           _EditableFieldRow(
-            label: 'Teléfono',
-            controller: _telefonoController,
+            label: 'Phone',
+            controller: _phoneController,
             keyboardType: TextInputType.phone,
+            inputFormatters: const [UsPhoneInputFormatter()],
           ),
           _EditableFieldRow(
-            label: 'Sitio web',
-            controller: _sitioWebController,
+            label: 'Website',
+            controller: _websiteController,
             keyboardType: TextInputType.url,
           ),
-          _EditableFieldRow(
-            label: 'Calle',
-            controller: _calleController,
-            maxLines: 2,
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: UsAddressFields(controllers: _address),
           ),
-          _EditableFieldRow(
-            label: 'Apartamento/Suite',
-            controller: _apartamentoSuiteController,
-          ),
-          _EditableFieldRow(label: 'Ciudad', controller: _ciudadController),
-          _EditableFieldRow(label: 'Estado', controller: _estadoController),
-          _EditableFieldRow(
-            label: 'Código postal',
-            controller: _codigoPostalController,
-          ),
-          _EditableFieldRow(label: 'País', controller: _paisController),
           _SettingsActionBar(
-            label: 'Guardar empresa',
+            label: 'Save company',
             isSaving: _isSaving,
             onPressed: _saveCompanyDetails,
           ),
@@ -1373,7 +1350,7 @@ class _CompanySettingsSectionState
           SizedBox(height: 6),
           Text(
             trText(
-              'Actualiza el logotipo y guárdalo para que se refleje en todo el sistema.',
+              'Update your logo and save it to use it across the app and on PDFs.',
             ),
             style: TextStyle(
               color: AppColors.textSecondary,
@@ -1391,9 +1368,7 @@ class _CompanySettingsSectionState
                 icon: Icon(Icons.upload_rounded, size: 16),
                 label: Text(
                   trText(
-                    _logoDataUrl.trim().isEmpty
-                        ? 'Cargar logo'
-                        : 'Cambiar logo',
+                    _logoDataUrl.trim().isEmpty ? 'Upload logo' : 'Change logo',
                   ),
                 ),
               ),
@@ -1425,7 +1400,7 @@ class _CompanySettingsSectionState
                 border: Border.all(color: AppColors.border),
               ),
               child: Text(
-                trText('No has cargado un logo todavía.'),
+                trText('You have not uploaded a logo yet.'),
                 style: TextStyle(
                   color: AppColors.textSecondary,
                   fontWeight: FontWeight.w500,
@@ -1434,7 +1409,7 @@ class _CompanySettingsSectionState
             ),
           SizedBox(height: 16),
           _SettingsActionBar(
-            label: 'Guardar logo',
+            label: 'Save logo',
             isSaving: _isSaving,
             onPressed: _saveLogo,
           ),
@@ -1443,15 +1418,172 @@ class _CompanySettingsSectionState
     );
   }
 
-  Widget _buildQuoteDefaultsTab() {
+  Future<void> _saveInvoicing() async {
+    final estimatePrefix = _estimatePrefixController.text.trim();
+    final invoicePrefix = _invoicePrefixController.text.trim();
+    if (invoicePrefix.isEmpty || estimatePrefix.isEmpty) {
+      ToastHelper.showWarning(context, 'Number prefixes cannot be empty.');
+      return;
+    }
+    final lateFee = double.tryParse(_lateFeeController.text.trim()) ?? 0;
+    if (lateFee < 0 || lateFee > 25) {
+      ToastHelper.showWarning(
+        context,
+        'Enter a late fee between 0% and 25% per month.',
+      );
+      return;
+    }
+    setState(() => _isSaving = true);
+    try {
+      await ref
+          .read(settingsRepositoryProvider)
+          .updateCompany(
+            _company.copyWith(
+              defaultPaymentTerms: _defaultTerms,
+              estimateValidDays:
+                  int.tryParse(_estimateValidDaysController.text.trim()) ?? 30,
+              estimatePrefix: estimatePrefix,
+              invoicePrefix: invoicePrefix,
+              lateFeePercent: lateFee,
+              paymentInstructions: _paymentInstructionsController.text.trim(),
+              fiscalYearStartMonth: _fiscalYearStartMonth,
+              accountingBasis: _accountingBasis,
+            ),
+          );
+      EstimatePdfService.invalidateCompanyCache();
+      ref.invalidate(companyProfileControllerProvider);
+      if (!mounted) return;
+      ToastHelper.show(context, 'Invoicing settings saved.');
+    } catch (error) {
+      if (!mounted) return;
+      ToastHelper.showError(
+        context,
+        buildActionErrorMessage(error, 'Could not save the settings.'),
+      );
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Widget _buildInvoicingTab() {
+    const months = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
     return _FormShellCard(
-      title: 'Valores por defecto de cotización',
+      title: 'Invoicing & accounting',
+      icon: Icons.receipt_long_rounded,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _CustomFieldRow(
+            label: 'Default payment terms',
+            child: DropdownButtonFormField<PaymentTerms>(
+              initialValue: _defaultTerms,
+              isExpanded: true,
+              items: [
+                for (final t in PaymentTerms.values)
+                  DropdownMenuItem(value: t, child: Text(t.label)),
+              ],
+              onChanged: (v) =>
+                  setState(() => _defaultTerms = v ?? _defaultTerms),
+            ),
+          ),
+          _EditableFieldRow(
+            label: 'Estimates valid for (days)',
+            controller: _estimateValidDaysController,
+            keyboardType: TextInputType.number,
+          ),
+          _EditableFieldRow(
+            label: 'Estimate number prefix',
+            controller: _estimatePrefixController,
+            hintText: 'EST-',
+          ),
+          _EditableFieldRow(
+            label: 'Invoice number prefix',
+            controller: _invoicePrefixController,
+            hintText: 'INV-',
+          ),
+          _EditableFieldRow(
+            label: 'Late fee (% per month)',
+            controller: _lateFeeController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            hintText: '1.5',
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Text(
+              'Late fees must be disclosed on the invoice and are capped by state law (often 1–1.5% per month). Check your state before charging one.',
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+            ),
+          ),
+          _EditableFieldRow(
+            label: 'Payment instructions',
+            controller: _paymentInstructionsController,
+            maxLines: 4,
+            hintText:
+                'ACH: Bank name, routing #, account #\nChecks payable to ...\nZelle: billing@company.com',
+          ),
+          _CustomFieldRow(
+            label: 'Fiscal year starts',
+            child: DropdownButtonFormField<int>(
+              initialValue: _fiscalYearStartMonth.clamp(1, 12),
+              isExpanded: true,
+              items: [
+                for (var m = 1; m <= 12; m++)
+                  DropdownMenuItem(value: m, child: Text(months[m - 1])),
+              ],
+              onChanged: (v) => setState(() => _fiscalYearStartMonth = v ?? 1),
+            ),
+          ),
+          _CustomFieldRow(
+            label: 'Accounting basis',
+            child: DropdownButtonFormField<AccountingBasis>(
+              initialValue: _accountingBasis,
+              isExpanded: true,
+              items: const [
+                DropdownMenuItem(
+                  value: AccountingBasis.cash,
+                  child: Text('Cash (income when paid)'),
+                ),
+                DropdownMenuItem(
+                  value: AccountingBasis.accrual,
+                  child: Text('Accrual (income when invoiced)'),
+                ),
+              ],
+              onChanged: (v) =>
+                  setState(() => _accountingBasis = v ?? _accountingBasis),
+            ),
+          ),
+          _SettingsActionBar(
+            label: 'Save invoicing settings',
+            isSaving: _isSaving,
+            onPressed: _saveInvoicing,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDocumentDefaultsTab() {
+    return _FormShellCard(
+      title: 'Document defaults',
       icon: Icons.text_snippet_rounded,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Estos textos se cargarán automáticamente al crear una cotización nueva.',
+            'These texts are prefilled on every new estimate and invoice.',
             style: TextStyle(
               color: AppColors.textSecondary,
               fontSize: 13,
@@ -1460,29 +1592,29 @@ class _CompanySettingsSectionState
           ),
           SizedBox(height: 16),
           _RichEditableFieldRow(
-            label: 'Notas',
-            controller: _notasDefaultController,
-            placeholder: 'Escribe las notas predeterminadas',
+            label: 'Notes',
+            controller: _notesDefaultController,
+            placeholder: 'Default notes',
           ),
           _RichEditableFieldRow(
-            label: 'Notas privadas',
-            controller: _notasPrivadasDefaultController,
-            placeholder: 'Escribe las notas privadas predeterminadas',
+            label: 'Private notes',
+            controller: _privateNotesDefaultController,
+            placeholder: 'Default private notes',
           ),
           _RichEditableFieldRow(
-            label: 'Términos',
-            controller: _terminosDefaultController,
-            placeholder: 'Escribe los términos predeterminados',
+            label: 'Terms',
+            controller: _termsDefaultController,
+            placeholder: 'Default terms',
           ),
           _RichEditableFieldRow(
-            label: 'Pie de página',
-            controller: _piePaginaDefaultController,
-            placeholder: 'Escribe el pie de página predeterminado',
+            label: 'Footer',
+            controller: _footerDefaultController,
+            placeholder: 'Default footer',
           ),
           _SettingsActionBar(
-            label: 'Guardar valores por defecto',
+            label: 'Save defaults',
             isSaving: _isSaving,
-            onPressed: _saveQuoteDefaults,
+            onPressed: _saveDocumentDefaults,
           ),
         ],
       ),
@@ -1495,7 +1627,7 @@ class _CompanySettingsSectionState
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          trText('Empresa'),
+          trText('Company'),
           style: TextStyle(
             color: AppColors.textPrimary,
             fontSize: 17,
@@ -1503,7 +1635,7 @@ class _CompanySettingsSectionState
           ),
         ),
         SizedBox(height: 14),
-        CotimaxTabTrack(
+        AppTabTrack(
           children: List.generate(
             _tabs.length,
             (index) => _TopConfigTab(
@@ -1518,17 +1650,18 @@ class _CompanySettingsSectionState
         ),
         SizedBox(height: 20),
         if (_tabIndex == 0) _buildCompanyDetailsTab(),
-        if (_tabIndex == 1) _buildLogoTab(),
-        if (_tabIndex == 2) _buildQuoteDefaultsTab(),
+        if (_tabIndex == 1) _buildInvoicingTab(),
+        if (_tabIndex == 2) _buildLogoTab(),
+        if (_tabIndex == 3) _buildDocumentDefaultsTab(),
       ],
     );
   }
 }
 
 class _LocalizationSettingsSection extends ConsumerStatefulWidget {
-  _LocalizationSettingsSection({super.key, required this.empresa});
+  _LocalizationSettingsSection({super.key, required this.company});
 
-  final EmpresaPerfil empresa;
+  final CompanyProfile company;
 
   @override
   ConsumerState<_LocalizationSettingsSection> createState() =>
@@ -1537,33 +1670,33 @@ class _LocalizationSettingsSection extends ConsumerStatefulWidget {
 
 class _LocalizationSettingsSectionState
     extends ConsumerState<_LocalizationSettingsSection> {
-  late String _moneda;
-  late String _idioma;
-  late String _husoHorario;
-  late String _formatoFecha;
-  late String _formatoMoneda;
+  late String _currency;
+  late String _language;
+  late String _timeZone;
+  late String _dateFormat;
+  late String _currencyFormat;
   bool _isSaving = false;
 
-  ConfiguracionLocalizacion get _localizacion => widget.empresa.localizacion;
+  LocalizationSettings get _localization => widget.company.localization;
 
   @override
   void initState() {
     super.initState();
-    _moneda = _resolveLocalizationValue(
-      _localizacion.moneda,
+    _currency = _resolveLocalizationValue(
+      _localization.currency,
       localizationCurrencyOptions,
     );
-    _idioma = normalizeSupportedLanguageTag(_localizacion.idioma);
-    _husoHorario = _resolveLocalizationValue(
-      _localizacion.husoHorario,
+    _language = normalizeSupportedLanguageTag(_localization.language);
+    _timeZone = _resolveLocalizationValue(
+      _localization.timeZone,
       localizationTimezoneOptions,
     );
-    _formatoFecha = _resolveLocalizationValue(
-      _localizacion.formatoFecha,
+    _dateFormat = _resolveLocalizationValue(
+      _localization.dateFormat,
       localizationDateFormatOptions,
     );
-    _formatoMoneda = _resolveLocalizationValue(
-      _localizacion.formatoMoneda,
+    _currencyFormat = _resolveLocalizationValue(
+      _localization.currencyFormat,
       localizationMoneyFormatOptions,
     );
   }
@@ -1573,22 +1706,22 @@ class _LocalizationSettingsSectionState
 
     try {
       await ref
-          .read(configuracionRepositoryProvider)
-          .updateEmpresa(
-            widget.empresa.copyWith(
-              localizacion: _localizacion.copyWith(
-                moneda: _moneda,
-                idioma: _idioma,
-                husoHorario: _husoHorario,
-                formatoFecha: _formatoFecha,
-                formatoMoneda: _formatoMoneda,
+          .read(settingsRepositoryProvider)
+          .updateCompany(
+            widget.company.copyWith(
+              localization: _localization.copyWith(
+                currency: _currency,
+                language: _language,
+                timeZone: _timeZone,
+                dateFormat: _dateFormat,
+                currencyFormat: _currencyFormat,
               ),
             ),
           );
-      ref.invalidate(empresaPerfilControllerProvider);
+      ref.invalidate(companyProfileControllerProvider);
 
       if (!mounted) return;
-      ToastHelper.show(context, 'Configuración de localización guardada.');
+      ToastHelper.show(context, 'Localization settings saved.');
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
@@ -1599,42 +1732,36 @@ class _LocalizationSettingsSectionState
   @override
   Widget build(BuildContext context) {
     return _FormShellCard(
-      title: 'Localización',
+      title: 'Localization',
       icon: Icons.public_rounded,
       child: Column(
         children: [
           _SelectableFieldRow(
-            label: 'Moneda',
-            value: _moneda,
+            label: 'Currency',
+            value: _currency,
             options: localizationCurrencyOptions,
-            onChanged: (value) => setState(() => _moneda = value),
+            onChanged: (value) => setState(() => _currency = value),
           ),
           _SelectableFieldRow(
-            label: 'Idioma',
-            value: _idioma,
-            options: localizationLanguageOptions,
-            onChanged: (value) => setState(() => _idioma = value),
-          ),
-          _SelectableFieldRow(
-            label: 'Huso horario',
-            value: _husoHorario,
+            label: 'Time zone',
+            value: _timeZone,
             options: localizationTimezoneOptions,
-            onChanged: (value) => setState(() => _husoHorario = value),
+            onChanged: (value) => setState(() => _timeZone = value),
           ),
           _SelectableFieldRow(
-            label: 'Formato de fecha',
-            value: _formatoFecha,
+            label: 'Date format',
+            value: _dateFormat,
             options: localizationDateFormatOptions,
-            onChanged: (value) => setState(() => _formatoFecha = value),
+            onChanged: (value) => setState(() => _dateFormat = value),
           ),
           _SelectableFieldRow(
-            label: 'Formato de moneda',
-            value: _formatoMoneda,
+            label: 'Currency format',
+            value: _currencyFormat,
             options: localizationMoneyFormatOptions,
-            onChanged: (value) => setState(() => _formatoMoneda = value),
+            onChanged: (value) => setState(() => _currencyFormat = value),
           ),
           _SettingsActionBar(
-            label: 'Guardar localización',
+            label: 'Save localization',
             isSaving: _isSaving,
             onPressed: _save,
           ),
@@ -1646,11 +1773,11 @@ class _LocalizationSettingsSectionState
 
 class _InvoiceDesignSection extends ConsumerWidget {
   _InvoiceDesignSection({
-    required this.empresa,
+    required this.company,
     required this.tabIndex,
     required this.tabs,
     required this.invoiceDesign,
-    required this.quoteDesign,
+    required this.documentDesign,
     required this.creditDesign,
     required this.purchaseOrderDesign,
     required this.pageOrientation,
@@ -1667,7 +1794,7 @@ class _InvoiceDesignSection extends ConsumerWidget {
     required this.showPageNumber,
     required this.onTabChanged,
     required this.onInvoiceDesignChanged,
-    required this.onQuoteDesignChanged,
+    required this.onDocumentDesignChanged,
     required this.onCreditDesignChanged,
     required this.onPurchaseOrderDesignChanged,
     required this.onPageOrientationChanged,
@@ -1683,11 +1810,11 @@ class _InvoiceDesignSection extends ConsumerWidget {
     required this.onSave,
   });
 
-  final EmpresaPerfil empresa;
+  final CompanyProfile company;
   final int tabIndex;
   final List<String> tabs;
   final String invoiceDesign;
-  final String quoteDesign;
+  final String documentDesign;
   final String creditDesign;
   final String purchaseOrderDesign;
   final String pageOrientation;
@@ -1704,7 +1831,7 @@ class _InvoiceDesignSection extends ConsumerWidget {
   final bool showPageNumber;
   final ValueChanged<int> onTabChanged;
   final ValueChanged<String> onInvoiceDesignChanged;
-  final ValueChanged<String> onQuoteDesignChanged;
+  final ValueChanged<String> onDocumentDesignChanged;
   final ValueChanged<String> onCreditDesignChanged;
   final ValueChanged<String> onPurchaseOrderDesignChanged;
   final ValueChanged<String> onPageOrientationChanged;
@@ -1721,40 +1848,42 @@ class _InvoiceDesignSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final previewQuote = _buildFakePreviewQuote();
-    final previewCliente = _buildFakePreviewCliente();
-    final previewDetalles = _buildFakePreviewDetalles();
-    final previewEmpresa = empresa.copyWith(
-      colorPrimario:
+    final previewEstimate = _buildFakePreviewEstimate();
+    final previewCustomer = _buildFakePreviewCustomer();
+    final previewDetails = _buildFakePreviewDetails();
+    final previewCompany = company.copyWith(
+      primaryColor:
           '#${primaryColorController.text.replaceAll('#', '').trim()}',
-      colorSecundario:
+      secondaryColor:
           '#${secondaryColorController.text.replaceAll('#', '').trim()}',
-      colorFondo:
+      backgroundColor:
           '#${backgroundColorController.text.replaceAll('#', '').trim()}',
-      colorNeutro: '#${neutralColorController.text.replaceAll('#', '').trim()}',
-      themeSeleccionado: quoteDesign.trim().isEmpty
-          ? 'corporativo'
-          : _normalizeQuoteDesignOption(quoteDesign.trim()),
-      quotePageOrientation: pageOrientation,
-      quotePageSize: pageSize,
-      quoteFontSize: int.tryParse(fontSize) ?? 18,
-      quoteLogoSizeMode: logoSizeMode,
-      quoteLogoSizeValue: double.tryParse(logoSizeController.text.trim()) ?? 24,
-      quotePrimaryFont: primaryFont,
-      quoteSecondaryFont: secondaryFont,
-      quoteEmbedAttachments: false,
-      quoteShowPageNumber: showPageNumber,
+      neutralColor:
+          '#${neutralColorController.text.replaceAll('#', '').trim()}',
+      selectedTheme: documentDesign.trim().isEmpty
+          ? 'corporate'
+          : _normalizeDocumentDesignOption(documentDesign.trim()),
+      documentPageOrientation: pageOrientation,
+      documentPageSize: pageSize,
+      documentFontSize: int.tryParse(fontSize) ?? 18,
+      documentLogoSizeMode: logoSizeMode,
+      documentLogoSizeValue:
+          double.tryParse(logoSizeController.text.trim()) ?? 24,
+      documentPrimaryFont: primaryFont,
+      documentSecondaryFont: secondaryFont,
+      documentEmbedAttachments: false,
+      documentShowPageNumber: showPageNumber,
     );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _ConfigSectionTitle(
-          title: 'Diseño de cotización',
+          title: 'Document design',
           icon: Icons.palette_rounded,
         ),
         SizedBox(height: 14),
-        CotimaxTabTrack(
+        AppTabTrack(
           children: List.generate(
             tabs.length,
             (index) => _TopConfigTab(
@@ -1771,7 +1900,7 @@ class _InvoiceDesignSection extends ConsumerWidget {
             final controls = _InvoiceControlsPanel(
               tabIndex: tabIndex,
               invoiceDesign: invoiceDesign,
-              quoteDesign: quoteDesign,
+              documentDesign: documentDesign,
               creditDesign: creditDesign,
               purchaseOrderDesign: purchaseOrderDesign,
               pageOrientation: pageOrientation,
@@ -1787,7 +1916,7 @@ class _InvoiceDesignSection extends ConsumerWidget {
               secondaryFont: secondaryFont,
               showPageNumber: showPageNumber,
               onInvoiceDesignChanged: onInvoiceDesignChanged,
-              onQuoteDesignChanged: onQuoteDesignChanged,
+              onDocumentDesignChanged: onDocumentDesignChanged,
               onCreditDesignChanged: onCreditDesignChanged,
               onPurchaseOrderDesignChanged: onPurchaseOrderDesignChanged,
               onPageOrientationChanged: onPageOrientationChanged,
@@ -1803,10 +1932,10 @@ class _InvoiceDesignSection extends ConsumerWidget {
               onSave: onSave,
             );
             final preview = _InvoicePreviewPanel(
-              quote: previewQuote,
-              cliente: previewCliente,
-              detalles: previewDetalles,
-              empresa: previewEmpresa,
+              estimate: previewEstimate,
+              customer: previewCustomer,
+              details: previewDetails,
+              company: previewCompany,
             );
 
             if (stacked) {
@@ -1839,113 +1968,127 @@ class _InvoiceDesignSection extends ConsumerWidget {
   }
 }
 
-Cotizacion _buildFakePreviewQuote() {
+SalesDocument _buildFakePreviewEstimate() {
   final now = DateTime(2026, 4, 1, 10, 30);
-  return Cotizacion(
-    id: 'preview-quote',
-    folio: 'COT-2099',
-    clienteId: 'preview-client',
-    fechaEmision: now,
-    fechaVencimiento: now.add(const Duration(days: 14)),
-    impuestoPorcentaje: 16,
-    retIsr: false,
-    subtotal: 18850,
-    descuentoTotal: 1250,
-    impuestoTotal: 2816,
-    total: 20416,
-    notas:
-        'Esta es una cotización de muestra para vista previa de diseño.\nIncluye instalación, calibración y capacitación inicial.',
-    notasPrivadas:
-        'Texto de ejemplo interno para validar distribución visual en previsualización.',
-    terminos:
-        '1. Vigencia: 14 días naturales.\n2. Anticipo: 50% para iniciar.\n3. Entrega estimada: 7 a 10 días hábiles.\n4. Garantía: 12 meses contra defectos de fabricación.',
-    piePagina:
-        'Documento de demostración. Los datos de cliente y conceptos son ficticios para validar el diseño de cotización.',
-    estatus: QuoteStatus.enviada,
-    usuarioId: 'preview-user',
-    empresaId: 'preview-company',
+  return SalesDocument(
+    id: 'preview-invoice',
+    kind: DocumentKind.invoice,
+    number: 'INV-1042',
+    customerId: 'preview-client',
+    issueDate: now,
+    dueDate: now.add(const Duration(days: 30)),
+    paymentTerms: PaymentTerms.net30,
+    poNumber: 'PO-55821',
+    taxRateName: 'Austin, TX',
+    taxPercent: 8.25,
+    subtotal: 2459.94,
+    discountTotal: 0,
+    taxableSubtotal: 419.88,
+    taxTotal: 34.64,
+    total: 2494.58,
+    notes:
+        'Thank you for your business! Please include the invoice number '
+        'with your payment.',
+    privateNotes: 'Internal sample text.',
+    terms:
+        '1. Payment due within 30 days (Net 30).\n'
+        '2. Make checks payable to Velo Home Services LLC.\n'
+        '3. Workmanship warranty: 12 months.',
+    footer: 'Sample invoice used to preview your document design.',
+    status: DocumentStatus.sent,
+    userId: 'preview-user',
+    companyId: 'preview-company',
     createdAt: now,
     updatedAt: now,
+    balanceTotal: 2494.58,
   );
 }
 
-Cliente _buildFakePreviewCliente() {
+Customer _buildFakePreviewCustomer() {
   final now = DateTime.now();
-  return Cliente(
+  return Customer(
     id: 'preview-client',
-    numero: 'CL-0001',
-    idNumber: 'ORD-88124',
-    nombre: 'Constructora Horizonte',
-    empresa: 'Constructora Horizonte S.A. de C.V.',
-    rfc: 'HOR010203AB1',
-    contacto: 'Ing. Mariana López',
-    telefono: '+52 664 120 8844',
-    correo: 'compras@horizonte-demo.mx',
-    direccion:
-        'Av. Del Progreso 1450, Parque Industrial del Norte, Tijuana, BC 22420',
-    calle: '',
-    apartamentoSuite: '',
-    ciudad: '',
-    estadoProvincia: '',
-    codigoPostal: '',
-    pais: '',
-    notas: '',
-    activo: true,
+    number: 'C-0001',
+    name: 'Michael Chen',
+    company: 'Lone Star Property Management',
+    contact: 'Michael Chen',
+    phone: '(512) 555-0188',
+    email: 'ap@lonestarpm.example.com',
+    street: '9800 N Lamar Blvd',
+    apartmentSuite: 'Suite 300',
+    city: 'Austin',
+    stateProvince: 'TX',
+    postalCode: '78753',
+    notes: '',
+    active: true,
     createdAt: now,
     updatedAt: now,
   );
 }
 
-List<DetalleCotizacion> _buildFakePreviewDetalles() {
+List<DocumentLine> _buildFakePreviewDetails() {
   final now = DateTime.now();
-  return <DetalleCotizacion>[
-    DetalleCotizacion(
-      id: 'preview-line-1',
-      cotizacionId: 'preview-quote',
-      productoServicioId: 'preview-prod-1',
-      concepto: 'Panel LED Industrial 120W',
-      descripcion: 'Luminaria de alto rendimiento con driver regulable.',
-      precioUnitario: 2800,
-      unidad: 'pieza',
-      descuento: 0,
-      cantidad: 2,
-      impuestoPorcentaje: 16,
-      importe: 5600,
-      orden: 1,
+  DocumentLine line(
+    int order,
+    String concept,
+    String description,
+    double price,
+    String unit,
+    double qty, {
+    bool taxable = true,
+  }) {
+    return DocumentLine(
+      id: 'preview-line-$order',
+      documentId: 'preview-invoice',
+      productId: 'preview-prod-$order',
+      concept: concept,
+      description: description,
+      unitPrice: price,
+      unit: unit,
+      quantity: qty,
+      taxable: taxable,
+      amount: price * qty,
+      order: order,
       createdAt: now,
       updatedAt: now,
+    );
+  }
+
+  return <DocumentLine>[
+    line(
+      1,
+      'Licensed electrician',
+      'Hourly labor',
+      125,
+      'hr',
+      8,
+      taxable: false,
     ),
-    DetalleCotizacion(
-      id: 'preview-line-2',
-      cotizacionId: 'preview-quote',
-      productoServicioId: 'preview-prod-2',
-      concepto: 'Cableado y canalización',
-      descripcion: 'Tendido de línea y protección para zona de trabajo.',
-      precioUnitario: 1450,
-      unidad: 'servicio',
-      descuento: 0,
-      cantidad: 3,
-      impuestoPorcentaje: 16,
-      importe: 4350,
-      orden: 2,
-      createdAt: now,
-      updatedAt: now,
+    line(
+      2,
+      'LED recessed light 6"',
+      'Dimmable, 3000K, IC rated',
+      34.99,
+      'ea',
+      12,
     ),
-    DetalleCotizacion(
-      id: 'preview-line-3',
-      cotizacionId: 'preview-quote',
-      productoServicioId: 'preview-prod-3',
-      concepto: 'Mano de obra especializada',
-      descripcion: 'Instalación, pruebas y puesta en marcha del sistema.',
-      precioUnitario: 8900,
-      unidad: 'servicio',
-      descuento: 0,
-      cantidad: 1,
-      impuestoPorcentaje: 16,
-      importe: 8900,
-      orden: 3,
-      createdAt: now,
-      updatedAt: now,
+    line(
+      3,
+      'Trip / service call',
+      'Flat fee within city limits',
+      65,
+      'ea',
+      1,
+      taxable: false,
+    ),
+    line(
+      4,
+      'Drywall repair',
+      'Patch, tape and texture',
+      850,
+      'ea',
+      1,
+      taxable: false,
     ),
   ];
 }
@@ -1954,7 +2097,7 @@ class _InvoiceControlsPanel extends StatelessWidget {
   _InvoiceControlsPanel({
     required this.tabIndex,
     required this.invoiceDesign,
-    required this.quoteDesign,
+    required this.documentDesign,
     required this.creditDesign,
     required this.purchaseOrderDesign,
     required this.pageOrientation,
@@ -1970,7 +2113,7 @@ class _InvoiceControlsPanel extends StatelessWidget {
     required this.secondaryFont,
     required this.showPageNumber,
     required this.onInvoiceDesignChanged,
-    required this.onQuoteDesignChanged,
+    required this.onDocumentDesignChanged,
     required this.onCreditDesignChanged,
     required this.onPurchaseOrderDesignChanged,
     required this.onPageOrientationChanged,
@@ -1988,7 +2131,7 @@ class _InvoiceControlsPanel extends StatelessWidget {
 
   final int tabIndex;
   final String invoiceDesign;
-  final String quoteDesign;
+  final String documentDesign;
   final String creditDesign;
   final String purchaseOrderDesign;
   final String pageOrientation;
@@ -2004,7 +2147,7 @@ class _InvoiceControlsPanel extends StatelessWidget {
   final String secondaryFont;
   final bool showPageNumber;
   final ValueChanged<String> onInvoiceDesignChanged;
-  final ValueChanged<String> onQuoteDesignChanged;
+  final ValueChanged<String> onDocumentDesignChanged;
   final ValueChanged<String> onCreditDesignChanged;
   final ValueChanged<String> onPurchaseOrderDesignChanged;
   final ValueChanged<String> onPageOrientationChanged;
@@ -2023,11 +2166,11 @@ class _InvoiceControlsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     if (tabIndex == 1) {
       return _FormShellCard(
-        title: 'Cliente',
+        title: 'Customer',
         child: Column(
           children: [
             _DesignToggleRow(
-              label: 'Mostrar resumen para cliente',
+              label: 'Show customer summary',
               value: true,
               enabled: true,
             ),
@@ -2037,36 +2180,44 @@ class _InvoiceControlsPanel extends StatelessWidget {
     }
 
     return _FormShellCard(
-      title: 'Configuración General',
+      title: 'General Settings',
       child: Column(
         children: [
           _DesignSelectRow(
-            label: 'Diseño de cotización',
-            value: quoteDesign,
+            label: 'Document design',
+            value: documentDesign,
             options: const [
-              'corporativo',
+              'corporate',
               'industrial',
               'minimal',
-              'destacado',
+              'featured',
               'editorial',
             ],
-            optionLabelBuilder: _quoteDesignLabel,
-            onChanged: onQuoteDesignChanged,
+            optionLabelBuilder: _documentDesignLabel,
+            onChanged: onDocumentDesignChanged,
           ),
           _DesignSelectRow(
-            label: 'Diseño de página',
+            label: 'Page orientation',
             value: pageOrientation,
-            options: const ['Retrato', 'Horizontal'],
+            options: const ['portrait', 'landscape'],
+            optionLabelBuilder: (v) =>
+                v == 'landscape' ? 'Landscape' : 'Portrait',
             onChanged: onPageOrientationChanged,
           ),
           _DesignSelectRow(
-            label: 'Tamaño de página',
+            label: 'Page size',
             value: pageSize,
-            options: const ['A4', 'Letter', 'Legal', 'Oficio', 'Tabloid'],
+            options: const ['Letter', 'Legal', 'Tabloid', 'A4'],
+            optionLabelBuilder: (v) => switch (v) {
+              'Letter' => 'Letter (8.5 × 11 in)',
+              'Legal' => 'Legal (8.5 × 14 in)',
+              'Tabloid' => 'Tabloid (11 × 17 in)',
+              _ => 'A4 (international)',
+            },
             onChanged: onPageSizeChanged,
           ),
           _DesignSelectRow(
-            label: 'Tamaño de Letra',
+            label: 'Font size',
             value: fontSize,
             options: const [
               '10',
@@ -2082,15 +2233,15 @@ class _InvoiceControlsPanel extends StatelessWidget {
             onChanged: onFontSizeChanged,
           ),
           _DesignDoubleInputRow(
-            label: 'Tamaño del logotipo',
+            label: 'Logo size',
             leftValue: logoSizeMode,
-            leftOptions: const ['Porcentaje', 'Px', 'Ancho fijo'],
+            leftOptions: const ['percent', 'px'],
             rightController: logoSizeController,
             onLeftChanged: onLogoSizeModeChanged,
           ),
           _DesignDivider(),
           _DesignSelectRow(
-            label: 'Fuente principal',
+            label: 'Primary font',
             value: primaryFont,
             options: const [
               'Arimo',
@@ -2104,18 +2255,18 @@ class _InvoiceControlsPanel extends StatelessWidget {
             onChanged: onPrimaryFontChanged,
           ),
           _DesignColorRow(
-            label: 'Color Primario',
+            label: 'Primary color',
             controller: primaryColorController,
             onApplied: onColorApplied,
           ),
           _DesignColorRow(
-            label: 'Color de fondo',
+            label: 'Background color',
             controller: backgroundColorController,
             onApplied: onColorApplied,
           ),
           _DesignDivider(),
           _DesignSelectRow(
-            label: 'Fuente secundaria',
+            label: 'Secondary font',
             value: secondaryFont,
             options: const [
               'Arimo',
@@ -2129,18 +2280,18 @@ class _InvoiceControlsPanel extends StatelessWidget {
             onChanged: onSecondaryFontChanged,
           ),
           _DesignColorRow(
-            label: 'Color Secundario',
+            label: 'Secondary color',
             controller: secondaryColorController,
             onApplied: onColorApplied,
           ),
           _DesignColorRow(
-            label: 'Color neutro',
+            label: 'Neutral color',
             controller: neutralColorController,
             onApplied: onColorApplied,
           ),
           _DesignDivider(),
           _DesignToggleRow(
-            label: 'Numeración de páginas',
+            label: 'Page numbering',
             value: showPageNumber,
             onChanged: onShowPageNumberChanged,
           ),
@@ -2155,7 +2306,7 @@ class _InvoiceControlsPanel extends StatelessWidget {
                   OutlinedButton.icon(
                     onPressed: isSaving ? null : onReset,
                     icon: Icon(Icons.restart_alt_rounded, size: 18),
-                    label: Text(trText('Restablecer estilos')),
+                    label: Text('Reset styles'),
                   ),
                   FilledButton(
                     onPressed: isSaving ? null : onSave,
@@ -2169,8 +2320,8 @@ class _InvoiceControlsPanel extends StatelessWidget {
                     ),
                     child: Text(
                       isSaving
-                          ? trText('Guardando...')
-                          : trText('Guardar diseño de cotización'),
+                          ? trText('Saving...')
+                          : trText('Save document design'),
                     ),
                   ),
                 ],
@@ -2185,16 +2336,16 @@ class _InvoiceControlsPanel extends StatelessWidget {
 
 class _InvoicePreviewPanel extends StatefulWidget {
   _InvoicePreviewPanel({
-    required this.empresa,
-    required this.quote,
-    required this.cliente,
-    required this.detalles,
+    required this.company,
+    required this.estimate,
+    required this.customer,
+    required this.details,
   });
 
-  final EmpresaPerfil empresa;
-  final Cotizacion quote;
-  final Cliente cliente;
-  final List<DetalleCotizacion> detalles;
+  final CompanyProfile company;
+  final SalesDocument estimate;
+  final Customer customer;
+  final List<DocumentLine> details;
 
   @override
   State<_InvoicePreviewPanel> createState() => _InvoicePreviewPanelState();
@@ -2212,7 +2363,7 @@ class _InvoicePreviewPanelState extends State<_InvoicePreviewPanel> {
   bool _isDesignSwitching = false;
   bool _isGeneratingPreview = false;
   String? _queuedPreviewSignature;
-  Cotizacion? _queuedPreviewQuote;
+  SalesDocument? _queuedPreviewEstimate;
   bool _queuedDesignSwitched = false;
 
   @override
@@ -2225,7 +2376,7 @@ class _InvoicePreviewPanelState extends State<_InvoicePreviewPanel> {
   void didUpdateWidget(covariant _InvoicePreviewPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     final designChanged =
-        oldWidget.empresa.themeSeleccionado != widget.empresa.themeSeleccionado;
+        oldWidget.company.selectedTheme != widget.company.selectedTheme;
     _refreshPreview(designSwitched: designChanged);
   }
 
@@ -2236,31 +2387,31 @@ class _InvoicePreviewPanelState extends State<_InvoicePreviewPanel> {
   }
 
   void _refreshPreview({bool force = false, bool designSwitched = false}) {
-    final quote = widget.quote;
+    final estimate = widget.estimate;
 
     final signature = [
-      quote.id,
-      quote.updatedAt.microsecondsSinceEpoch,
-      widget.empresa.themeSeleccionado,
-      widget.empresa.quotePageOrientation,
-      widget.empresa.quotePageSize,
-      widget.empresa.quoteFontSize,
-      widget.empresa.quoteLogoSizeValue,
-      widget.empresa.quotePrimaryFont,
-      widget.empresa.quoteSecondaryFont,
-      widget.empresa.quoteEmbedAttachments,
-      widget.empresa.quoteShowPageNumber,
-      widget.empresa.colorPrimario,
-      widget.empresa.colorSecundario,
-      widget.empresa.colorFondo,
-      widget.empresa.colorNeutro,
-      quote.pagadoTotal.toStringAsFixed(2),
-      quote.saldoTotal.toStringAsFixed(2),
-      widget.cliente.nombre,
-      widget.cliente.direccion,
-      widget.detalles.length,
-      widget.detalles
-          .fold<double>(0, (sum, item) => sum + item.importe)
+      estimate.id,
+      estimate.updatedAt.microsecondsSinceEpoch,
+      widget.company.selectedTheme,
+      widget.company.documentPageOrientation,
+      widget.company.documentPageSize,
+      widget.company.documentFontSize,
+      widget.company.documentLogoSizeValue,
+      widget.company.documentPrimaryFont,
+      widget.company.documentSecondaryFont,
+      widget.company.documentEmbedAttachments,
+      widget.company.documentShowPageNumber,
+      widget.company.primaryColor,
+      widget.company.secondaryColor,
+      widget.company.backgroundColor,
+      widget.company.neutralColor,
+      estimate.paidTotal.toStringAsFixed(2),
+      estimate.balanceTotal.toStringAsFixed(2),
+      widget.customer.name,
+      widget.customer.address,
+      widget.details.length,
+      widget.details
+          .fold<double>(0, (sum, item) => sum + item.amount)
           .toStringAsFixed(2),
     ].join('|');
 
@@ -2278,35 +2429,35 @@ class _InvoicePreviewPanelState extends State<_InvoicePreviewPanel> {
               : _previewDebounceDuration);
     _previewDebounce = Timer(debounceDuration, () {
       if (!mounted) return;
-      _applyPreview(signature, quote, designSwitched: designSwitched);
+      _applyPreview(signature, estimate, designSwitched: designSwitched);
     });
   }
 
   void _applyPreview(
     String signature,
-    Cotizacion quote, {
+    SalesDocument estimate, {
     bool designSwitched = false,
   }) {
     if (_isGeneratingPreview) {
       _queuedPreviewSignature = signature;
-      _queuedPreviewQuote = quote;
+      _queuedPreviewEstimate = estimate;
       _queuedDesignSwitched = designSwitched;
       return;
     }
 
     _isGeneratingPreview = true;
     final future =
-        CotizacionPdfService.generate(
-          quote,
+        EstimatePdfService.generate(
+          estimate,
           useCache: true,
           fastPreview: true,
-          empresaOverride: widget.empresa,
-          clienteOverride: widget.cliente,
-          detallesOverride: widget.detalles,
+          companyOverride: widget.company,
+          customerOverride: widget.customer,
+          detailsOverride: widget.details,
         ).timeout(
           const Duration(seconds: 25),
           onTimeout: () => throw TimeoutException(
-            'La generación del PDF tardó demasiado. Intenta nuevamente.',
+            'Generating the PDF took too long. Try again.',
           ),
         );
 
@@ -2321,16 +2472,16 @@ class _InvoicePreviewPanelState extends State<_InvoicePreviewPanel> {
       if (!mounted) return;
 
       final queuedSignature = _queuedPreviewSignature;
-      final queuedQuote = _queuedPreviewQuote;
+      final queuedEstimate = _queuedPreviewEstimate;
       final queuedDesignSwitched = _queuedDesignSwitched;
       _queuedPreviewSignature = null;
-      _queuedPreviewQuote = null;
+      _queuedPreviewEstimate = null;
       _queuedDesignSwitched = false;
 
-      if (queuedSignature != null && queuedQuote != null) {
+      if (queuedSignature != null && queuedEstimate != null) {
         _applyPreview(
           queuedSignature,
-          queuedQuote,
+          queuedEstimate,
           designSwitched: queuedDesignSwitched,
         );
         return;
@@ -2379,8 +2530,8 @@ class _InvoicePreviewPanelState extends State<_InvoicePreviewPanel> {
           if (snapshot.hasError && previewBytes == null) {
             return ErrorStateWidget(
               message: buildActionErrorMessage(
-                snapshot.error ?? 'No se pudo generar el PDF.',
-                'No se pudo generar la vista previa.',
+                snapshot.error ?? 'Could not generate the PDF.',
+                'Could not generate the preview.',
               ),
               onRetry: () => _refreshPreview(force: true),
             );
@@ -2446,7 +2597,7 @@ class _InvoicePreviewPanelState extends State<_InvoicePreviewPanel> {
                 useActions: false,
                 maxPageWidth: 800,
                 padding: EdgeInsets.zero,
-                pdfFileName: '${widget.quote.folio}.pdf',
+                pdfFileName: '${widget.estimate.folio}.pdf',
               ),
               if (isLoading)
                 Positioned(
@@ -2477,9 +2628,9 @@ class _InvoicePreviewPanelState extends State<_InvoicePreviewPanel> {
 }
 
 class _TaxSettingsSection extends ConsumerStatefulWidget {
-  _TaxSettingsSection({super.key, required this.empresa});
+  _TaxSettingsSection({super.key, required this.company});
 
-  final EmpresaPerfil empresa;
+  final CompanyProfile company;
 
   @override
   ConsumerState<_TaxSettingsSection> createState() =>
@@ -2487,295 +2638,266 @@ class _TaxSettingsSection extends ConsumerStatefulWidget {
 }
 
 class _TaxSettingsSectionState extends ConsumerState<_TaxSettingsSection> {
-  late final List<_TaxRateDraft> _drafts;
-  String _selectedDefaultDraftKey = '';
-  int _draftSequence = 0;
+  final List<_TaxRateDraft> _drafts = [];
+  String _defaultRateId = '';
+  bool _shippingTaxable = false;
+  final Set<String> _nexus = <String>{};
   bool _isSaving = false;
-
-  ConfiguracionImpuestos get _impuestos => widget.empresa.impuestos;
 
   @override
   void initState() {
     super.initState();
-    _drafts = _impuestos.tasas
-        .map(
-          (item) => _TaxRateDraft(
-            key: item.id,
-            persistedId: item.id,
-            nombre: item.nombre,
-            porcentaje: _formatTaxRateValue(item.porcentaje),
-          ),
-        )
-        .toList(growable: true);
-    for (final draft in _drafts) {
-      if (draft.nombreController.text.trim() == _impuestos.tasaPredeterminada) {
-        _selectedDefaultDraftKey = draft.key;
-        break;
-      }
+    final taxes = widget.company.taxes;
+    for (final rate in taxes.rates) {
+      _drafts.add(_TaxRateDraft.fromRate(rate));
+    }
+    _defaultRateId = taxes.defaultRate;
+    _shippingTaxable = taxes.shippingTaxable;
+    _nexus.addAll(taxes.nexusStates);
+    if (_nexus.isEmpty && widget.company.stateProvince.trim().isNotEmpty) {
+      _nexus.add(widget.company.stateProvince.trim().toUpperCase());
     }
   }
 
   @override
   void dispose() {
-    for (final draft in _drafts) {
-      draft.dispose();
+    for (final d in _drafts) {
+      d.dispose();
     }
     super.dispose();
   }
 
-  void _addDraft() {
-    final draft = _TaxRateDraft(
-      key: 'draft_${DateTime.now().microsecondsSinceEpoch}_${_draftSequence++}',
-      persistedId: '',
-      nombre: '',
-      porcentaje: '',
-    );
+  Future<void> _addDraft() async {
+    // Free: one sales tax rate (a single combined rate is still exact).
+    final original = widget.company.taxes.rates.length;
+    final allowed = original > PlanLimits.freeTaxRates
+        ? original
+        : PlanLimits.freeTaxRates;
+    if (_drafts.length >= allowed &&
+        !await requirePro(context, ref, ProFeature.multipleTaxRates)) {
+      return;
+    }
+    if (!mounted) return;
     setState(() {
+      final draft = _TaxRateDraft(
+        id: generateUuidV4(),
+        state: widget.company.stateProvince.trim().toUpperCase(),
+      );
+      draft.components.add(_TaxComponentDraft(name: 'State'));
       _drafts.add(draft);
-      if (_selectedDefaultDraftKey.isEmpty) {
-        _selectedDefaultDraftKey = draft.key;
-      }
+      if (_defaultRateId.isEmpty) _defaultRateId = draft.id;
     });
   }
 
   void _removeDraft(_TaxRateDraft draft) {
     setState(() {
       _drafts.remove(draft);
-      if (_selectedDefaultDraftKey == draft.key) {
-        _selectedDefaultDraftKey = _drafts.isEmpty ? '' : _drafts.first.key;
+      if (_defaultRateId == draft.id) {
+        _defaultRateId = _drafts.isEmpty ? '' : _drafts.first.id;
       }
     });
     draft.dispose();
   }
 
   Future<void> _save() async {
-    final cleanedRates = <EmpresaTasaImpuesto>[];
-    final seenNames = <String>{};
-
-    for (final draft in _drafts) {
-      final nombre = draft.nombreController.text.trim();
-      final rawPercentage = draft.porcentajeController.text.trim();
-      if (nombre.isEmpty && rawPercentage.isEmpty) {
-        continue;
-      }
-      if (nombre.isEmpty) {
-        ToastHelper.show(context, 'Cada impuesto debe tener nombre.');
+    final rates = <CompanyTaxRate>[];
+    final names = <String>{};
+    for (final d in _drafts) {
+      final name = d.name.text.trim();
+      if (name.isEmpty) {
+        ToastHelper.showWarning(context, 'Every tax rate needs a name.');
         return;
       }
-      final normalizedName = nombre.toLowerCase();
-      if (!seenNames.add(normalizedName)) {
-        ToastHelper.show(
+      if (!names.add(name.toLowerCase())) {
+        ToastHelper.showWarning(
           context,
-          'No puede haber impuestos con el mismo nombre.',
+          'Two tax rates cannot have the same name.',
         );
         return;
       }
-      final porcentaje = parseNumericText(rawPercentage);
-      if (porcentaje == null) {
-        ToastHelper.show(
-          context,
-          'La tasa de impuesto debe ser un número válido.',
+      final components = <TaxComponent>[];
+      for (final c in d.components) {
+        final percent = double.tryParse(c.percent.text.trim());
+        if (percent == null || percent < 0 || percent > 20) {
+          ToastHelper.showWarning(
+            context,
+            'Enter a valid percentage (0–20) for every component of "$name".',
+          );
+          return;
+        }
+        components.add(
+          TaxComponent(
+            name: c.name.text.trim().isEmpty ? 'Tax' : c.name.text.trim(),
+            percent: percent,
+          ),
         );
+      }
+      if (components.isEmpty) {
+        ToastHelper.showWarning(context, '"$name" needs at least one rate.');
         return;
       }
-      cleanedRates.add(
-        EmpresaTasaImpuesto(
-          id: draft.persistedId.trim(),
-          nombre: nombre,
-          porcentaje: porcentaje,
+      final total = components.fold<double>(0, (s, c) => s + c.percent);
+      rates.add(
+        CompanyTaxRate(
+          id: d.id,
+          name: name,
+          percent: double.parse(total.toStringAsFixed(4)),
+          state: d.state,
+          components: components,
         ),
       );
     }
-
-    String defaultTaxName = '';
-    for (final draft in _drafts) {
-      if (draft.key == _selectedDefaultDraftKey) {
-        defaultTaxName = draft.nombreController.text.trim();
-        break;
-      }
-    }
-    if (_selectedDefaultDraftKey.isNotEmpty && defaultTaxName.isEmpty) {
-      ToastHelper.show(
-        context,
-        'La tasa predeterminada debe corresponder a un impuesto con nombre.',
-      );
-      return;
-    }
-
     setState(() => _isSaving = true);
-
     try {
       await ref
-          .read(configuracionRepositoryProvider)
-          .updateEmpresa(
-            widget.empresa.copyWith(
-              impuestos: _impuestos.copyWith(
-                tasas: cleanedRates,
-                tasaPredeterminada: defaultTaxName,
+          .read(settingsRepositoryProvider)
+          .updateCompany(
+            widget.company.copyWith(
+              taxes: TaxSettings(
+                rates: rates,
+                defaultRate: rates.any((r) => r.id == _defaultRateId)
+                    ? _defaultRateId
+                    : (rates.isEmpty ? '' : rates.first.id),
+                shippingTaxable: _shippingTaxable,
+                nexusStates: _nexus.toList()..sort(),
               ),
             ),
           );
-      ref.invalidate(empresaPerfilControllerProvider);
-
+      EstimatePdfService.invalidateCompanyCache();
+      ref.invalidate(companyProfileControllerProvider);
       if (!mounted) return;
-      ToastHelper.show(context, 'Configuración de impuestos guardada.');
+      ToastHelper.show(context, 'Sales tax settings saved.');
+    } catch (error) {
+      if (!mounted) return;
+      ToastHelper.showError(
+        context,
+        buildActionErrorMessage(error, 'Could not save the tax settings.'),
+      );
     } finally {
-      if (mounted) {
-        setState(() => _isSaving = false);
-      }
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return _FormShellCard(
-      title: 'Impuestos',
-      icon: Icons.percent_rounded,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Administra tus tasas de impuesto con nombre y porcentaje. La tasa predeterminada se usará como opción inicial en tus productos.',
-            style: TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          SizedBox(height: 16),
-          if (_drafts.isEmpty)
-            EmptyFieldState(
-              hintText: 'Sin impuestos registrados.',
-              message:
-                  'Agrega tu primera tasa de impuesto para usarla en productos y cotizaciones.',
-              buttonLabel: 'Agregar tasa de impuesto',
-              onPressed: _addDraft,
-            )
-          else ...[
-            _TaxDefaultSelector(
-              value: _selectedDefaultDraftKey,
-              options: _drafts
-                  .map(
-                    (draft) => (
-                      value: draft.key,
-                      label: draft.nombreController.text.trim().isEmpty
-                          ? 'Impuesto sin nombre'
-                          : draft.nombreController.text.trim(),
-                    ),
-                  )
-                  .toList(growable: false),
-              onChanged: (value) =>
-                  setState(() => _selectedDefaultDraftKey = value),
-            ),
-            SizedBox(height: 16),
-            ..._drafts.map(
-              (draft) => Padding(
-                padding: EdgeInsets.only(bottom: 12),
-                child: _TaxRateEditorCard(
+    final noTaxState = _nexus.where(noStatewideSalesTaxStates.contains);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _FormShellCard(
+          title: 'Sales tax',
+          icon: Icons.percent_rounded,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Add the combined rate for each place you collect tax (state + county + city + special district). Lines marked taxable on an estimate or invoice are taxed at the rate you choose; exempt customers are never charged.',
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              ),
+              const SizedBox(height: 16),
+              if (_drafts.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'No tax rates yet. Add your first sales tax rate to use it on estimates and invoices.',
+                    style: TextStyle(color: AppColors.textMuted),
+                  ),
+                ),
+              for (final draft in _drafts)
+                _TaxRateEditorCard(
+                  key: draft.key,
                   draft: draft,
+                  isDefault: draft.id == _defaultRateId,
+                  onMakeDefault: () =>
+                      setState(() => _defaultRateId = draft.id),
                   onChanged: () => setState(() {}),
-                  onDelete: () => _removeDraft(draft),
+                  onRemove: () => _removeDraft(draft),
+                ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: _addDraft,
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Add tax rate'),
                 ),
               ),
-            ),
-          ],
-          if (_drafts.isNotEmpty) ...[
-            SizedBox(height: 4),
-            TextButton.icon(
-              onPressed: _addDraft,
-              icon: Icon(Icons.add_rounded, size: 16),
-              label: Text(trText('Agregar tasa de impuesto')),
-            ),
-          ],
-          _SettingsActionBar(
-            label: 'Guardar impuestos',
-            isSaving: _isSaving,
-            onPressed: _save,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TaxRateDraft {
-  _TaxRateDraft({
-    required this.key,
-    required this.persistedId,
-    required String nombre,
-    required String porcentaje,
-  }) : nombreController = TextEditingController(text: nombre),
-       porcentajeController = TextEditingController(text: porcentaje);
-
-  final String key;
-  final String persistedId;
-  final TextEditingController nombreController;
-  final TextEditingController porcentajeController;
-
-  void dispose() {
-    nombreController.dispose();
-    porcentajeController.dispose();
-  }
-}
-
-class _TaxDefaultSelector extends StatelessWidget {
-  _TaxDefaultSelector({
-    required this.value,
-    required this.options,
-    required this.onChanged,
-  });
-
-  final String value;
-  final List<({String value, String label})> options;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final selectedValue = options.any((item) => item.value == value)
-        ? value
-        : (options.isEmpty ? '' : options.first.value);
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        SizedBox(
-          width: 190,
-          child: Text(
-            trText('Tasa predeterminada'),
-            style: TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
+            ],
           ),
         ),
-        Expanded(
-          child: DropdownButtonFormField<String>(
-            initialValue: selectedValue.isEmpty ? null : selectedValue,
-            isExpanded: true,
-            menuMaxHeight: 320,
-            borderRadius: cotimaxMenuBorderRadius,
-            dropdownColor: AppColors.muted,
-            elevation: 0,
-            icon: cotimaxDropdownIcon,
-            style: cotimaxDropdownTextStyle,
-            decoration: cotimaxDropdownDecoration(),
-            items: options
-                .map(
-                  (option) => DropdownMenuItem<String>(
-                    value: option.value,
-                    child: Text(
-                      trText(option.label),
-                      overflow: TextOverflow.ellipsis,
-                      style: cotimaxDropdownTextStyle,
+        const SizedBox(height: 12),
+        _FormShellCard(
+          title: 'Where you collect',
+          icon: Icons.map_outlined,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'States where you have sales tax nexus (a physical presence, or sales above the state\'s economic threshold — commonly \$100,000 a year). You must register and hold a permit before collecting.',
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final s in usStates)
+                    FilterChip(
+                      label: Text(s.code),
+                      tooltip: s.name,
+                      selected: _nexus.contains(s.code),
+                      onSelected: (v) => setState(() {
+                        if (v) {
+                          _nexus.add(s.code);
+                        } else {
+                          _nexus.remove(s.code);
+                        }
+                      }),
+                    ),
+                ],
+              ),
+              if (noTaxState.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  '${noTaxState.join(', ')} ${noTaxState.length == 1 ? 'has' : 'have'} no statewide sales tax (local taxes may still apply, e.g. in Alaska).',
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                ),
+              ],
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Shipping is taxable by default',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        Text(
+                          'Many states tax delivery charges when the goods are taxable. You can override this per document.',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ],
                     ),
                   ),
-                )
-                .toList(),
-            onChanged: (newValue) {
-              if (newValue == null) return;
-              onChanged(newValue);
-            },
+                  Switch(
+                    value: _shippingTaxable,
+                    onChanged: (v) => setState(() => _shippingTaxable = v),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'InvoiceVelo calculates tax from the rates you enter; it does not look up rates by address. Verify rates with your state revenue department or a CPA.',
+                style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+              ),
+              _SettingsActionBar(
+                label: 'Save sales tax settings',
+                isSaving: _isSaving,
+                onPressed: _save,
+              ),
+            ],
           ),
         ),
       ],
@@ -2783,82 +2905,234 @@ class _TaxDefaultSelector extends StatelessWidget {
   }
 }
 
+class _TaxComponentDraft {
+  _TaxComponentDraft({String name = '', double? percent})
+    : name = TextEditingController(text: name),
+      percent = TextEditingController(
+        text: percent == null ? '' : _trimPercent(percent),
+      );
+
+  final Key key = UniqueKey();
+  final TextEditingController name;
+  final TextEditingController percent;
+
+  void dispose() {
+    name.dispose();
+    percent.dispose();
+  }
+}
+
+String _trimPercent(double value) => value
+    .toStringAsFixed(4)
+    .replaceFirst(RegExp(r'0+$'), '')
+    .replaceFirst(RegExp(r'\.$'), '');
+
+class _TaxRateDraft {
+  _TaxRateDraft({required this.id, String name = '', this.state = ''})
+    : name = TextEditingController(text: name);
+
+  factory _TaxRateDraft.fromRate(CompanyTaxRate rate) {
+    final draft = _TaxRateDraft(
+      id: rate.id,
+      name: rate.name,
+      state: rate.state,
+    );
+    if (rate.components.isEmpty) {
+      draft.components.add(
+        _TaxComponentDraft(name: 'Combined', percent: rate.percent),
+      );
+    } else {
+      for (final c in rate.components) {
+        draft.components.add(
+          _TaxComponentDraft(name: c.name, percent: c.percent),
+        );
+      }
+    }
+    return draft;
+  }
+
+  final Key key = UniqueKey();
+  final String id;
+  final TextEditingController name;
+  String state;
+  final List<_TaxComponentDraft> components = [];
+
+  double get total => components.fold<double>(
+    0,
+    (s, c) => s + (double.tryParse(c.percent.text.trim()) ?? 0),
+  );
+
+  void dispose() {
+    name.dispose();
+    for (final c in components) {
+      c.dispose();
+    }
+  }
+}
+
 class _TaxRateEditorCard extends StatelessWidget {
-  _TaxRateEditorCard({
+  const _TaxRateEditorCard({
     required this.draft,
+    required this.isDefault,
+    required this.onMakeDefault,
     required this.onChanged,
-    required this.onDelete,
+    required this.onRemove,
+    super.key,
   });
 
   final _TaxRateDraft draft;
+  final bool isDefault;
+  final VoidCallback onMakeDefault;
   final VoidCallback onChanged;
-  final VoidCallback onDelete;
+  final VoidCallback onRemove;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(14),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppColors.softShadow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isDefault ? AppColors.primary : AppColors.border,
+        ),
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final stacked = constraints.maxWidth < 760;
-          final nameField = TextFormField(
-            controller: draft.nombreController,
-            onChanged: (_) => onChanged(),
-            decoration: InputDecoration(labelText: trText('Nombre')),
-          );
-          final rateField = TextFormField(
-            controller: draft.porcentajeController,
-            onChanged: (_) => onChanged(),
-            keyboardType: TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: const [
-              NumericTextInputFormatter(maxDecimalDigits: 2),
-            ],
-            decoration: InputDecoration(
-              labelText: trText('Tasa de impuesto'),
-              suffixText: '%',
-            ),
-          );
-          final deleteButton = IconButton(
-            onPressed: onDelete,
-            icon: Icon(Icons.delete_outline_rounded, color: AppColors.error),
-            splashRadius: 18,
-            tooltip: trText('Eliminar'),
-          );
-
-          if (stacked) {
-            return Column(
-              children: [
-                nameField,
-                SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(child: rateField),
-                    SizedBox(width: 8),
-                    deleteButton,
-                  ],
-                ),
-              ],
-            );
-          }
-
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              Expanded(flex: 3, child: nameField),
-              SizedBox(width: 12),
-              Expanded(flex: 2, child: rateField),
-              SizedBox(width: 8),
-              Padding(padding: EdgeInsets.only(top: 8), child: deleteButton),
+              Expanded(
+                flex: 3,
+                child: TextField(
+                  controller: draft.name,
+                  onChanged: (_) => onChanged(),
+                  decoration: const InputDecoration(
+                    labelText: 'Name',
+                    hintText: 'e.g. Austin, TX',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              SizedBox(
+                width: 110,
+                child: AppSearchableDropdown<String>(
+                  value: usStates.any((s) => s.code == draft.state)
+                      ? draft.state
+                      : null,
+                  options: [for (final s in usStates) s.code],
+                  labelOf: usStateName,
+                  subtitleOf: (code) => code,
+                  selectedLabelOf: (code) => code,
+                  hint: 'State',
+                  searchHint: 'Search states…',
+                  onChanged: (v) {
+                    draft.state = v;
+                    onChanged();
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                '${_trimPercent(draft.total)}%',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Remove rate',
+                onPressed: onRemove,
+                icon: const Icon(Icons.delete_outline_rounded),
+              ),
             ],
-          );
-        },
+          ),
+          const SizedBox(height: 10),
+          for (final c in draft.components)
+            Padding(
+              key: c.key,
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: c.name,
+                      decoration: const InputDecoration(
+                        hintText: 'State, County, City, Transit…',
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 110,
+                    child: TextField(
+                      controller: c.percent,
+                      onChanged: (_) => onChanged(),
+                      textAlign: TextAlign.end,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                      ],
+                      decoration: const InputDecoration(
+                        suffixText: '%',
+                        isDense: true,
+                        hintText: '0.00',
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Remove component',
+                    onPressed: draft.components.length <= 1
+                        ? null
+                        : () {
+                            draft.components.remove(c);
+                            c.dispose();
+                            onChanged();
+                          },
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                  ),
+                ],
+              ),
+            ),
+          Row(
+            children: [
+              TextButton.icon(
+                onPressed: () {
+                  final next = switch (draft.components.length) {
+                    1 => 'County',
+                    2 => 'City',
+                    _ => 'Special district',
+                  };
+                  draft.components.add(_TaxComponentDraft(name: next));
+                  onChanged();
+                },
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Add component'),
+              ),
+              const Spacer(),
+              if (isDefault)
+                Chip(
+                  label: const Text('Default'),
+                  avatar: Icon(
+                    Icons.check_rounded,
+                    size: 16,
+                    color: AppColors.primary,
+                  ),
+                )
+              else
+                TextButton(
+                  onPressed: onMakeDefault,
+                  child: const Text('Make default'),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -2887,12 +3161,15 @@ class _ConfigSectionTitle extends StatelessWidget {
       children: [
         Icon(icon, size: 18, color: AppColors.textPrimary),
         SizedBox(width: 10),
-        Text(
-          trText(title),
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
+        Flexible(
+          child: Text(
+            trText(title),
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ],
@@ -3091,12 +3368,16 @@ class _EditableFieldRow extends StatelessWidget {
     required this.controller,
     this.keyboardType,
     this.maxLines = 1,
+    this.hintText,
+    this.inputFormatters,
   });
 
   final String label;
   final TextEditingController controller;
   final TextInputType? keyboardType;
   final int maxLines;
+  final String? hintText;
+  final List<TextInputFormatter>? inputFormatters;
 
   @override
   Widget build(BuildContext context) {
@@ -3110,6 +3391,8 @@ class _EditableFieldRow extends StatelessWidget {
             keyboardType: keyboardType,
             maxLines: maxLines,
             minLines: maxLines > 1 ? maxLines : 1,
+            inputFormatters: inputFormatters,
+            decoration: InputDecoration(hintText: hintText),
           );
 
           if (stacked) {
@@ -3174,7 +3457,7 @@ class _RichEditableFieldRow extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final stacked = constraints.maxWidth < 760;
-          final input = CotimaxRichTextEditor(
+          final input = AppRichTextEditor(
             controller: controller,
             placeholder: placeholder,
             editorHeight: 220,
@@ -3248,12 +3531,12 @@ class _SelectableFieldRow extends StatelessWidget {
             initialValue: value,
             isExpanded: true,
             menuMaxHeight: 320,
-            borderRadius: cotimaxMenuBorderRadius,
+            borderRadius: appMenuBorderRadius,
             dropdownColor: AppColors.muted,
             elevation: 0,
-            icon: cotimaxDropdownIcon,
-            style: cotimaxDropdownTextStyle,
-            decoration: cotimaxDropdownDecoration(),
+            icon: appDropdownIcon,
+            style: appDropdownTextStyle,
+            decoration: appDropdownDecoration(),
             items: options
                 .map(
                   (option) => DropdownMenuItem<String>(
@@ -3261,7 +3544,7 @@ class _SelectableFieldRow extends StatelessWidget {
                     child: Text(
                       trText(option.label),
                       overflow: TextOverflow.ellipsis,
-                      style: cotimaxDropdownTextStyle,
+                      style: appDropdownTextStyle,
                     ),
                   ),
                 )
@@ -3340,23 +3623,23 @@ class _SettingsActionBar extends StatelessWidget {
             foregroundColor: AppColors.white,
             padding: EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           ),
-          child: Text(isSaving ? trText('Guardando...') : trText(label)),
+          child: Text(isSaving ? trText('Saving...') : trText(label)),
         ),
       ),
     );
   }
 }
 
-String _quoteDesignLabel(String option) {
+String _documentDesignLabel(String option) {
   switch (option.trim().toLowerCase()) {
-    case 'corporativo':
-      return 'Corporativo';
+    case 'corporate':
+      return 'Corporate';
     case 'industrial':
       return 'Industrial';
     case 'minimal':
-      return 'Minimalista';
-    case 'destacado':
-      return 'Destacado';
+      return 'Minimal';
+    case 'featured':
+      return 'Featured';
     case 'editorial':
       return 'Editorial';
     default:
@@ -3364,23 +3647,24 @@ String _quoteDesignLabel(String option) {
   }
 }
 
-String _normalizeQuoteDesignOption(String option) {
+String _normalizeDocumentDesignOption(String option) {
   switch (option.trim().toLowerCase()) {
     case 'corporativo':
     case 'corporate':
-      return 'corporativo';
+      return 'corporate';
     case 'industrial':
       return 'industrial';
     case 'minimalista':
     case 'minimal':
       return 'minimal';
     case 'destacado':
+    case 'featured':
     case 'highlight':
-      return 'destacado';
+      return 'featured';
     case 'editorial':
       return 'editorial';
     default:
-      return 'corporativo';
+      return 'corporate';
   }
 }
 
@@ -3424,12 +3708,12 @@ class _DesignSelectRow extends StatelessWidget {
               initialValue: resolvedValue,
               isExpanded: true,
               menuMaxHeight: 320,
-              borderRadius: cotimaxMenuBorderRadius,
+              borderRadius: appMenuBorderRadius,
               dropdownColor: AppColors.muted,
               elevation: 0,
-              icon: cotimaxDropdownIcon,
-              style: cotimaxDropdownTextStyle,
-              decoration: cotimaxDropdownDecoration(),
+              icon: appDropdownIcon,
+              style: appDropdownTextStyle,
+              decoration: appDropdownDecoration(),
               items: options
                   .map(
                     (option) => DropdownMenuItem<String>(
@@ -3437,7 +3721,7 @@ class _DesignSelectRow extends StatelessWidget {
                       child: Text(
                         trText(optionLabelBuilder?.call(option) ?? option),
                         overflow: TextOverflow.ellipsis,
-                        style: cotimaxDropdownTextStyle,
+                        style: appDropdownTextStyle,
                       ),
                     ),
                   )
@@ -3500,20 +3784,24 @@ class _DesignDoubleInputRow extends StatelessWidget {
                     initialValue: resolvedLeftValue,
                     isExpanded: true,
                     menuMaxHeight: 320,
-                    borderRadius: cotimaxMenuBorderRadius,
+                    borderRadius: appMenuBorderRadius,
                     dropdownColor: AppColors.muted,
                     elevation: 0,
-                    icon: cotimaxDropdownIcon,
-                    style: cotimaxDropdownTextStyle,
-                    decoration: cotimaxDropdownDecoration(),
+                    icon: appDropdownIcon,
+                    style: appDropdownTextStyle,
+                    decoration: appDropdownDecoration(),
                     items: leftOptions
                         .map(
                           (option) => DropdownMenuItem<String>(
                             value: option,
                             child: Text(
-                              trText(option),
+                              option == 'percent'
+                                  ? '% of page'
+                                  : option == 'px'
+                                  ? 'Points'
+                                  : option,
                               overflow: TextOverflow.ellipsis,
-                              style: cotimaxDropdownTextStyle,
+                              style: appDropdownTextStyle,
                             ),
                           ),
                         )
@@ -3579,7 +3867,7 @@ class _DesignColorRow extends StatelessWidget {
               hoverDuration: const Duration(milliseconds: 240),
               borderRadius: BorderRadius.circular(14),
               onTap: () async {
-                final nextValue = await showCotimaxDialog<String>(
+                final nextValue = await showAppDialog<String>(
                   context: context,
                   builder: (_) => _DesignColorDialog(
                     label: label,
@@ -3688,7 +3976,7 @@ class _DesignColorDialogState extends State<_DesignColorDialog> {
           ),
           SizedBox(height: 12),
           Text(
-            trText('Seleccionar color'),
+            trText('Pick a color'),
             style: TextStyle(
               color: AppColors.textSecondary,
               fontWeight: FontWeight.w600,
@@ -3720,7 +4008,7 @@ class _DesignColorDialogState extends State<_DesignColorDialog> {
             decoration: InputDecoration(
               labelText: trText('Color HEX'),
               prefixText: '#',
-              helperText: trText('Ejemplo: 1E5BB8'),
+              helperText: trText('Example: 3370FF'),
             ),
           ),
         ],
@@ -3728,13 +4016,13 @@ class _DesignColorDialogState extends State<_DesignColorDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(trText('Cancelar')),
+          child: Text(trText('Cancel')),
         ),
         FilledButton(
           onPressed: () => Navigator.of(
             context,
           ).pop(_controller.text.replaceAll('#', '').trim()),
-          child: Text(trText('Aplicar')),
+          child: Text(trText('Apply')),
         ),
       ],
     );
@@ -3797,7 +4085,7 @@ class _DesignToggleRow extends StatelessWidget {
               ],
             ),
           ),
-          CotimaxSwitch(
+          AppSwitch(
             value: value,
             onChanged: interactive
                 ? (newValue) => onChanged?.call(newValue)
@@ -3901,7 +4189,47 @@ Color _hexToColor(String value, {required Color fallback}) {
   return Color(parsed);
 }
 
-String _formatTaxRateValue(double value) {
-  final decimalDigits = value == value.roundToDouble() ? 0 : 2;
-  return value.toStringAsFixed(decimalDigits);
+class _CustomFieldRow extends StatelessWidget {
+  const _CustomFieldRow({required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Text(
+      label,
+      style: TextStyle(
+        color: AppColors.textSecondary,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 760) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [text, const SizedBox(height: 8), child],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 190,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: text,
+                ),
+              ),
+              Expanded(child: child),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }

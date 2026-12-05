@@ -1,16 +1,14 @@
-# cotimax
+# InvoiceVelo
 
-A new Flutter project.
+Estimates, invoices, US sales tax and payments for small businesses.
 
-## Getting Started
+## Run
 
-This project is a starting point for a Flutter application.
+```bash
+flutter pub get
+flutter run -d chrome
+```
 
-A few resources to get you started if this is your first Flutter project:
+Sign in with `demo@invoicevelo.com` and any 8-digit code to load a demo company (Austin, TX). Any other email starts an empty workspace.
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Data is stored locally in the browser (`shared_preferences`) until the new backend is connected. Repositories live in `lib/core/services/app_repositories.dart`; a backend only needs new implementations of those interfaces.

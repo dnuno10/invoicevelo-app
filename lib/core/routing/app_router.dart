@@ -1,24 +1,28 @@
-import 'package:cotimax/core/localization/app_localization.dart';
-import 'package:cotimax/core/routing/route_paths.dart';
-import 'package:cotimax/features/auth/application/auth_controller.dart';
-import 'package:cotimax/features/auth/presentation/login_page.dart';
-import 'package:cotimax/features/auth/presentation/recover_page.dart';
-import 'package:cotimax/features/analitica/presentation/analitica_page.dart';
-import 'package:cotimax/features/clientes/presentation/clientes_page.dart';
-import 'package:cotimax/features/configuracion/presentation/configuracion_page.dart';
-import 'package:cotimax/features/cotizaciones/presentation/cotizaciones_page.dart';
-import 'package:cotimax/features/dashboard/presentation/dashboard_page.dart';
-import 'package:cotimax/features/gastos/presentation/gastos_page.dart';
-import 'package:cotimax/features/ingresos/presentation/ingresos_page.dart';
-import 'package:cotimax/features/materiales/presentation/materiales_page.dart';
-import 'package:cotimax/features/productos/presentation/productos_page.dart';
-import 'package:cotimax/features/proveedores/presentation/proveedores_page.dart';
-import 'package:cotimax/features/recordatorios/presentation/recordatorios_page.dart';
-import 'package:cotimax/features/usuarios/presentation/usuarios_page.dart';
-import 'package:cotimax/features/workspace/application/workspace_controller.dart';
-import 'package:cotimax/features/workspace/presentation/workspace_setup_page.dart';
-import 'package:cotimax/shared/models/domain_models.dart';
-import 'package:cotimax/shared/widgets/cotimax_widgets.dart';
+import 'package:invoicevelo/core/routing/route_paths.dart';
+import 'package:invoicevelo/core/services/backend_providers.dart';
+import 'package:invoicevelo/features/auth/application/auth_controller.dart';
+import 'package:invoicevelo/features/auth/presentation/login_page.dart';
+import 'package:invoicevelo/features/billing/application/subscription_controller.dart';
+import 'package:invoicevelo/features/billing/presentation/upgrade_widgets.dart';
+import 'package:invoicevelo/features/auth/presentation/recover_page.dart';
+import 'package:invoicevelo/features/analytics/presentation/analytics_page.dart';
+import 'package:invoicevelo/features/reports/presentation/reports_page.dart';
+import 'package:invoicevelo/features/customers/presentation/customers_page.dart';
+import 'package:invoicevelo/features/settings/presentation/settings_page.dart';
+import 'package:invoicevelo/features/estimates/presentation/documents_page.dart';
+import 'package:invoicevelo/shared/enums/app_enums.dart';
+import 'package:invoicevelo/features/dashboard/presentation/dashboard_page.dart';
+import 'package:invoicevelo/features/expenses/presentation/expenses_page.dart';
+import 'package:invoicevelo/features/incomes/presentation/incomes_page.dart';
+import 'package:invoicevelo/features/materials/presentation/materials_page.dart';
+import 'package:invoicevelo/features/products/presentation/products_page.dart';
+import 'package:invoicevelo/features/vendors/presentation/vendors_page.dart';
+import 'package:invoicevelo/features/reminders/presentation/reminders_page.dart';
+import 'package:invoicevelo/features/users/presentation/users_page.dart';
+import 'package:invoicevelo/features/workspace/application/workspace_controller.dart';
+import 'package:invoicevelo/features/workspace/presentation/workspace_setup_page.dart';
+import 'package:invoicevelo/shared/models/domain_models.dart';
+import 'package:invoicevelo/shared/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -71,43 +75,25 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   }
 
   String pageTitle(String location) {
-    if (location.startsWith(RoutePaths.dashboard)) {
-      return tr('Inicio', 'Home');
+    for (final entry in const [
+      (RoutePaths.dashboard, 'Home'),
+      (RoutePaths.customers, 'Customers'),
+      (RoutePaths.vendors, 'Vendors'),
+      (RoutePaths.products, 'Products'),
+      (RoutePaths.materials, 'Materials'),
+      (RoutePaths.estimates, 'Estimates'),
+      (RoutePaths.invoices, 'Invoices'),
+      (RoutePaths.incomes, 'Income'),
+      (RoutePaths.expenses, 'Expenses'),
+      (RoutePaths.reminders, 'Reminders'),
+      (RoutePaths.reports, 'Reports'),
+      (RoutePaths.analytics, 'Analytics'),
+      (RoutePaths.settings, 'Settings'),
+      (RoutePaths.users, 'Users'),
+    ]) {
+      if (location.startsWith(entry.$1)) return entry.$2;
     }
-    if (location.startsWith(RoutePaths.clientes)) {
-      return tr('Clientes', 'Clients');
-    }
-    if (location.startsWith(RoutePaths.proveedores)) {
-      return tr('Proveedores', 'Suppliers');
-    }
-    if (location.startsWith(RoutePaths.productos)) {
-      return tr('Productos / Servicios', 'Products / Services');
-    }
-    if (location.startsWith(RoutePaths.materiales)) {
-      return tr('Materiales', 'Materials');
-    }
-    if (location.startsWith(RoutePaths.cotizaciones)) {
-      return tr('Cotizaciones', 'Quotes');
-    }
-    if (location.startsWith(RoutePaths.ingresos)) {
-      return tr('Ingresos', 'Income');
-    }
-    if (location.startsWith(RoutePaths.gastos)) {
-      return tr('Gastos', 'Expenses');
-    }
-    if (location.startsWith(RoutePaths.recordatorios)) {
-      return tr('Recordatorios', 'Reminders');
-    }
-    if (location.startsWith(RoutePaths.analitica)) {
-      return tr('Analítica', 'Analytics');
-    }
-    if (location.startsWith(RoutePaths.configuracion)) {
-      return tr('Configuración', 'Settings');
-    }
-    if (location.startsWith(RoutePaths.usuarios)) {
-      return tr('Usuarios', 'Users');
-    }
-    return 'Cotimax';
+    return 'InvoiceVelo';
   }
 
   return GoRouter(
@@ -119,7 +105,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final path = state.uri.path;
       final isAuthRoute =
           path == RoutePaths.login || path == RoutePaths.recover;
-      final isWorkspaceSetupRoute = path == RoutePaths.workspaceSetup;
+      // The plans page sits before company setup, so it follows the same
+      // rules as workspace setup.
+      final isWorkspaceSetupRoute =
+          path == RoutePaths.workspaceSetup || path == RoutePaths.plans;
       final redirectTo = sanitizeRedirectParam(
         state.uri.queryParameters['redirect'],
       );
@@ -165,6 +154,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         if (hasCompany) {
           return redirectTo ?? RoutePaths.dashboard;
         }
+        // First sign-in on Free: show the plans before company setup.
+        final upsell = ref.read(loginUpsellProvider);
+        final isPro = ref.read(subscriptionProvider).value?.isPro ?? false;
+        if (path == RoutePaths.workspaceSetup && upsell && !isPro) {
+          return redirectTo == null
+              ? RoutePaths.plans
+              : withRedirect(RoutePaths.plans, redirectTo);
+        }
       }
 
       return null;
@@ -176,6 +173,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: RoutePaths.workspaceSetup,
         builder: (_, __) => WorkspaceSetupPage(),
       ),
+      GoRoute(path: RoutePaths.plans, builder: (_, __) => const PlansPage()),
       ShellRoute(
         builder: (_, state, child) => AppShell(
           location: state.uri.path,
@@ -188,52 +186,58 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (_, __) => DashboardPage(),
           ),
           GoRoute(
-            path: RoutePaths.clientes,
-            builder: (_, __) => ClientesPage(),
+            path: RoutePaths.customers,
+            builder: (_, __) => CustomersPage(),
+          ),
+          GoRoute(path: RoutePaths.vendors, builder: (_, __) => VendorsPage()),
+          GoRoute(
+            path: RoutePaths.products,
+            builder: (_, __) => ProductsPage(),
           ),
           GoRoute(
-            path: RoutePaths.proveedores,
-            builder: (_, __) => ProveedoresPage(),
+            path: RoutePaths.materials,
+            builder: (_, __) => MaterialsPage(),
           ),
           GoRoute(
-            path: RoutePaths.productos,
-            builder: (_, __) => ProductosPage(),
+            path: RoutePaths.estimates,
+            builder: (_, __) =>
+                const DocumentsPage(kind: DocumentKind.estimate),
           ),
           GoRoute(
-            path: RoutePaths.materiales,
-            builder: (_, __) => MaterialesPage(),
+            path: RoutePaths.invoices,
+            builder: (_, __) => const DocumentsPage(kind: DocumentKind.invoice),
+          ),
+          GoRoute(path: RoutePaths.incomes, builder: (_, __) => IncomesPage()),
+          GoRoute(
+            path: RoutePaths.expenses,
+            builder: (_, __) => ExpensesPage(),
           ),
           GoRoute(
-            path: RoutePaths.cotizaciones,
-            builder: (_, __) => CotizacionesPage(),
+            path: RoutePaths.reminders,
+            builder: (_, __) => RemindersPage(),
           ),
           GoRoute(
-            path: RoutePaths.ingresos,
-            builder: (_, __) => IngresosPage(),
-          ),
-          GoRoute(path: RoutePaths.gastos, builder: (_, __) => GastosPage()),
-          GoRoute(
-            path: RoutePaths.recordatorios,
-            builder: (_, __) => RecordatoriosPage(),
+            path: RoutePaths.reports,
+            builder: (_, __) => const ProGate(
+              feature: ProFeature.reports,
+              child: ReportsPage(),
+            ),
           ),
           GoRoute(
-            path: RoutePaths.analitica,
-            builder: (_, __) => AnaliticaPage(),
+            path: RoutePaths.analytics,
+            builder: (_, __) =>
+                ProGate(feature: ProFeature.analytics, child: AnalyticsPage()),
           ),
           GoRoute(
-            path: RoutePaths.configuracion,
-            builder: (_, __) => ConfiguracionPage(),
+            path: RoutePaths.settings,
+            builder: (_, __) => SettingsPage(),
           ),
-          GoRoute(
-            path: RoutePaths.usuarios,
-            builder: (_, __) => UsuariosPage(),
-          ),
+          GoRoute(path: RoutePaths.users, builder: (_, __) => UsersPage()),
         ],
       ),
     ],
-    errorBuilder: (_, __) => Scaffold(
-      body: Center(child: Text(tr('Ruta no encontrada', 'Route not found'))),
-    ),
+    errorBuilder: (_, __) =>
+        Scaffold(body: Center(child: Text('Page not found'))),
   );
 });
 

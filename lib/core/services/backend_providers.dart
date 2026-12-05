@@ -1,17 +1,35 @@
-import 'package:cotimax/core/config/backend_config.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:invoicevelo/core/data/local_database.dart';
 
-final supabaseClientProvider = Provider<SupabaseClient>((ref) {
-  if (!BackendConfig.hasSupabase) {
-    throw StateError(
-      'Supabase no está configurado. Define SUPABASE_URL y SUPABASE_ANON_KEY.',
-    );
-  }
-  return Supabase.instance.client;
+/// Data store used by every repository. Swap for an API client when the new
+/// backend is ready.
+final localDatabaseProvider = Provider<LocalDatabase>((ref) {
+  return LocalDatabase.instance;
 });
 
-final authSessionUserIdProvider = StreamProvider<String?>((ref) {
-  final client = ref.watch(supabaseClientProvider);
-  return client.auth.onAuthStateChange.map((state) => state.session?.user.id);
-});
+/// Bumped on sign-in / sign-out so every data provider reloads.
+final sessionEpochProvider = NotifierProvider<SessionEpoch, int>(
+  SessionEpoch.new,
+);
+
+class SessionEpoch extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state++;
+}
+
+/// Set when the user signs in; the app shows the Pro offer once (full page
+/// before the first company, a modal afterwards) and then clears it.
+final loginUpsellProvider = NotifierProvider<LoginUpsell, bool>(
+  LoginUpsell.new,
+);
+
+class LoginUpsell extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void arm() => state = true;
+
+  void consume() => state = false;
+}

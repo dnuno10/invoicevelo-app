@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 class ProductImagePickResult {
@@ -23,5 +24,14 @@ class ProductImagePickResult {
     if (normalized.contains('webp')) return 'webp';
     if (normalized.contains('jpeg') || normalized.contains('jpg')) return 'jpg';
     return 'jpg';
+  }
+}
+
+extension ProductImageDataUrl on ProductImagePickResult {
+  /// Inline data URL, stored with the product until file storage is
+  /// available in the new backend.
+  String toDataUrl() {
+    final mime = mimeType.trim().isEmpty ? 'image/$extension' : mimeType.trim();
+    return 'data:$mime;base64,${base64Encode(bytes)}';
   }
 }

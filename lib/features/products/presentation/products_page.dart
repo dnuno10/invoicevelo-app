@@ -1,126 +1,97 @@
-import 'package:cotimax/core/constants/app_colors.dart';
-import 'package:cotimax/core/localization/app_localization.dart';
-import 'package:cotimax/core/platform/product_image_picker.dart';
-import 'package:cotimax/core/routing/route_paths.dart';
-import 'package:cotimax/core/services/backend_providers.dart';
-import 'package:cotimax/core/utils/uuid.dart';
-import 'package:cotimax/features/configuracion/application/configuracion_controller.dart';
-import 'package:cotimax/features/cotizaciones/application/cotizaciones_controller.dart';
-import 'package:cotimax/features/materiales/application/materiales_controller.dart';
-import 'package:cotimax/features/productos/application/productos_controller.dart';
-import 'package:cotimax/features/workspace/application/workspace_controller.dart';
-import 'package:cotimax/shared/enums/app_enums.dart';
-import 'package:cotimax/shared/models/domain_models.dart';
-import 'package:cotimax/shared/models/upsert_payloads.dart';
-import 'package:cotimax/shared/widgets/cotimax_widgets.dart';
+import 'package:invoicevelo/core/constants/app_colors.dart';
+import 'package:invoicevelo/core/localization/app_localization.dart';
+import 'package:invoicevelo/core/platform/product_image_picker.dart';
+import 'package:invoicevelo/core/routing/route_paths.dart';
+import 'package:invoicevelo/core/utils/uuid.dart';
+import 'package:invoicevelo/features/estimates/application/estimates_controller.dart';
+import 'package:invoicevelo/features/materials/application/materials_controller.dart';
+import 'package:invoicevelo/features/products/application/products_controller.dart';
+import 'package:invoicevelo/shared/enums/app_enums.dart';
+import 'package:invoicevelo/shared/models/domain_models.dart';
+import 'package:invoicevelo/shared/models/upsert_payloads.dart';
+import 'package:invoicevelo/shared/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 const List<String> _productCategoryOptions = [
   'General',
-  'Producto terminado',
-  'Producto personalizado',
-  'Producto digital',
-  'Servicio profesional',
-  'Servicio técnico',
-  'Consultoría',
-  'Diseño',
-  'Desarrollo de software',
-  'Desarrollo web',
+  'Finished product',
+  'Custom product',
+  'Digital product',
+  'Professional service',
+  'Technical service',
+  'Consulting',
+  'Design',
+  'Software development',
+  'Web development',
   'Marketing',
-  'Publicidad',
-  'Impresión',
-  'Papelería',
-  'Empaque',
-  'Embalaje',
-  'Uniformes',
-  'Promocionales',
-  'Electrónica',
+  'Advertising',
+  'Printing',
+  'Stationery',
+  'Packaging',
+  'Packing',
+  'Uniforms',
+  'Promotional items',
+  'Electronics',
   'Hardware',
-  'Accesorios',
-  'Refacciones',
-  'Mantenimiento',
-  'Instalación',
-  'Construcción',
-  'Carpintería',
-  'Metal mecánica',
-  'Logística',
-  'Transporte',
-  'Alimentos y bebidas',
-  'Salud',
-  'Educación',
-  'Limpieza',
-  'Seguridad',
-  'Eventos',
+  'Accessories',
+  'Spare parts',
+  'Maintenance',
+  'Installation',
+  'Construction',
+  'Carpentry',
+  'Metalworking',
+  'Logistics',
+  'Transportation',
+  'Food and beverages',
+  'Health',
+  'Education',
+  'Cleaning',
+  'Security',
+  'Events',
 ];
 
 const List<String> _productUnitOptions = [
-  'pieza',
-  'caja',
-  'paquete',
-  'bolsa',
-  'rollo',
-  'hoja',
-  'pliego',
-  'juego',
+  'piece',
+  'box',
+  'package',
+  'bag',
+  'roll',
+  'sheet',
+  'large sheet',
+  'set',
   'kit',
-  'par',
-  'docena',
-  'ciento',
-  'millar',
-  'metro',
-  'centímetro',
-  'milímetro',
-  'kilómetro',
-  'metro cuadrado',
-  'metro cúbico',
-  'litro',
-  'mililitro',
-  'galón',
-  'kilogramo',
-  'gramo',
-  'miligramo',
-  'tonelada',
-  'onza',
-  'libra',
-  'yarda',
-  'pie',
-  'pulgada',
-  'tambor',
-  'tarima',
-  'contenedor',
-  'bote',
-  'frasco',
-  'tubo',
+  'pair',
+  'dozen',
+  'hundred',
+  'thousand',
+  'meter',
+  'centimeter',
+  'millimeter',
+  'kilometer',
+  'square meter',
+  'cubic meter',
+  'liter',
+  'milliliter',
+  'gallon',
+  'kilogram',
+  'gram',
+  'milligram',
+  'ton',
+  'ounce',
+  'pound',
+  'yard',
+  'foot',
+  'inch',
+  'drum',
+  'pallet',
+  'container',
+  'can',
+  'jar',
+  'tube',
 ];
-
-List<String> _buildConfiguredTaxOptions(EmpresaPerfil? empresa) {
-  if (empresa == null) return const [];
-  final impuestos = empresa.impuestos;
-  EmpresaTasaImpuesto? defaultRate;
-  for (final item in impuestos.tasas) {
-    if (item.nombre == impuestos.tasaPredeterminada) {
-      defaultRate = item;
-      break;
-    }
-  }
-  final values = <String>[
-    if (defaultRate != null) defaultRate.displayLabel,
-    ...impuestos.tasas.map((item) => item.displayLabel),
-  ];
-  final seen = <String>{};
-  final deduped = <String>[];
-  for (final value in values) {
-    final normalized = value.toLowerCase();
-    if (seen.add(normalized)) {
-      deduped.add(value);
-    }
-  }
-  return deduped;
-}
 
 String _resolvedOptionValue(
   String? raw, {
@@ -139,21 +110,21 @@ List<String> _optionsWithCurrent(List<String> options, String currentValue) {
   return [currentValue, ...options];
 }
 
-class ProductosPage extends ConsumerStatefulWidget {
-  ProductosPage({super.key});
+class ProductsPage extends ConsumerStatefulWidget {
+  ProductsPage({super.key});
 
   @override
-  ConsumerState<ProductosPage> createState() => _ProductosPageState();
+  ConsumerState<ProductsPage> createState() => _ProductsPageState();
 }
 
-class _ProductosPageState extends ConsumerState<ProductosPage> {
+class _ProductsPageState extends ConsumerState<ProductsPage> {
   bool _handledCreateRoute = false;
   late final TextEditingController _searchController;
   String _appliedRouteQuery = '';
-  final Set<String> _selectedProductoIds = <String>{};
-  String _tipoFilter = 'Todos';
-  String _categoriaFilter = 'Todas';
-  String _activoFilter = 'Todos';
+  final Set<String> _selectedProductIds = <String>{};
+  String _typeFilter = 'All';
+  String _categoryFilter = 'All';
+  String _activeFilter = 'All';
 
   @override
   void initState() {
@@ -169,10 +140,10 @@ class _ProductosPageState extends ConsumerState<ProductosPage> {
 
   @override
   Widget build(BuildContext context) {
-    final asyncData = ref.watch(productosControllerProvider);
-    final categoriasDisponibles = <String>{
-      for (final item in asyncData.value ?? const <ProductoServicio>[])
-        if (item.categoriaId.trim().isNotEmpty) item.categoriaId.trim(),
+    final asyncData = ref.watch(productsControllerProvider);
+    final categoriesAvailable = <String>{
+      for (final item in asyncData.value ?? const <Product>[])
+        if (item.categoryId.trim().isNotEmpty) item.categoryId.trim(),
     }.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     final uri = GoRouterState.of(context).uri;
     final shouldCreate = uri.queryParameters['create'] == '1';
@@ -187,24 +158,21 @@ class _ProductosPageState extends ConsumerState<ProductosPage> {
         if (!mounted) return;
         await _openForm(context);
         if (!context.mounted) return;
-        context.go(RoutePaths.productos);
+        context.go(RoutePaths.products);
       });
     }
 
     return ListView(
       children: [
         PageHeader(
-          title: 'Productos / Servicios',
+          title: 'Products / Services',
           subtitle: '',
           actions: [
-            ...buildImportExportHeaderActions(
-              context,
-              entityLabel: 'productos',
-            ),
+            ...buildImportExportHeaderActions(context, entityLabel: 'products'),
             ElevatedButton.icon(
               onPressed: () => _openForm(context),
               icon: Icon(Icons.add),
-              label: Text(trText('Nuevo item')),
+              label: Text(trText('New item')),
             ),
           ],
         ),
@@ -217,107 +185,107 @@ class _ProductosPageState extends ConsumerState<ProductosPage> {
                 width: 320,
                 child: SearchField(
                   controller: _searchController,
-                  hint: 'Buscar por nombre, SKU o categoria',
+                  hint: 'Search by name, SKU or category',
                   onChanged: (value) =>
-                      ref.read(productosSearchProvider.notifier).state = value,
+                      ref.read(productsSearchProvider.notifier).state = value,
                 ),
               ),
             ),
             SizedBox(
               width: 180,
               child: SelectField<String>(
-                label: 'Tipo',
-                value: _tipoFilter,
-                options: ['Todos', 'Producto', 'Servicio'],
+                label: 'Type',
+                value: _typeFilter,
+                options: ['All', 'Product', 'Service'],
                 onChanged: (value) =>
-                    setState(() => _tipoFilter = value ?? 'Todos'),
+                    setState(() => _typeFilter = value ?? 'All'),
               ),
             ),
             SizedBox(
               width: 220,
               child: SelectField<String>(
-                label: 'Categoría',
-                value: _categoriaFilter,
-                options: ['Todas', ...categoriasDisponibles],
-                labelOf: (value) => value == 'Todas' ? trText('Todas') : value,
+                label: 'Category',
+                value: _categoryFilter,
+                options: ['All', ...categoriesAvailable],
+                labelOf: (value) => value == 'All' ? trText('All') : value,
                 onChanged: (value) =>
-                    setState(() => _categoriaFilter = value ?? 'Todas'),
+                    setState(() => _categoryFilter = value ?? 'All'),
               ),
             ),
             SizedBox(
               width: 180,
               child: SelectField<String>(
-                label: 'Activo',
-                value: _activoFilter,
-                options: ['Todos', 'Activos', 'Inactivos'],
+                label: 'Active',
+                value: _activeFilter,
+                options: ['All', 'Active', 'Inactive'],
                 onChanged: (value) =>
-                    setState(() => _activoFilter = value ?? 'Todos'),
+                    setState(() => _activeFilter = value ?? 'All'),
               ),
             ),
           ],
         ),
         SizedBox(height: 10),
         asyncData.when(
-          loading: () => LoadingStateWidget(message: 'Cargando productos...'),
+          loading: () => LoadingStateWidget(message: 'Loading products...'),
           error: (error, _) => shouldCreate
-              ? LoadingStateWidget(message: 'Preparando formulario...')
+              ? LoadingStateWidget(message: 'Preparing form...')
               : ErrorStateWidget(
-                  message: 'No fue posible cargar productos.',
+                  message: 'Could not load products.',
                   details: error.toString(),
-                  onRetry: () => ref.invalidate(productosControllerProvider),
+                  onRetry: () => ref.invalidate(productsControllerProvider),
                 ),
           data: (allItems) {
             if (allItems.isEmpty) {
               return EmptyStateWidget(
-                title: 'Todavía no hay productos',
-                subtitle: 'Registra tu primer producto para comenzar.',
+                title: 'No products yet',
+                subtitle: 'Add your first product to get started.',
                 action: ElevatedButton.icon(
                   onPressed: () => _openForm(context),
                   icon: Icon(Icons.add),
-                  label: Text(trText('Nuevo item')),
+                  label: Text(trText('New item')),
                 ),
               );
             }
 
             final items = allItems.where((item) {
-              if (_tipoFilter == 'Producto' &&
-                  item.tipo != ProductType.producto) {
+              if (_typeFilter == 'Product' &&
+                  item.type != ProductType.product) {
                 return false;
               }
-              if (_tipoFilter == 'Servicio' &&
-                  item.tipo != ProductType.servicio) {
+              if (_typeFilter == 'Service' &&
+                  item.type != ProductType.service) {
                 return false;
               }
-              if (_categoriaFilter != 'Todas' &&
-                  item.categoriaId.trim() != _categoriaFilter) {
+              if (_categoryFilter != 'All' &&
+                  item.categoryId.trim() != _categoryFilter) {
                 return false;
               }
-              if (_activoFilter == 'Activos' && !item.activo) return false;
-              if (_activoFilter == 'Inactivos' && item.activo) return false;
+              if (_activeFilter == 'Active' && !item.active) return false;
+              if (_activeFilter == 'Inactive' && item.active) return false;
               return true;
             }).toList();
 
-            final allSelected = _selectedProductoIds.length == items.length;
+            final allSelected = _selectedProductIds.length == items.length;
             final partiallySelected =
-                _selectedProductoIds.isNotEmpty && !allSelected;
+                _selectedProductIds.isNotEmpty && !allSelected;
 
-            return CotimaxDataTable(
-              toolbar: _selectedProductoIds.isEmpty
+            return AppDataTable(
+              toolbar: _selectedProductIds.isEmpty
                   ? null
                   : TableSelectionToolbar(
-                      count: _selectedProductoIds.length,
-                      entityLabel: 'producto',
-                      onEdit: _selectedProductoIds.length == 1
+                      count: _selectedProductIds.length,
+                      entityLabel: 'product',
+                      onEdit: _selectedProductIds.length == 1
                           ? () {
-                              final producto = items.firstWhere(
-                                (item) => item.id == _selectedProductoIds.first,
+                              final product = items.firstWhere(
+                                (item) => item.id == _selectedProductIds.first,
                               );
-                              _openForm(context, producto);
+                              _openForm(context, product);
                             }
                           : null,
-                      onDelete: _deleteSelectedProductos,
+                      onDelete: _deleteSelectedProducts,
                       onClear: () =>
-                          setState(() => _selectedProductoIds.clear()),
+                          setState(() => _selectedProductIds.clear()),
                     ),
               columns: [
                 DataColumn(
@@ -331,53 +299,53 @@ class _ProductosPageState extends ConsumerState<ProductosPage> {
                     onChanged: (value) {
                       setState(() {
                         if (value ?? false) {
-                          _selectedProductoIds
+                          _selectedProductIds
                             ..clear()
                             ..addAll(items.map((item) => item.id));
                         } else {
-                          _selectedProductoIds.clear();
+                          _selectedProductIds.clear();
                         }
                       });
                     },
                   ),
                 ),
-                DataColumn(label: Text(trText('Nombre'))),
-                DataColumn(label: Text(trText('Tipo'))),
-                DataColumn(label: Text(trText('Categoria'))),
-                DataColumn(label: Text(trText('Unidad'))),
-                DataColumn(label: Text(trText('Precio base'))),
-                DataColumn(label: Text(trText('Costo'))),
+                DataColumn(label: Text(trText('Name'))),
+                DataColumn(label: Text(trText('Type'))),
+                DataColumn(label: Text(trText('Category'))),
+                DataColumn(label: Text(trText('Unit'))),
+                DataColumn(label: Text(trText('Base price'))),
+                DataColumn(label: Text(trText('Cost'))),
                 DataColumn(label: Text(trText('SKU'))),
-                DataColumn(label: Text(trText('Activo'))),
-                DataColumn(label: Text(trText('Acciones'))),
+                DataColumn(label: Text(trText('Active'))),
+                DataColumn(label: Text(trText('Actions'))),
               ],
               rows: items
                   .map(
                     (item) => DataRow(
-                      selected: _selectedProductoIds.contains(item.id),
+                      selected: _selectedProductIds.contains(item.id),
                       cells: [
                         DataCell(
                           Checkbox(
-                            value: _selectedProductoIds.contains(item.id),
+                            value: _selectedProductIds.contains(item.id),
                             onChanged: (value) {
                               setState(() {
                                 if (value ?? false) {
-                                  _selectedProductoIds.add(item.id);
+                                  _selectedProductIds.add(item.id);
                                 } else {
-                                  _selectedProductoIds.remove(item.id);
+                                  _selectedProductIds.remove(item.id);
                                 }
                               });
                             },
                           ),
                         ),
-                        DataCell(Text(item.nombre)),
-                        DataCell(Text(trText(item.tipo.label))),
-                        DataCell(Text(item.categoriaId)),
-                        DataCell(Text(item.unidad)),
-                        DataCell(Text(formatMoney(item.precioBase))),
-                        DataCell(Text(formatMoney(item.costo))),
+                        DataCell(Text(item.name)),
+                        DataCell(Text(trText(item.type.label))),
+                        DataCell(Text(item.categoryId)),
+                        DataCell(Text(item.unit)),
+                        DataCell(Text(formatMoney(item.basePrice))),
+                        DataCell(Text(formatMoney(item.cost))),
                         DataCell(Text(item.sku)),
-                        DataCell(Text(trText(item.activo ? 'Si' : 'No'))),
+                        DataCell(Text(trText(item.active ? 'Yes' : 'No'))),
                         DataCell(
                           RowActionMenu(
                             onSelected: (action) =>
@@ -393,17 +361,17 @@ class _ProductosPageState extends ConsumerState<ProductosPage> {
                                       color: AppColors.textPrimary,
                                     ),
                                     SizedBox(width: 8),
-                                    Text(trText('Editar')),
+                                    Text(trText('Edit')),
                                   ],
                                 ),
                               ),
                               PopupMenuItem(
                                 value: 'dup',
-                                child: Text(trText('Duplicar')),
+                                child: Text(trText('Duplicate')),
                               ),
                               PopupMenuItem(
                                 value: 'delete',
-                                child: Text(trText('Eliminar')),
+                                child: Text(trText('Delete')),
                               ),
                             ],
                           ),
@@ -419,34 +387,34 @@ class _ProductosPageState extends ConsumerState<ProductosPage> {
     );
   }
 
-  Future<void> _openForm(BuildContext context, [ProductoServicio? item]) async {
-    return showCotimaxDialog<void>(
+  Future<void> _openForm(BuildContext context, [Product? item]) async {
+    return showAppDialog<void>(
       context: context,
       builder: (_) => ModalBase(
-        title: item == null ? 'Nuevo producto' : 'Editar producto',
-        child: _ProductoForm(item: item),
+        title: item == null ? 'New product' : 'Edit product',
+        child: _ProductForm(item: item),
       ),
     );
   }
 
-  Future<void> _deleteProducto(ProductoServicio item) async {
+  Future<void> _deleteProduct(Product item) async {
     final confirmed = await showDeleteConfirmation(
       context,
-      entityLabel: 'producto',
+      entityLabel: 'product',
       dependencyEntityType: 'producto',
       dependencyIds: [item.id],
       onConfirmAsync: () async {
         try {
-          await ref.read(productosRepositoryProvider).delete(item.id);
-          ref.invalidate(productosControllerProvider);
-          ref.invalidate(cotizacionesControllerProvider);
+          await ref.read(productsRepositoryProvider).delete(item.id);
+          ref.invalidate(productsControllerProvider);
+          ref.invalidate(estimatesControllerProvider);
           if (!mounted) return;
-          ToastHelper.showSuccess(context, 'Producto eliminado.');
+          ToastHelper.showSuccess(context, 'Product deleted.');
         } catch (error) {
           if (!mounted) rethrow;
           ToastHelper.showError(
             context,
-            buildActionErrorMessage(error, 'No se pudo eliminar el producto.'),
+            buildActionErrorMessage(error, 'Could not delete the product.'),
           );
           rethrow;
         }
@@ -455,43 +423,38 @@ class _ProductosPageState extends ConsumerState<ProductosPage> {
     if (!confirmed) return;
   }
 
-  Future<void> _deleteSelectedProductos() async {
-    final count = _selectedProductoIds.length;
+  Future<void> _deleteSelectedProducts() async {
+    final count = _selectedProductIds.length;
     if (count == 0) return;
 
     final confirmed = await showDeleteConfirmation(
       context,
-      entityLabel: count == 1 ? 'producto' : 'productos seleccionados',
-      title: count == 1 ? 'Eliminar producto' : 'Eliminar productos',
+      entityLabel: count == 1 ? 'producto' : 'selected products',
+      title: count == 1 ? 'Delete product' : 'Delete products',
       message: count == 1
-          ? '¿Estás seguro que quieres eliminar este producto?'
-          : '¿Estás seguro que quieres eliminar los $count productos seleccionados?',
+          ? 'Delete this product?'
+          : 'Delete the $count selected products?',
       dependencyEntityType: 'producto',
-      dependencyIds: _selectedProductoIds.toList(),
+      dependencyIds: _selectedProductIds.toList(),
       onConfirmAsync: () async {
         try {
-          final ids = _selectedProductoIds.toList();
+          final ids = _selectedProductIds.toList();
           for (final id in ids) {
-            await ref.read(productosRepositoryProvider).delete(id);
+            await ref.read(productsRepositoryProvider).delete(id);
           }
-          ref.invalidate(productosControllerProvider);
-          ref.invalidate(cotizacionesControllerProvider);
+          ref.invalidate(productsControllerProvider);
+          ref.invalidate(estimatesControllerProvider);
           if (!mounted) return;
-          setState(() => _selectedProductoIds.clear());
+          setState(() => _selectedProductIds.clear());
           ToastHelper.showSuccess(
             context,
-            count == 1
-                ? 'Producto eliminado.'
-                : '$count productos eliminados correctamente.',
+            count == 1 ? 'Product deleted.' : '$count products deleted.',
           );
         } catch (error) {
           if (!mounted) rethrow;
           ToastHelper.showError(
             context,
-            buildActionErrorMessage(
-              error,
-              'No se pudieron eliminar los productos.',
-            ),
+            buildActionErrorMessage(error, 'Could not delete the products.'),
           );
           rethrow;
         }
@@ -500,11 +463,7 @@ class _ProductosPageState extends ConsumerState<ProductosPage> {
     if (!confirmed) return;
   }
 
-  void _onRowAction(
-    BuildContext context,
-    ProductoServicio item,
-    String action,
-  ) {
+  void _onRowAction(BuildContext context, Product item, String action) {
     switch (action) {
       case 'edit':
         _openForm(context, item);
@@ -513,7 +472,7 @@ class _ProductosPageState extends ConsumerState<ProductosPage> {
         _openForm(context);
         return;
       case 'delete':
-        _deleteProducto(item);
+        _deleteProduct(item);
         return;
     }
   }
@@ -527,42 +486,42 @@ class _ProductosPageState extends ConsumerState<ProductosPage> {
         text: routeQuery,
         selection: TextSelection.collapsed(offset: routeQuery.length),
       );
-      ref.read(productosSearchProvider.notifier).state = routeQuery;
+      ref.read(productsSearchProvider.notifier).state = routeQuery;
     });
   }
 }
 
-class _ProductoForm extends ConsumerStatefulWidget {
-  _ProductoForm({this.item});
+class _ProductForm extends ConsumerStatefulWidget {
+  _ProductForm({this.item});
 
-  final ProductoServicio? item;
+  final Product? item;
 
   @override
-  ConsumerState<_ProductoForm> createState() => _ProductoFormState();
+  ConsumerState<_ProductForm> createState() => _ProductFormState();
 }
 
-class _ProductoFormState extends ConsumerState<_ProductoForm> {
+class _ProductFormState extends ConsumerState<_ProductForm> {
   static const int _maxProductImageBytes = 5 * 1024 * 1024;
-  static const String _productImagesBucket = 'producto_imagenes';
 
   late final ScrollController _scrollController;
-  late final TextEditingController _conceptoController;
-  late final TextEditingController _descripcionController;
-  late final TextEditingController _precioController;
-  late final TextEditingController _costoBaseController;
-  late final TextEditingController _cantidadDefaultController;
-  late final TextEditingController _cantidadMaximaController;
-  late final TextEditingController _impuestoController;
-  late final TextEditingController _categoriaController;
-  late final TextEditingController _unidadController;
+  late final TextEditingController _conceptController;
+  late final TextEditingController _descriptionController;
+  late final TextEditingController _priceController;
+  late final TextEditingController _baseCostController;
+  late final TextEditingController _quantityDefaultController;
+  late final TextEditingController _maxQuantityController;
+  late final TextEditingController _taxController;
+  late final TextEditingController _categoryController;
+  late final TextEditingController _unitController;
   late final TextEditingController _skuController;
-  late ProductType _selectedTipo;
-  String _modoPrecio = 'Fijo';
-  bool _activo = true;
-  bool _autoCalcularCostoBase = true;
+  late ProductType _selectedType;
+  String _pricingMode = 'Fixed';
+  bool _taxable = true;
+  bool _active = true;
+  bool _autoCalculateBaseCost = true;
   int _tabIndex = 0;
-  late List<_MaterialDraft> _materiales;
-  late List<_PrecioRangoDraft> _preciosPorRango;
+  late List<_MaterialDraft> _materials;
+  late List<_PriceRangeDraft> _rangePrices;
   bool _isSaving = false;
   bool _isHydrating = false;
   late final String _draftProductId;
@@ -576,63 +535,63 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
     _scrollController = ScrollController();
     _draftProductId = widget.item?.id ?? generateUuidV4();
     final item = widget.item;
-    _conceptoController = seededTextController(item?.nombre);
-    _descripcionController = seededTextController(item?.descripcion ?? '');
-    _precioController = seededTextController(
+    _conceptController = seededTextController(item?.name);
+    _descriptionController = seededTextController(item?.description ?? '');
+    _priceController = seededTextController(
       item == null
           ? ''
           : formatNumericValue(
-              item.precioBase,
+              item.basePrice,
               decimalDigits: 2,
               useGrouping: true,
             ),
     );
-    _costoBaseController = seededTextController(
+    _baseCostController = seededTextController(
       item == null
           ? ''
-          : formatNumericValue(item.costo, decimalDigits: 2, useGrouping: true),
+          : formatNumericValue(item.cost, decimalDigits: 2, useGrouping: true),
     );
-    _cantidadDefaultController = seededTextController('1');
-    _cantidadMaximaController = seededTextController();
-    _impuestoController = seededTextController();
-    _categoriaController = seededTextController(
+    _quantityDefaultController = seededTextController('1');
+    _maxQuantityController = seededTextController();
+    _taxController = seededTextController();
+    _categoryController = seededTextController(
       _resolvedOptionValue(
-        item?.categoriaId,
+        item?.categoryId,
         options: _productCategoryOptions,
         fallback: 'General',
       ),
     );
-    _unidadController = seededTextController(
+    _unitController = seededTextController(
       _resolvedOptionValue(
-        item?.unidad,
+        item?.unit,
         options: _productUnitOptions,
-        fallback: 'pieza',
+        fallback: 'piece',
       ),
     );
     _skuController = seededTextController(item?.sku);
-    _selectedTipo = item?.tipo ?? ProductType.producto;
-    _modoPrecio = 'Fijo';
-    _activo = item?.activo ?? true;
-    _autoCalcularCostoBase = true;
-    _materiales = [
+    _selectedType = item?.type ?? ProductType.product;
+    _pricingMode = 'Fixed';
+    _active = item?.active ?? true;
+    _autoCalculateBaseCost = true;
+    _materials = [
       _MaterialDraft(
         materialId: null,
-        nombre: 'Material principal',
-        tipo: 'Material',
-        cantidad: '1',
-        costoUnitario: item == null
+        name: 'Main material',
+        type: 'Material',
+        quantity: '1',
+        unitCost: item == null
             ? ''
             : formatNumericValue(
-                item.costo,
+                item.cost,
                 decimalDigits: 2,
                 useGrouping: true,
               ),
-        unidad: item?.unidad ?? 'pieza',
+        unit: item?.unit ?? 'piece',
       ),
     ];
-    _preciosPorRango = [
-      _PrecioRangoDraft(desde: '1', hasta: '49', precio: ''),
-      _PrecioRangoDraft(desde: '50', hasta: '199', precio: ''),
+    _rangePrices = [
+      _PriceRangeDraft(from: '1', to: '49', price: ''),
+      _PriceRangeDraft(from: '50', to: '199', price: ''),
     ];
     _attachCalculationListeners();
     _handleCalculationChanged();
@@ -644,20 +603,20 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
   @override
   void dispose() {
     _scrollController.dispose();
-    _conceptoController.dispose();
-    _descripcionController.dispose();
-    _precioController.dispose();
-    _costoBaseController.dispose();
-    _cantidadDefaultController.dispose();
-    _cantidadMaximaController.dispose();
-    _impuestoController.dispose();
-    _categoriaController.dispose();
-    _unidadController.dispose();
+    _conceptController.dispose();
+    _descriptionController.dispose();
+    _priceController.dispose();
+    _baseCostController.dispose();
+    _quantityDefaultController.dispose();
+    _maxQuantityController.dispose();
+    _taxController.dispose();
+    _categoryController.dispose();
+    _unitController.dispose();
     _skuController.dispose();
-    for (final item in _materiales) {
+    for (final item in _materials) {
       item.dispose();
     }
-    for (final item in _preciosPorRango) {
+    for (final item in _rangePrices) {
       item.dispose();
     }
     super.dispose();
@@ -670,15 +629,15 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
       children: [
         Align(
           alignment: Alignment.centerLeft,
-          child: CotimaxTabTrack(
+          child: AppTabTrack(
             children: [
               _ProductTabButton(
-                label: 'Crear',
+                label: 'Create',
                 selected: _tabIndex == 0,
                 onTap: () => setState(() => _tabIndex = 0),
               ),
               _ProductTabButton(
-                label: 'Materiales y consumibles',
+                label: 'Materials & supplies',
                 selected: _tabIndex == 1,
                 onTap: () => setState(() => _tabIndex = 1),
               ),
@@ -688,7 +647,7 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
         SizedBox(height: 16),
         Expanded(
           child: _isHydrating
-              ? LoadingStateWidget(message: 'Cargando producto...')
+              ? LoadingStateWidget(message: 'Loading product...')
               : Scrollbar(
                   controller: _scrollController,
                   child: SingleChildScrollView(
@@ -701,10 +660,10 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
         ),
         SizedBox(height: 12),
         _ProductProfitSummary(
-          precio: _precioActual,
-          costoBase: _costoBaseActual,
-          utilidad: _utilidadActual,
-          autoCalculo: _autoCalcularCostoBase,
+          price: _priceCurrent,
+          baseCost: _baseCostCurrent,
+          profit: _profitCurrent,
+          autoCalculation: _autoCalculateBaseCost,
         ),
         SizedBox(height: 12),
         Align(
@@ -714,7 +673,7 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
             children: [
               OutlinedButton(
                 onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
-                child: Text(trText('Cancelar')),
+                child: Text(trText('Cancel')),
               ),
               ElevatedButton.icon(
                 onPressed: _isSaving ? null : _save,
@@ -730,7 +689,7 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
                             : Icons.save_rounded,
                       ),
                 label: Text(
-                  widget.item == null ? 'Crear producto' : 'Guardar producto',
+                  widget.item == null ? 'Create product' : 'Save product',
                 ),
               ),
             ],
@@ -741,24 +700,16 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
   }
 
   Widget _buildCreateTab() {
-    final empresa = ref.watch(empresaPerfilControllerProvider).value;
-    final impuestosRegistrados = _buildConfiguredTaxOptions(empresa);
-    final materialesCatalogo =
-        ref.watch(materialesControllerProvider).value ??
-        const <MaterialInsumo>[];
-    _scheduleMaterialDraftSync(materialesCatalogo);
-    final noneTaxOption = tr('Ninguno', 'None');
-    final impuestoActual = _impuestoController.text.trim();
-    final impuestoSeleccionado = impuestoActual.isNotEmpty
-        ? impuestoActual
-        : noneTaxOption;
+    final materialsCatalog =
+        ref.watch(materialsControllerProvider).value ?? const <MaterialItem>[];
+    _scheduleMaterialDraftSync(materialsCatalog);
 
-    return _ProductoSection(
-      title: widget.item == null ? 'Nuevo producto' : 'Editar producto',
+    return _ProductSection(
+      title: widget.item == null ? 'New product' : 'Edit product',
       child: Column(
         children: [
-          _ProductoCustomFieldRow(
-            label: 'Imagen',
+          _ProductCustomFieldRow(
+            label: 'Image',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -775,7 +726,7 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
                         ),
                       );
                     }
-                    final existingUrl = (widget.item?.imagenUrl ?? '').trim();
+                    final existingUrl = (widget.item?.imageUrl ?? '').trim();
                     final showExisting =
                         existingUrl.isNotEmpty && !_removeImage;
                     if (showExisting) {
@@ -796,7 +747,7 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
                               border: Border.all(color: AppColors.border),
                             ),
                             child: Text(
-                              'No se pudo cargar la imagen.',
+                              'Could not load the image.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: AppColors.textSecondary,
@@ -817,7 +768,7 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
                         border: Border.all(color: AppColors.border),
                       ),
                       child: Text(
-                        'Sin imagen. Máximo 5MB.',
+                        'No image. 5 MB max.',
                         style: TextStyle(
                           color: AppColors.textSecondary,
                           fontWeight: FontWeight.w500,
@@ -837,22 +788,22 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
                       label: Text(
                         trText(
                           (_pendingImage != null ||
-                                  ((widget.item?.imagenUrl ?? '')
+                                  ((widget.item?.imageUrl ?? '')
                                           .trim()
                                           .isNotEmpty &&
                                       !_removeImage))
-                              ? 'Cambiar imagen'
-                              : 'Cargar imagen',
+                              ? 'Change image'
+                              : 'Upload image',
                         ),
                       ),
                     ),
                     if (_pendingImage != null ||
-                        (((widget.item?.imagenUrl ?? '').trim().isNotEmpty) &&
+                        (((widget.item?.imageUrl ?? '').trim().isNotEmpty) &&
                             !_removeImage))
                       TextButton.icon(
                         onPressed: _isSaving ? null : _clearProductImage,
                         icon: Icon(Icons.delete_outline_rounded, size: 16),
-                        label: Text(trText('Quitar imagen')),
+                        label: Text(trText('Remove image')),
                         style: TextButton.styleFrom(
                           foregroundColor: AppColors.error,
                         ),
@@ -862,25 +813,22 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
               ],
             ),
           ),
-          _ProductoTypeFieldRow(
-            value: _selectedTipo,
+          _ProductTypeFieldRow(
+            value: _selectedType,
             onChanged: (value) {
               if (value == null) return;
-              setState(() => _selectedTipo = value);
+              setState(() => _selectedType = value);
             },
           ),
-          _ProductoFieldRow(
-            label: 'Concepto *',
-            controller: _conceptoController,
-          ),
-          _ProductoFieldRow(
-            label: 'Descripcion',
-            controller: _descripcionController,
+          _ProductFieldRow(label: 'Name *', controller: _conceptController),
+          _ProductFieldRow(
+            label: 'Description',
+            controller: _descriptionController,
             maxLines: 4,
           ),
-          _ProductoFieldRow(
-            label: 'Precio',
-            controller: _precioController,
+          _ProductFieldRow(
+            label: 'Price',
+            controller: _priceController,
             suffixText: currentCurrencyCode(),
             keyboardType: TextInputType.numberWithOptions(decimal: true),
             inputFormatters: const [
@@ -891,39 +839,39 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
               ),
             ],
           ),
-          _ProductoDropdownFieldRow(
-            label: 'Modo de precio',
-            value: _modoPrecio,
-            options: const ['Fijo', 'Dinamico'],
-            onChanged: (value) => setState(() => _modoPrecio = value),
+          _ProductDropdownFieldRow(
+            label: 'Pricing mode',
+            value: _pricingMode,
+            options: const ['Fixed', 'Tiered'],
+            onChanged: (value) => setState(() => _pricingMode = value),
           ),
-          if (_modoPrecio == 'Dinamico') ...[
-            _ProductoPriceRangesSection(
-              drafts: _preciosPorRango,
-              onAdd: _agregarPrecioPorRango,
-              onRemove: (index) => _removerPrecioPorRango(index),
+          if (_pricingMode == 'Tiered') ...[
+            _ProductPriceRangesSection(
+              drafts: _rangePrices,
+              onAdd: _addPriceByRange,
+              onRemove: (index) => _removePriceByRange(index),
             ),
             SizedBox(height: 10),
           ],
-          _ProductoSwitchRow(
-            label: 'Calcular costo base automaticamente',
+          _ProductSwitchRow(
+            label: 'Calculate base cost automatically',
             helper:
-                'Usa cantidad x costo unitario de cada material/consumible y bloquea la captura manual.',
-            value: _autoCalcularCostoBase,
+                'Uses quantity × unit cost of each material and locks manual entry.',
+            value: _autoCalculateBaseCost,
             onChanged: (value) {
-              setState(() => _autoCalcularCostoBase = value);
+              setState(() => _autoCalculateBaseCost = value);
               _handleCalculationChanged();
             },
           ),
-          _ProductoFieldRow(
-            label: 'Costo base',
-            controller: _costoBaseController,
+          _ProductFieldRow(
+            label: 'Base cost',
+            controller: _baseCostController,
             suffixText: currentCurrencyCode(),
-            enabled: !_autoCalcularCostoBase,
-            helper: _autoCalcularCostoBase
-                ? 'Calculado automaticamente con base en materiales y consumibles.'
-                : 'Captura manual del costo base del producto.',
-            helperActionLabel: 'Ver materiales y consumibles',
+            enabled: !_autoCalculateBaseCost,
+            helper: _autoCalculateBaseCost
+                ? 'Calculated automatically from materials and supplies.'
+                : 'Enter the product base cost manually.',
+            helperActionLabel: 'View materials and supplies',
             onHelperAction: _goToMaterialsTab,
             keyboardType: TextInputType.numberWithOptions(decimal: true),
             inputFormatters: const [
@@ -934,81 +882,59 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
               ),
             ],
           ),
-          _ProductoFieldRow(
-            label: 'Cantidad predeterminada',
-            controller: _cantidadDefaultController,
+          _ProductFieldRow(
+            label: 'Default quantity',
+            controller: _quantityDefaultController,
             helper:
-                'Será la cantidad predeterminada a mostrar al seleccionar el producto en la cotización.',
+                'This will be the default quantity shown when selecting the product in the estimate.',
             keyboardType: TextInputType.numberWithOptions(decimal: true),
             inputFormatters: const [
               NumericTextInputFormatter(maxDecimalDigits: 2),
             ],
           ),
-          _ProductoFieldRow(
-            label: 'Cantidad maxima',
-            controller: _cantidadMaximaController,
+          _ProductFieldRow(
+            label: 'Maximum quantity',
+            controller: _maxQuantityController,
             keyboardType: TextInputType.numberWithOptions(decimal: true),
             inputFormatters: const [
               NumericTextInputFormatter(maxDecimalDigits: 2),
             ],
           ),
-          _ProductoDropdownFieldRow(
-            label: 'Categoría',
-            value: _categoriaController.text.trim().isEmpty
+          _ProductDropdownFieldRow(
+            label: 'Category',
+            value: _categoryController.text.trim().isEmpty
                 ? 'General'
-                : _categoriaController.text.trim(),
+                : _categoryController.text.trim(),
             options: _optionsWithCurrent(
               _productCategoryOptions,
-              _categoriaController.text.trim(),
+              _categoryController.text.trim(),
             ),
             onChanged: (value) =>
-                assignControllerText(_categoriaController, value),
+                assignControllerText(_categoryController, value),
           ),
-          _ProductoDropdownFieldRow(
-            label: 'Unidad de medida',
-            value: _unidadController.text.trim().isEmpty
-                ? 'pieza'
-                : _unidadController.text.trim(),
+          _ProductDropdownFieldRow(
+            label: 'Unit of measure',
+            value: _unitController.text.trim().isEmpty
+                ? 'piece'
+                : _unitController.text.trim(),
             options: _optionsWithCurrent(
               _productUnitOptions,
-              _unidadController.text.trim().isEmpty
-                  ? 'pieza'
-                  : _unidadController.text.trim(),
+              _unitController.text.trim().isEmpty
+                  ? 'piece'
+                  : _unitController.text.trim(),
             ),
-            onChanged: (value) =>
-                assignControllerText(_unidadController, value),
+            onChanged: (value) => assignControllerText(_unitController, value),
           ),
-          _ProductoFieldRow(label: 'SKU', controller: _skuController),
-          impuestosRegistrados.isEmpty
-              ? _ProductoCustomFieldRow(
-                  label: 'Impuesto',
-                  child: EmptyFieldState(
-                    hintText: 'No hay impuestos registrados.',
-                    message:
-                        'Registra tus impuestos en Configuración para poder asignarlos a este producto.',
-                    buttonLabel: 'Agregar impuesto',
-                    onPressed: _goToTaxSettings,
-                  ),
-                )
-              : _ProductoDropdownFieldRow(
-                  label: 'Impuesto',
-                  value: impuestoSeleccionado,
-                  options: _optionsWithCurrent([
-                    noneTaxOption,
-                    ...impuestosRegistrados,
-                  ], impuestoSeleccionado),
-                  onChanged: (value) {
-                    if (value == noneTaxOption) {
-                      clearControllerText(_impuestoController);
-                      return;
-                    }
-                    assignControllerText(_impuestoController, value);
-                  },
-                ),
-          _ProductoSwitchRow(
-            label: 'Producto activo',
-            value: _activo,
-            onChanged: (value) => setState(() => _activo = value),
+          _ProductFieldRow(label: 'SKU', controller: _skuController),
+          _ProductSwitchRow(
+            label: 'Taxable (sales tax applies)',
+            value: _taxable,
+            onChanged: (value) => setState(() => _taxable = value),
+          ),
+          _ProductSwitchRow(
+            label: 'Active product',
+            value: _active,
+            onChanged: (value) => setState(() => _active = value),
           ),
         ],
       ),
@@ -1016,26 +942,25 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
   }
 
   Widget _buildMaterialsTab() {
-    final materialesCatalogo =
-        ref.watch(materialesControllerProvider).value ??
-        const <MaterialInsumo>[];
+    final materialsCatalog =
+        ref.watch(materialsControllerProvider).value ?? const <MaterialItem>[];
 
-    _scheduleMaterialDraftSync(materialesCatalogo);
+    _scheduleMaterialDraftSync(materialsCatalog);
 
     return Column(
       children: [
-        _ProductoSection(
-          title: 'Materiales y consumibles',
+        _ProductSection(
+          title: 'Materials & supplies',
           trailing: TextButton.icon(
-            onPressed: _agregarMaterial,
+            onPressed: _addMaterial,
             icon: Icon(Icons.add, size: 16),
-            label: Text(trText('Añadir renglón')),
+            label: Text(trText('Add row')),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Registra insumos y consumibles para calcular el costo base del producto.',
+                'Register inputs and consumables to calculate the product base cost.',
                 style: TextStyle(
                   color: AppColors.textSecondary,
                   fontSize: 12,
@@ -1043,28 +968,27 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
                 ),
               ),
               SizedBox(height: 10),
-              if (_materiales.isEmpty)
+              if (_materials.isEmpty)
                 EmptyFieldState(
-                  hintText: 'Sin materiales y consumibles.',
+                  hintText: 'No materials or supplies.',
                   message:
-                      'Este producto no tiene renglones registrados. Puedes agregar uno cuando lo necesites.',
-                  buttonLabel: 'Añadir renglón',
-                  onPressed: _agregarMaterial,
+                      'This product has no rows yet. Add one whenever you need it.',
+                  buttonLabel: 'Add row',
+                  onPressed: _addMaterial,
                 )
               else
                 ...List.generate(
-                  _materiales.length,
+                  _materials.length,
                   (index) => _MaterialRow(
                     key: ValueKey('material_$index'),
                     index: index,
-                    draft: _materiales[index],
-                    materialesCatalogo: materialesCatalogo,
-                    onTipoChanged: (value) =>
-                        _seleccionarTipoMaterial(index, value),
+                    draft: _materials[index],
+                    materialsCatalog: materialsCatalog,
+                    onTypeChanged: (value) => _selectTypeMaterial(index, value),
                     onMaterialChanged: (value) =>
-                        _seleccionarMaterialCatalogo(index, value),
+                        _selectMaterialCatalog(index, value),
                     onAddMaterial: _goToCreateMaterial,
-                    onRemove: () => _removerMaterial(index),
+                    onRemove: () => _removeMaterial(index),
                   ),
                 ),
             ],
@@ -1074,87 +998,87 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
     );
   }
 
-  String _buildMaterialCatalogSyncKey(List<MaterialInsumo> catalogo) {
-    final ids = _materiales
+  String _buildMaterialCatalogSyncKey(List<MaterialItem> catalog) {
+    final ids = _materials
         .map((item) => item.materialId)
         .whereType<String>()
         .where((id) => id.trim().isNotEmpty)
         .toSet();
     if (ids.isEmpty) return '';
-    final map = <String, MaterialInsumo>{
-      for (final item in catalogo) item.id: item,
+    final map = <String, MaterialItem>{
+      for (final item in catalog) item.id: item,
     };
     final parts = <String>[];
     for (final id in ids) {
       final material = map[id];
       if (material == null) continue;
       parts.add(
-        '$id:${material.updatedAt.microsecondsSinceEpoch}:${material.costoUnitario}:${material.nombre}:${material.unidad}',
+        '$id:${material.updatedAt.microsecondsSinceEpoch}:${material.unitCost}:${material.name}:${material.unit}',
       );
     }
     parts.sort();
     return parts.join('|');
   }
 
-  void _scheduleMaterialDraftSync(List<MaterialInsumo> catalogo) {
+  void _scheduleMaterialDraftSync(List<MaterialItem> catalog) {
     if (!mounted || _isHydrating) return;
-    final nextKey = _buildMaterialCatalogSyncKey(catalogo);
+    final nextKey = _buildMaterialCatalogSyncKey(catalog);
     if (nextKey == _materialDraftCatalogSyncKey) return;
     _materialDraftCatalogSyncKey = nextKey;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _isHydrating) return;
-      final materialMap = <String, MaterialInsumo>{
-        for (final item in catalogo) item.id: item,
+      final materialMap = <String, MaterialItem>{
+        for (final item in catalog) item.id: item,
       };
-      for (final draft in _materiales) {
+      for (final draft in _materials) {
         final materialId = draft.materialId;
         if (materialId == null || materialId.trim().isEmpty) continue;
-        if (draft.tipoController.text.trim() != 'Material') continue;
+        if (draft.typeController.text.trim() != 'Material') continue;
         final material = materialMap[materialId];
         if (material == null) continue;
 
-        final desiredName = material.nombre;
-        final desiredUnit = material.unidad;
+        final desiredName = material.name;
+        final desiredUnit = material.unit;
         final desiredCost = formatNumericValue(
-          material.costoUnitario,
+          material.unitCost,
           decimalDigits: 2,
           useGrouping: true,
         );
 
-        if (draft.nombreController.text.trim() != desiredName.trim()) {
-          assignControllerText(draft.nombreController, desiredName);
+        if (draft.nameController.text.trim() != desiredName.trim()) {
+          assignControllerText(draft.nameController, desiredName);
         }
-        if (draft.unidadController.text.trim() != desiredUnit.trim()) {
-          assignControllerText(draft.unidadController, desiredUnit);
+        if (draft.unitController.text.trim() != desiredUnit.trim()) {
+          assignControllerText(draft.unitController, desiredUnit);
         }
-        if (draft.costoUnitarioController.text.trim() != desiredCost.trim()) {
-          assignControllerText(draft.costoUnitarioController, desiredCost);
+        if (draft.unitCostController.text.trim() != desiredCost.trim()) {
+          assignControllerText(draft.unitCostController, desiredCost);
         }
       }
     });
   }
 
-  void _agregarMaterial() {
+  void _addMaterial() {
     setState(() {
-      _materiales = [
-        ..._materiales,
+      _materials = [
+        ..._materials,
         _MaterialDraft(
           materialId: null,
-          nombre: '',
-          tipo: 'Material',
-          cantidad: '',
-          costoUnitario: '',
-          unidad: '',
+          name: '',
+          type: 'Material',
+          quantity: '',
+          unitCost: '',
+          unit: '',
         ),
       ];
     });
-    _attachDraftCalculationListeners(_materiales.last);
+    _attachDraftCalculationListeners(_materials.last);
     _handleCalculationChanged();
   }
 
   void _goToCreateMaterial() {
-    context.go('${RoutePaths.materiales}?create=1');
+    context.go('${RoutePaths.materials}?create=1');
   }
 
   void _goToMaterialsTab() {
@@ -1164,26 +1088,21 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
     }
   }
 
-  void _goToTaxSettings() {
-    context.go('${RoutePaths.configuracion}?main=impuestos');
-  }
-
-  void _removerMaterial(int index) {
-    final item = _materiales[index];
+  void _removeMaterial(int index) {
+    final item = _materials[index];
     setState(() {
-      _materiales = [..._materiales]..removeAt(index);
+      _materials = [..._materials]..removeAt(index);
     });
     item.dispose();
     _handleCalculationChanged();
   }
 
-  void _seleccionarMaterialCatalogo(int index, String? materialId) {
-    final draft = _materiales[index];
-    final catalogo =
-        ref.read(materialesControllerProvider).value ??
-        const <MaterialInsumo>[];
-    MaterialInsumo? material;
-    for (final item in catalogo) {
+  void _selectMaterialCatalog(int index, String? materialId) {
+    final draft = _materials[index];
+    final catalog =
+        ref.read(materialsControllerProvider).value ?? const <MaterialItem>[];
+    MaterialItem? material;
+    for (final item in catalog) {
       if (item.id == materialId) {
         material = item;
         break;
@@ -1193,99 +1112,98 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
     setState(() {
       draft.materialId = materialId;
       if (material == null) return;
-      assignControllerText(draft.nombreController, material.nombre);
-      assignControllerText(draft.tipoController, 'Material');
+      assignControllerText(draft.nameController, material.name);
+      assignControllerText(draft.typeController, 'Material');
       assignControllerText(
-        draft.costoUnitarioController,
+        draft.unitCostController,
         formatNumericValue(
-          material.costoUnitario,
+          material.unitCost,
           decimalDigits: 2,
           useGrouping: true,
         ),
       );
-      assignControllerText(draft.unidadController, material.unidad);
-      if (draft.cantidadController.text.trim().isEmpty) {
-        assignControllerText(draft.cantidadController, '1');
+      assignControllerText(draft.unitController, material.unit);
+      if (draft.quantityController.text.trim().isEmpty) {
+        assignControllerText(draft.quantityController, '1');
       }
     });
     _handleCalculationChanged();
   }
 
-  void _seleccionarTipoMaterial(int index, String? tipo) {
-    if (tipo == null) return;
-    final draft = _materiales[index];
+  void _selectTypeMaterial(int index, String? type) {
+    if (type == null) return;
+    final draft = _materials[index];
 
     setState(() {
-      assignControllerText(draft.tipoController, tipo);
-      if (tipo != 'Material') {
+      assignControllerText(draft.typeController, type);
+      if (type != 'Material') {
         draft.materialId = null;
-        clearControllerText(draft.costoUnitarioController);
-        clearControllerText(draft.unidadController);
+        clearControllerText(draft.unitCostController);
+        clearControllerText(draft.unitController);
       }
     });
 
     _handleCalculationChanged();
   }
 
-  void _agregarPrecioPorRango() {
+  void _addPriceByRange() {
     setState(() {
-      _preciosPorRango = [
-        ..._preciosPorRango,
-        _PrecioRangoDraft(desde: '', hasta: '', precio: ''),
+      _rangePrices = [
+        ..._rangePrices,
+        _PriceRangeDraft(from: '', to: '', price: ''),
       ];
     });
   }
 
-  void _removerPrecioPorRango(int index) {
-    final item = _preciosPorRango[index];
+  void _removePriceByRange(int index) {
+    final item = _rangePrices[index];
     setState(() {
-      _preciosPorRango = [..._preciosPorRango]..removeAt(index);
+      _rangePrices = [..._rangePrices]..removeAt(index);
     });
     item.dispose();
   }
 
   void _attachCalculationListeners() {
-    _precioController.addListener(_handleCalculationChanged);
-    _costoBaseController.addListener(_handleCalculationChanged);
-    for (final item in _materiales) {
+    _priceController.addListener(_handleCalculationChanged);
+    _baseCostController.addListener(_handleCalculationChanged);
+    for (final item in _materials) {
       _attachDraftCalculationListeners(item);
     }
   }
 
   void _attachDraftCalculationListeners(_MaterialDraft draft) {
-    draft.cantidadController.addListener(_handleCalculationChanged);
-    draft.costoUnitarioController.addListener(_handleCalculationChanged);
+    draft.quantityController.addListener(_handleCalculationChanged);
+    draft.unitCostController.addListener(_handleCalculationChanged);
   }
 
-  double get _costoBaseCalculado {
-    return _materiales.fold<double>(0, (sum, item) {
-      final cantidad = parseNumericText(item.cantidadController.text) ?? 0;
-      final costoUnitario =
-          parseNumericText(item.costoUnitarioController.text) ?? 0;
-      return sum + (cantidad * costoUnitario);
+  double get _baseCostCalculated {
+    return _materials.fold<double>(0, (sum, item) {
+      final quantity = parseNumericText(item.quantityController.text) ?? 0;
+      final unitCost = parseNumericText(item.unitCostController.text) ?? 0;
+      return sum + (quantity * unitCost);
     });
   }
 
-  double get _precioActual => parseNumericText(_precioController.text) ?? 0;
+  double get _priceCurrent => parseNumericText(_priceController.text) ?? 0;
 
-  double get _costoBaseActual => _autoCalcularCostoBase
-      ? _costoBaseCalculado
-      : (parseNumericText(_costoBaseController.text) ?? 0);
+  double get _baseCostCurrent => _autoCalculateBaseCost
+      ? _baseCostCalculated
+      : (parseNumericText(_baseCostController.text) ?? 0);
 
-  double get _utilidadActual => _precioActual - _costoBaseActual;
+  double get _profitCurrent => _priceCurrent - _baseCostCurrent;
 
   void _handleCalculationChanged() {
     if (!mounted) return;
 
-    if (_autoCalcularCostoBase) {
+    if (_autoCalculateBaseCost) {
       final formatted = formatNumericValue(
-        _costoBaseCalculado,
+        _baseCostCalculated,
         decimalDigits: 2,
         useGrouping: true,
       );
 
-      if (_costoBaseController.text != formatted) {
-        _costoBaseController.value = TextEditingValue(
+      if (_baseCostController.text != formatted) {
+        _baseCostController.value = TextEditingValue(
           text: formatted,
           selection: TextSelection.collapsed(offset: formatted.length),
         );
@@ -1302,146 +1220,77 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
 
     setState(() => _isHydrating = true);
     try {
-      final client = ref.read(supabaseClientProvider);
-      final empresaId = ref.read(workspaceStatusProvider).value?.empresaId;
-      dynamic productQuery = client
-          .from('productos_servicios')
-          .select(
-            'modo_precio,auto_calcular_costo_base,cantidad_predeterminada,'
-            'cantidad_maxima,tasa_impuesto_nombre',
-          )
-          .eq('id', productId);
-      if (empresaId != null && empresaId.trim().isNotEmpty) {
-        productQuery = productQuery.eq('empresa_id', empresaId.trim());
-      }
-      final productRow = await productQuery.maybeSingle();
-
-      final componentesRows = await client
-          .from('producto_componentes')
-          .select(
-            'tipo,material_id,nombre_libre,cantidad,unidad_consumo,'
-            'costo_unitario_snapshot,orden',
-          )
-          .eq('producto_id', productId)
-          .order('orden');
-
-      final preciosRows = await client
-          .from('producto_precios_rango')
-          .select('cantidad_desde,cantidad_hasta,precio')
-          .eq('producto_id', productId)
-          .order('cantidad_desde');
-
-      final materialIds = (componentesRows as List)
-          .map((item) => item['material_id']?.toString())
-          .whereType<String>()
-          .where((item) => item.isNotEmpty)
-          .toSet()
-          .toList();
-
-      final materialMap = <String, Map<String, dynamic>>{};
-      if (materialIds.isNotEmpty) {
-        dynamic materialQuery = client
-            .from('materiales_insumos')
-            .select('id,nombre,unidad_medida,costo_unitario')
-            .inFilter('id', materialIds);
-        if (empresaId != null && empresaId.trim().isNotEmpty) {
-          materialQuery = materialQuery.eq('empresa_id', empresaId.trim());
-        }
-        final materialRows = await materialQuery;
-        for (final row in (materialRows as List).cast<Map<String, dynamic>>()) {
-          materialMap[row['id'] as String] = row;
-        }
-      }
-
-      final nuevosMateriales = (componentesRows as List)
-          .cast<Map<String, dynamic>>()
-          .map((row) {
-            final materialId = row['material_id']?.toString();
-            final materialData = materialId == null
+      final product = await ref
+          .read(productsRepositoryProvider)
+          .getById(productId);
+      final materialsById = {
+        for (final m in await ref.read(materialsRepositoryProvider).getAll())
+          m.id: m,
+      };
+      final newMaterials =
+          (product?.components ?? const <ProductComponentInput>[]).map((row) {
+            final material = row.materialId == null
                 ? null
-                : materialMap[materialId];
-            final cantidad = _formatDecimal(
-              (row['cantidad'] as num?)?.toDouble() ?? 0,
-            );
-            final costoUnitario = formatNumericValue(
-              (materialData?['costo_unitario'] as num?)?.toDouble() ??
-                  (row['costo_unitario_snapshot'] as num?)?.toDouble() ??
-                  0,
+                : materialsById[row.materialId];
+            final quantity = _formatDecimal(row.quantity);
+            final unitCost = formatNumericValue(
+              material?.unitCost ?? row.unitCost,
               decimalDigits: 2,
               useGrouping: true,
             );
-            final unidadConsumo =
-                (row['unidad_consumo']?.toString() ?? '').trim().isNotEmpty
-                ? row['unidad_consumo']!.toString()
-                : (materialData?['unidad_medida']?.toString() ?? '');
-            final nombre =
-                (materialData?['nombre']?.toString() ?? '').trim().isNotEmpty
-                ? materialData!['nombre'].toString()
-                : (row['nombre_libre']?.toString() ?? '');
+            final consumptionUnit = row.consumptionUnit.trim().isNotEmpty
+                ? row.consumptionUnit
+                : (material?.unit ?? '');
+            final name = (material?.name ?? '').trim().isNotEmpty
+                ? material!.name
+                : (row.customName ?? '');
             return _MaterialDraft(
-              materialId: materialId,
-              nombre: nombre,
-              tipo: row['tipo']?.toString() ?? 'Material',
-              cantidad: cantidad,
-              costoUnitario: costoUnitario,
-              unidad: unidadConsumo,
+              materialId: row.materialId,
+              name: name,
+              type: row.type.isEmpty ? 'Material' : row.type,
+              quantity: quantity,
+              unitCost: unitCost,
+              unit: consumptionUnit,
             );
-          })
-          .toList();
+          }).toList();
 
-      final nuevosRangos = (preciosRows as List)
-          .cast<Map<String, dynamic>>()
-          .map(
-            (row) => _PrecioRangoDraft(
-              desde: _formatDecimal(
-                (row['cantidad_desde'] as num?)?.toDouble() ?? 0,
-              ),
-              hasta: _formatDecimal(
-                (row['cantidad_hasta'] as num?)?.toDouble() ?? 0,
-              ),
-              precio: formatNumericValue(
-                (row['precio'] as num?)?.toDouble() ?? 0,
-                decimalDigits: 2,
-                useGrouping: true,
-              ),
-            ),
-          )
-          .toList();
+      final newRanges =
+          (product?.rangePrices ?? const <ProductPriceRangeInput>[])
+              .map(
+                (row) => _PriceRangeDraft(
+                  from: _formatDecimal(row.quantityFrom),
+                  to: _formatDecimal(row.quantityTo),
+                  price: formatNumericValue(
+                    row.price,
+                    decimalDigits: 2,
+                    useGrouping: true,
+                  ),
+                ),
+              )
+              .toList();
 
       if (!mounted) return;
       setState(() {
-        _modoPrecio = (productRow?['modo_precio']?.toString() ?? 'Fijo');
-        _autoCalcularCostoBase =
-            productRow?['auto_calcular_costo_base'] as bool? ?? true;
+        _pricingMode = product?.pricingMode == 'dynamic' ? 'Tiered' : 'Fixed';
+        _autoCalculateBaseCost = product?.autoCalculateBaseCost ?? true;
+        _taxable = product?.taxable ?? (_selectedType == ProductType.product);
         assignControllerText(
-          _cantidadDefaultController,
-          _formatNullableDecimal(
-            (productRow?['cantidad_predeterminada'] as num?)?.toDouble(),
-            fallback: '1',
-          ),
+          _quantityDefaultController,
+          _formatNullableDecimal(product?.defaultQuantity, fallback: '1'),
         );
         assignControllerText(
-          _cantidadMaximaController,
-          _formatNullableDecimal(
-            (productRow?['cantidad_maxima'] as num?)?.toDouble(),
-          ),
+          _maxQuantityController,
+          _formatNullableDecimal(product?.maxQuantity),
         );
-        assignControllerText(
-          _impuestoController,
-          productRow?['tasa_impuesto_nombre']?.toString() ?? '',
-        );
-        _replaceMaterialDrafts(nuevosMateriales);
-        _replacePriceRangeDrafts(nuevosRangos);
+        _replaceMaterialDrafts(newMaterials);
+        _replacePriceRangeDrafts(newRanges);
       });
       _handleCalculationChanged();
     } catch (error) {
       if (!mounted) return;
       ToastHelper.showError(
         context,
-        buildActionErrorMessage(
-          error,
-          'No se pudo cargar la configuración del producto.',
-        ),
+        buildActionErrorMessage(error, 'Could not load the product settings.'),
       );
     } finally {
       if (mounted) {
@@ -1451,23 +1300,23 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
   }
 
   void _replaceMaterialDrafts(List<_MaterialDraft> drafts) {
-    for (final item in _materiales) {
+    for (final item in _materials) {
       item.dispose();
     }
-    _materiales = drafts;
-    for (final item in _materiales) {
+    _materials = drafts;
+    for (final item in _materials) {
       _attachDraftCalculationListeners(item);
     }
   }
 
-  void _replacePriceRangeDrafts(List<_PrecioRangoDraft> drafts) {
-    for (final item in _preciosPorRango) {
+  void _replacePriceRangeDrafts(List<_PriceRangeDraft> drafts) {
+    for (final item in _rangePrices) {
       item.dispose();
     }
-    _preciosPorRango = drafts.isEmpty
+    _rangePrices = drafts.isEmpty
         ? [
-            _PrecioRangoDraft(desde: '1', hasta: '49', precio: ''),
-            _PrecioRangoDraft(desde: '50', hasta: '199', precio: ''),
+            _PriceRangeDraft(from: '1', to: '49', price: ''),
+            _PriceRangeDraft(from: '50', to: '199', price: ''),
           ]
         : drafts;
   }
@@ -1487,14 +1336,14 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
 
     if (picked.mimeType.trim().isNotEmpty &&
         !picked.mimeType.toLowerCase().startsWith('image/')) {
-      ToastHelper.showWarning(context, 'Selecciona un archivo de imagen.');
+      ToastHelper.showWarning(context, 'Choose an image file.');
       return;
     }
 
     if (picked.sizeBytes > _maxProductImageBytes) {
       ToastHelper.showWarning(
         context,
-        'La imagen supera 5MB. Selecciona una imagen más ligera.',
+        'The image is over 5 MB. Choose a smaller one.',
       );
       return;
     }
@@ -1514,62 +1363,57 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
 
   Future<void> _save() async {
     if (_isSaving) return;
-    final nombre = _conceptoController.text.trim();
+    final name = _conceptController.text.trim();
     final sku = _skuController.text.trim();
-    if (nombre.isEmpty) {
-      ToastHelper.showWarning(
-        context,
-        'Debes capturar el nombre del producto antes de guardarlo.',
-      );
+    if (name.isEmpty) {
+      ToastHelper.showWarning(context, 'Enter the product name before saving.');
       return;
     }
     final productId = _draftProductId;
 
-    final payload = ProductoUpsertPayload(
+    final payload = ProductUpsertPayload(
       id: productId,
-      tipo: _selectedTipo,
-      nombre: nombre,
-      descripcion: _descripcionController.text.trim(),
-      precioBase: parseNumericText(_precioController.text) ?? 0,
-      costoBase: _costoBaseActual,
-      autoCalcularCostoBase: _autoCalcularCostoBase,
-      modoPrecio: _modoPrecio,
-      cantidadPredeterminada: parseNumericText(_cantidadDefaultController.text),
-      cantidadMaxima: parseNumericText(_cantidadMaximaController.text),
-      categoriaNombre: _categoriaController.text.trim(),
-      tasaImpuestoNombre: _impuestoController.text.trim(),
-      unidadMedida: _unidadController.text.trim().isEmpty
-          ? 'pieza'
-          : _unidadController.text.trim(),
+      type: _selectedType,
+      name: name,
+      description: _descriptionController.text.trim(),
+      basePrice: parseNumericText(_priceController.text) ?? 0,
+      baseCost: _baseCostCurrent,
+      autoCalculateBaseCost: _autoCalculateBaseCost,
+      pricingMode: _pricingMode == 'Tiered' ? 'dynamic' : 'fixed',
+      defaultQuantity: parseNumericText(_quantityDefaultController.text),
+      maxQuantity: parseNumericText(_maxQuantityController.text),
+      categoryName: _categoryController.text.trim(),
+      taxable: _taxable,
+      measureUnit: _unitController.text.trim().isEmpty
+          ? 'piece'
+          : _unitController.text.trim(),
       sku: sku,
-      imagenUrl: _pendingImage != null || _removeImage
+      imageUrl: _pendingImage != null || _removeImage
           ? ''
-          : (widget.item?.imagenUrl ?? ''),
-      activo: _activo,
-      componentes: List.generate(_materiales.length, (index) {
-        final item = _materiales[index];
-        return ProductoComponenteInput(
-          tipo: item.tipoController.text.trim(),
+          : (widget.item?.imageUrl ?? ''),
+      active: _active,
+      components: List.generate(_materials.length, (index) {
+        final item = _materials[index];
+        return ProductComponentInput(
+          type: item.typeController.text.trim(),
           materialId: item.materialId,
-          nombreLibre: item.nombreController.text.trim().isEmpty
+          customName: item.nameController.text.trim().isEmpty
               ? null
-              : item.nombreController.text.trim(),
-          cantidad: parseNumericText(item.cantidadController.text) ?? 0,
-          unidadConsumo: item.unidadController.text.trim(),
-          costoUnitario:
-              parseNumericText(item.costoUnitarioController.text) ?? 0,
-          orden: index,
+              : item.nameController.text.trim(),
+          quantity: parseNumericText(item.quantityController.text) ?? 0,
+          consumptionUnit: item.unitController.text.trim(),
+          unitCost: parseNumericText(item.unitCostController.text) ?? 0,
+          order: index,
         );
       }),
-      preciosPorRango: _modoPrecio == 'Dinamico'
-          ? _preciosPorRango
+      rangePrices: _pricingMode == 'Tiered'
+          ? _rangePrices
                 .map(
-                  (item) => ProductoPrecioRangoInput(
-                    cantidadDesde:
-                        parseNumericText(item.desdeController.text) ?? 0,
-                    cantidadHasta:
-                        parseNumericText(item.hastaController.text) ?? 0,
-                    precio: parseNumericText(item.precioController.text) ?? 0,
+                  (item) => ProductPriceRangeInput(
+                    quantityFrom:
+                        parseNumericText(item.fromController.text) ?? 0,
+                    quantityTo: parseNumericText(item.toController.text) ?? 0,
+                    price: parseNumericText(item.priceController.text) ?? 0,
                   ),
                 )
                 .toList()
@@ -1578,80 +1422,33 @@ class _ProductoFormState extends ConsumerState<_ProductoForm> {
 
     setState(() => _isSaving = true);
     try {
-      await ref.read(productosRepositoryProvider).upsert(payload);
+      final savedId = await ref
+          .read(productsRepositoryProvider)
+          .upsert(payload);
 
       if (_pendingImage != null || _removeImage) {
-        final client = ref.read(supabaseClientProvider);
-        final existingBucket = widget.item?.imagenBucket ?? '';
-        final existingPath = widget.item?.imagenPath ?? '';
-
-        if (existingBucket.trim().isNotEmpty &&
-            existingPath.trim().isNotEmpty) {
-          try {
-            await client.storage.from(existingBucket).remove([existingPath]);
-          } catch (_) {
-            // Ignore storage cleanup errors.
-          }
-        }
-
-        if (_removeImage) {
-          await client.rpc(
-            'update_producto_imagen',
-            params: {
-              'p_id': productId,
-              'p_imagen_bucket': '',
-              'p_imagen_path': '',
-              'p_imagen_url': '',
-            },
-          );
-        } else if (_pendingImage != null) {
-          final empresaId =
-              ref.read(workspaceStatusProvider).value?.empresaId ?? '';
-          if (empresaId.trim().isEmpty) {
-            throw StateError('No se pudo determinar la empresa actual.');
-          }
-          final ext = _pendingImage!.extension;
-          final mime = _pendingImage!.mimeType.trim().isEmpty
-              ? 'image/$ext'
-              : _pendingImage!.mimeType.trim();
-          final path = '${empresaId.trim()}/$productId/main.$ext';
-
-          await client.storage
-              .from(_productImagesBucket)
-              .uploadBinary(
-                path,
-                _pendingImage!.bytes,
-                fileOptions: FileOptions(contentType: mime, upsert: true),
-              );
-          final publicUrl = client.storage
-              .from(_productImagesBucket)
-              .getPublicUrl(path);
-          await client.rpc(
-            'update_producto_imagen',
-            params: {
-              'p_id': productId,
-              'p_imagen_bucket': _productImagesBucket,
-              'p_imagen_path': path,
-              'p_imagen_url': publicUrl,
-            },
-          );
-        }
+        await ref
+            .read(productsRepositoryProvider)
+            .updateImage(
+              savedId,
+              imageUrl: _removeImage || _pendingImage == null
+                  ? ''
+                  : _pendingImage!.toDataUrl(),
+            );
       }
 
-      ref.invalidate(productosControllerProvider);
+      ref.invalidate(productsControllerProvider);
       if (!mounted) return;
       ToastHelper.showSuccess(
         context,
-        widget.item == null
-            ? 'Producto creado correctamente.'
-            : 'Producto actualizado correctamente.',
+        widget.item == null ? 'Product created.' : 'Product updated.',
       );
       Navigator.of(context).pop();
     } catch (error) {
       if (!mounted) return;
       ToastHelper.showError(
         context,
-        buildActionErrorMessage(error, 'No se pudo guardar el producto.'),
+        buildActionErrorMessage(error, 'Could not save the product.'),
       );
     } finally {
       if (mounted) {
@@ -1674,12 +1471,12 @@ class _ProductTabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CotimaxTabPill(label: label, selected: selected, onTap: onTap);
+    return AppTabPill(label: label, selected: selected, onTap: onTap);
   }
 }
 
-class _ProductoSection extends StatelessWidget {
-  _ProductoSection({required this.title, required this.child, this.trailing});
+class _ProductSection extends StatelessWidget {
+  _ProductSection({required this.title, required this.child, this.trailing});
 
   final String title;
   final Widget child;
@@ -1725,8 +1522,8 @@ class _ProductoSection extends StatelessWidget {
   }
 }
 
-class _ProductoFieldRow extends StatelessWidget {
-  _ProductoFieldRow({
+class _ProductFieldRow extends StatelessWidget {
+  _ProductFieldRow({
     required this.label,
     required this.controller,
     this.maxLines = 1,
@@ -1832,8 +1629,8 @@ class _ProductoFieldRow extends StatelessWidget {
   }
 }
 
-class _ProductoTypeFieldRow extends StatelessWidget {
-  _ProductoTypeFieldRow({required this.value, required this.onChanged});
+class _ProductTypeFieldRow extends StatelessWidget {
+  _ProductTypeFieldRow({required this.value, required this.onChanged});
 
   final ProductType value;
   final ValueChanged<ProductType?> onChanged;
@@ -1848,12 +1645,12 @@ class _ProductoTypeFieldRow extends StatelessWidget {
           initialValue: value,
           isExpanded: true,
           menuMaxHeight: 320,
-          borderRadius: cotimaxMenuBorderRadius,
+          borderRadius: appMenuBorderRadius,
           dropdownColor: AppColors.muted,
           elevation: 0,
-          icon: cotimaxDropdownIcon,
-          style: cotimaxDropdownTextStyle,
-          decoration: cotimaxDropdownDecoration(),
+          icon: appDropdownIcon,
+          style: appDropdownTextStyle,
+          decoration: appDropdownDecoration(),
           items: ProductType.values
               .map(
                 (type) => DropdownMenuItem<ProductType>(
@@ -1861,7 +1658,7 @@ class _ProductoTypeFieldRow extends StatelessWidget {
                   child: Text(
                     trText(type.label),
                     overflow: TextOverflow.ellipsis,
-                    style: cotimaxDropdownTextStyle,
+                    style: appDropdownTextStyle,
                   ),
                 ),
               )
@@ -1876,7 +1673,7 @@ class _ProductoTypeFieldRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      trText('Tipo'),
+                      trText('Type'),
                       style: TextStyle(
                         color: AppColors.textSecondary,
                         fontSize: 13,
@@ -1892,7 +1689,7 @@ class _ProductoTypeFieldRow extends StatelessWidget {
                     SizedBox(
                       width: 220,
                       child: Text(
-                        trText('Tipo'),
+                        trText('Type'),
                         style: TextStyle(
                           color: AppColors.textSecondary,
                           fontSize: 13,
@@ -1909,8 +1706,8 @@ class _ProductoTypeFieldRow extends StatelessWidget {
   }
 }
 
-class _ProductoDropdownFieldRow extends StatelessWidget {
-  _ProductoDropdownFieldRow({
+class _ProductDropdownFieldRow extends StatelessWidget {
+  _ProductDropdownFieldRow({
     required this.label,
     required this.value,
     required this.options,
@@ -1932,12 +1729,12 @@ class _ProductoDropdownFieldRow extends StatelessWidget {
           initialValue: value,
           isExpanded: true,
           menuMaxHeight: 320,
-          borderRadius: cotimaxMenuBorderRadius,
+          borderRadius: appMenuBorderRadius,
           dropdownColor: AppColors.muted,
           elevation: 0,
-          icon: cotimaxDropdownIcon,
-          style: cotimaxDropdownTextStyle,
-          decoration: cotimaxDropdownDecoration(),
+          icon: appDropdownIcon,
+          style: appDropdownTextStyle,
+          decoration: appDropdownDecoration(),
           items: options
               .map(
                 (option) => DropdownMenuItem<String>(
@@ -1945,7 +1742,7 @@ class _ProductoDropdownFieldRow extends StatelessWidget {
                   child: Text(
                     trText(option),
                     overflow: TextOverflow.ellipsis,
-                    style: cotimaxDropdownTextStyle,
+                    style: appDropdownTextStyle,
                   ),
                 ),
               )
@@ -1996,8 +1793,8 @@ class _ProductoDropdownFieldRow extends StatelessWidget {
   }
 }
 
-class _ProductoSwitchRow extends StatelessWidget {
-  _ProductoSwitchRow({
+class _ProductSwitchRow extends StatelessWidget {
+  _ProductSwitchRow({
     required this.label,
     required this.value,
     required this.onChanged,
@@ -2018,31 +1815,39 @@ class _ProductoSwitchRow extends StatelessWidget {
         return Padding(
           padding: EdgeInsets.only(bottom: 4),
           child: stacked
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              // Narrow: label (and helper) on the left, switch on the right.
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Text(
-                      label,
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            label,
+                            style: TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (helper != null) ...[
+                            SizedBox(height: 4),
+                            Text(
+                              helper!,
+                              style: TextStyle(
+                                color: AppColors.textMuted,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                height: 1.4,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                    if (helper != null) ...[
-                      SizedBox(height: 4),
-                      Text(
-                        helper!,
-                        style: TextStyle(
-                          color: AppColors.textMuted,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
-                    SizedBox(height: 8),
-                    CotimaxSwitch(value: value, onChanged: onChanged),
+                    SizedBox(width: 12),
+                    AppSwitch(value: value, onChanged: onChanged),
                   ],
                 )
               : Row(
@@ -2077,7 +1882,7 @@ class _ProductoSwitchRow extends StatelessWidget {
                       ),
                     ),
                     SizedBox(width: 8),
-                    CotimaxSwitch(value: value, onChanged: onChanged),
+                    AppSwitch(value: value, onChanged: onChanged),
                   ],
                 ),
         );
@@ -2086,31 +1891,31 @@ class _ProductoSwitchRow extends StatelessWidget {
   }
 }
 
-class _ProductoPriceRangesSection extends StatelessWidget {
-  _ProductoPriceRangesSection({
+class _ProductPriceRangesSection extends StatelessWidget {
+  _ProductPriceRangesSection({
     required this.drafts,
     required this.onAdd,
     required this.onRemove,
   });
 
-  final List<_PrecioRangoDraft> drafts;
+  final List<_PriceRangeDraft> drafts;
   final VoidCallback onAdd;
   final ValueChanged<int> onRemove;
 
   @override
   Widget build(BuildContext context) {
-    return _ProductoSection(
-      title: 'Precio por rangos',
+    return _ProductSection(
+      title: 'Tiered pricing',
       trailing: TextButton.icon(
         onPressed: onAdd,
         icon: Icon(Icons.add, size: 16),
-        label: Text(trText('Agregar rango')),
+        label: Text(trText('Add range')),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Define precios por cantidad cuando el producto use precio dinamico.',
+            'Set quantity-based prices when the product uses tiered pricing.',
             style: TextStyle(
               color: AppColors.textSecondary,
               fontSize: 12,
@@ -2120,7 +1925,7 @@ class _ProductoPriceRangesSection extends StatelessWidget {
           SizedBox(height: 10),
           ...List.generate(
             drafts.length,
-            (index) => _PrecioRangoRow(
+            (index) => _PriceRangeRow(
               key: ValueKey('precio_rango_$index'),
               index: index,
               draft: drafts[index],
@@ -2133,30 +1938,13 @@ class _ProductoPriceRangesSection extends StatelessWidget {
   }
 }
 
-class _ProductoCustomFieldRow extends StatelessWidget {
-  _ProductoCustomFieldRow({
-    required this.label,
-    required this.child,
-    this.labelSuffix,
-  });
+class _ProductCustomFieldRow extends StatelessWidget {
+  _ProductCustomFieldRow({required this.label, required this.child});
 
   final String label;
   final Widget child;
-  final Widget? labelSuffix;
 
-  Widget _buildLabel(TextStyle style) {
-    if (labelSuffix == null) {
-      return Text(trText(label), style: style);
-    }
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 6,
-      children: [
-        Text(trText(label), style: style),
-        labelSuffix!,
-      ],
-    );
-  }
+  Widget _buildLabel(TextStyle style) => Text(trText(label), style: style);
 
   @override
   Widget build(BuildContext context) {
@@ -2201,20 +1989,20 @@ class _ProductoCustomFieldRow extends StatelessWidget {
 
 class _ProductProfitSummary extends StatelessWidget {
   _ProductProfitSummary({
-    required this.precio,
-    required this.costoBase,
-    required this.utilidad,
-    required this.autoCalculo,
+    required this.price,
+    required this.baseCost,
+    required this.profit,
+    required this.autoCalculation,
   });
 
-  final double precio;
-  final double costoBase;
-  final double utilidad;
-  final bool autoCalculo;
+  final double price;
+  final double baseCost;
+  final double profit;
+  final bool autoCalculation;
 
   @override
   Widget build(BuildContext context) {
-    final utilidadColor = utilidad >= 0 ? AppColors.success : AppColors.error;
+    final profitColor = profit >= 0 ? AppColors.success : AppColors.error;
 
     return Align(
       alignment: Alignment.centerRight,
@@ -2222,12 +2010,12 @@ class _ProductProfitSummary extends StatelessWidget {
         spacing: 20,
         runSpacing: 10,
         children: [
-          _ProfitMetric(label: 'Precio', value: formatMoney(precio)),
-          _ProfitMetric(label: 'Costo base', value: formatMoney(costoBase)),
+          _ProfitMetric(label: 'Price', value: formatMoney(price)),
+          _ProfitMetric(label: 'Base cost', value: formatMoney(baseCost)),
           _ProfitMetric(
-            label: 'Utilidad',
-            value: formatMoney(utilidad),
-            valueColor: utilidadColor,
+            label: 'Profit',
+            value: formatMoney(profit),
+            valueColor: profitColor,
           ),
         ],
       ),
@@ -2339,12 +2127,12 @@ class _CompactDropdownRow extends StatelessWidget {
               initialValue: value,
               isExpanded: true,
               menuMaxHeight: 320,
-              borderRadius: cotimaxMenuBorderRadius,
+              borderRadius: appMenuBorderRadius,
               dropdownColor: AppColors.muted,
               elevation: 0,
-              icon: cotimaxDropdownIcon,
-              style: cotimaxDropdownTextStyle,
-              decoration: cotimaxDropdownDecoration(),
+              icon: appDropdownIcon,
+              style: appDropdownTextStyle,
+              decoration: appDropdownDecoration(),
               items: options
                   .map(
                     (option) => DropdownMenuItem<String>(
@@ -2352,7 +2140,7 @@ class _CompactDropdownRow extends StatelessWidget {
                       child: Text(
                         option,
                         overflow: TextOverflow.ellipsis,
-                        style: cotimaxDropdownTextStyle,
+                        style: appDropdownTextStyle,
                       ),
                     ),
                   )
@@ -2372,7 +2160,7 @@ class _CompactSelectRow extends StatelessWidget {
     required this.value,
     required this.options,
     required this.onChanged,
-    this.emptyHintText = 'No hay datos.',
+    this.emptyHintText = 'No data.',
     this.emptyMessage,
     this.emptyButtonLabel,
     this.onEmptyPressed,
@@ -2416,12 +2204,12 @@ class _CompactSelectRow extends StatelessWidget {
                     initialValue: value,
                     isExpanded: true,
                     menuMaxHeight: 320,
-                    borderRadius: cotimaxMenuBorderRadius,
+                    borderRadius: appMenuBorderRadius,
                     dropdownColor: AppColors.muted,
                     elevation: 0,
-                    icon: cotimaxDropdownIcon,
-                    style: cotimaxDropdownTextStyle,
-                    decoration: cotimaxDropdownDecoration(),
+                    icon: appDropdownIcon,
+                    style: appDropdownTextStyle,
+                    decoration: appDropdownDecoration(),
                     items: options
                         .map(
                           (option) => DropdownMenuItem<String?>(
@@ -2429,7 +2217,7 @@ class _CompactSelectRow extends StatelessWidget {
                             child: Text(
                               option.label,
                               overflow: TextOverflow.ellipsis,
-                              style: cotimaxDropdownTextStyle,
+                              style: appDropdownTextStyle,
                             ),
                           ),
                         )
@@ -2439,9 +2227,8 @@ class _CompactSelectRow extends StatelessWidget {
                 : EmptyFieldState(
                     hintText: emptyHintText,
                     message:
-                        emptyMessage ??
-                        'No hay datos disponibles para este selector.',
-                    buttonLabel: emptyButtonLabel ?? 'Agregar',
+                        emptyMessage ?? 'No data available for this selector.',
+                    buttonLabel: emptyButtonLabel ?? 'Add',
                     onPressed: onEmptyPressed ?? () {},
                   ),
           ),
@@ -2456,8 +2243,8 @@ class _MaterialRow extends StatelessWidget {
     required super.key,
     required this.index,
     required this.draft,
-    required this.materialesCatalogo,
-    required this.onTipoChanged,
+    required this.materialsCatalog,
+    required this.onTypeChanged,
     required this.onMaterialChanged,
     required this.onAddMaterial,
     this.onRemove,
@@ -2465,24 +2252,22 @@ class _MaterialRow extends StatelessWidget {
 
   final int index;
   final _MaterialDraft draft;
-  final List<MaterialInsumo> materialesCatalogo;
-  final ValueChanged<String?> onTipoChanged;
+  final List<MaterialItem> materialsCatalog;
+  final ValueChanged<String?> onTypeChanged;
   final ValueChanged<String?> onMaterialChanged;
   final VoidCallback onAddMaterial;
   final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
-    final isMaterial = draft.tipoController.text == 'Material';
+    final isMaterial = draft.typeController.text == 'Material';
     final materialOptions = [
       if (draft.materialId != null &&
-          draft.nombreController.text.trim().isNotEmpty &&
-          !materialesCatalogo.any(
-            (material) => material.id == draft.materialId,
-          ))
-        (value: draft.materialId!, label: draft.nombreController.text.trim()),
-      ...materialesCatalogo.map(
-        (material) => (value: material.id, label: material.nombre),
+          draft.nameController.text.trim().isNotEmpty &&
+          !materialsCatalog.any((material) => material.id == draft.materialId))
+        (value: draft.materialId!, label: draft.nameController.text.trim()),
+      ...materialsCatalog.map(
+        (material) => (value: material.id, label: material.name),
       ),
     ];
 
@@ -2517,34 +2302,31 @@ class _MaterialRow extends StatelessWidget {
             ],
           ),
           _CompactDropdownRow(
-            label: 'Tipo',
-            value: draft.tipoController.text,
-            options: const ['Material', 'Mano de obra', 'Costo indirecto'],
-            onChanged: onTipoChanged,
+            label: 'Type',
+            value: draft.typeController.text,
+            options: const ['Material', 'Labor', 'Overhead cost'],
+            onChanged: onTypeChanged,
           ),
           if (isMaterial)
             _CompactSelectRow(
-              label: 'Nombre',
+              label: 'Name',
               value: draft.materialId,
               options: materialOptions,
               onChanged: onMaterialChanged,
-              emptyHintText: 'No hay materiales registrados.',
+              emptyHintText: 'No materials have been registered.',
               emptyMessage:
-                  'No hay materiales registrados todavía. Crea uno nuevo para poder usarlo en este producto.',
-              emptyButtonLabel: 'Crear material',
+                  'No materials yet. Create one to use it in this product.',
+              emptyButtonLabel: 'Create material',
               onEmptyPressed: onAddMaterial,
             )
           else
-            _CompactFieldRow(
-              label: 'Nombre',
-              controller: draft.nombreController,
-            ),
+            _CompactFieldRow(label: 'Name', controller: draft.nameController),
           Row(
             children: [
               Expanded(
                 child: _CompactFieldColumn(
-                  label: 'Cantidad',
-                  controller: draft.cantidadController,
+                  label: 'Quantity',
+                  controller: draft.quantityController,
                   keyboardType: TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: const [
                     NumericTextInputFormatter(maxDecimalDigits: 2),
@@ -2554,8 +2336,8 @@ class _MaterialRow extends StatelessWidget {
               SizedBox(width: 10),
               Expanded(
                 child: _CompactFieldColumn(
-                  label: 'Costo unitario',
-                  controller: draft.costoUnitarioController,
+                  label: 'Unit cost',
+                  controller: draft.unitCostController,
                   enabled: false,
                   suffixText: currentCurrencyCode(),
                   keyboardType: TextInputType.numberWithOptions(decimal: true),
@@ -2571,8 +2353,8 @@ class _MaterialRow extends StatelessWidget {
               SizedBox(width: 10),
               Expanded(
                 child: _CompactFieldColumn(
-                  label: 'Unidad de consumo',
-                  controller: draft.unidadController,
+                  label: 'Consumption unit',
+                  controller: draft.unitController,
                   enabled: false,
                 ),
               ),
@@ -2584,8 +2366,8 @@ class _MaterialRow extends StatelessWidget {
   }
 }
 
-class _PrecioRangoRow extends StatelessWidget {
-  _PrecioRangoRow({
+class _PriceRangeRow extends StatelessWidget {
+  _PriceRangeRow({
     required super.key,
     required this.index,
     required this.draft,
@@ -2593,7 +2375,7 @@ class _PrecioRangoRow extends StatelessWidget {
   });
 
   final int index;
-  final _PrecioRangoDraft draft;
+  final _PriceRangeDraft draft;
   final VoidCallback? onRemove;
 
   @override
@@ -2612,7 +2394,7 @@ class _PrecioRangoRow extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Rango ${index + 1}',
+                  'Tier ${index + 1}',
                   style: TextStyle(
                     color: AppColors.textPrimary,
                     fontSize: 13,
@@ -2632,8 +2414,8 @@ class _PrecioRangoRow extends StatelessWidget {
             children: [
               Expanded(
                 child: _CompactFieldColumn(
-                  label: 'Desde',
-                  controller: draft.desdeController,
+                  label: 'From',
+                  controller: draft.fromController,
                   keyboardType: TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: const [
                     NumericTextInputFormatter(maxDecimalDigits: 2),
@@ -2643,8 +2425,8 @@ class _PrecioRangoRow extends StatelessWidget {
               SizedBox(width: 10),
               Expanded(
                 child: _CompactFieldColumn(
-                  label: 'Hasta',
-                  controller: draft.hastaController,
+                  label: 'To',
+                  controller: draft.toController,
                   keyboardType: TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: const [
                     NumericTextInputFormatter(maxDecimalDigits: 2),
@@ -2654,8 +2436,8 @@ class _PrecioRangoRow extends StatelessWidget {
               SizedBox(width: 10),
               Expanded(
                 child: _CompactFieldColumn(
-                  label: 'Precio',
-                  controller: draft.precioController,
+                  label: 'Price',
+                  controller: draft.priceController,
                   suffixText: currentCurrencyCode(),
                   keyboardType: TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: const [
@@ -2724,49 +2506,49 @@ class _CompactFieldColumn extends StatelessWidget {
 class _MaterialDraft {
   _MaterialDraft({
     required this.materialId,
-    required String nombre,
-    required String tipo,
-    required String cantidad,
-    required String costoUnitario,
-    required String unidad,
-  }) : nombreController = seededTextController(nombre),
-       tipoController = seededTextController(tipo),
-       cantidadController = seededTextController(cantidad),
-       costoUnitarioController = seededTextController(costoUnitario),
-       unidadController = seededTextController(unidad);
+    required String name,
+    required String type,
+    required String quantity,
+    required String unitCost,
+    required String unit,
+  }) : nameController = seededTextController(name),
+       typeController = seededTextController(type),
+       quantityController = seededTextController(quantity),
+       unitCostController = seededTextController(unitCost),
+       unitController = seededTextController(unit);
 
   String? materialId;
-  final TextEditingController nombreController;
-  final TextEditingController tipoController;
-  final TextEditingController cantidadController;
-  final TextEditingController costoUnitarioController;
-  final TextEditingController unidadController;
+  final TextEditingController nameController;
+  final TextEditingController typeController;
+  final TextEditingController quantityController;
+  final TextEditingController unitCostController;
+  final TextEditingController unitController;
 
   void dispose() {
-    nombreController.dispose();
-    tipoController.dispose();
-    cantidadController.dispose();
-    costoUnitarioController.dispose();
-    unidadController.dispose();
+    nameController.dispose();
+    typeController.dispose();
+    quantityController.dispose();
+    unitCostController.dispose();
+    unitController.dispose();
   }
 }
 
-class _PrecioRangoDraft {
-  _PrecioRangoDraft({
-    required String desde,
-    required String hasta,
-    required String precio,
-  }) : desdeController = seededTextController(desde),
-       hastaController = seededTextController(hasta),
-       precioController = seededTextController(precio);
+class _PriceRangeDraft {
+  _PriceRangeDraft({
+    required String from,
+    required String to,
+    required String price,
+  }) : fromController = seededTextController(from),
+       toController = seededTextController(to),
+       priceController = seededTextController(price);
 
-  final TextEditingController desdeController;
-  final TextEditingController hastaController;
-  final TextEditingController precioController;
+  final TextEditingController fromController;
+  final TextEditingController toController;
+  final TextEditingController priceController;
 
   void dispose() {
-    desdeController.dispose();
-    hastaController.dispose();
-    precioController.dispose();
+    fromController.dispose();
+    toController.dispose();
+    priceController.dispose();
   }
 }

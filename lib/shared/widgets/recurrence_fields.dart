@@ -1,7 +1,7 @@
-import 'package:cotimax/core/constants/app_colors.dart';
-import 'package:cotimax/core/localization/app_localization.dart';
-import 'package:cotimax/shared/enums/app_enums.dart';
-import 'package:cotimax/shared/widgets/cotimax_widgets.dart';
+import 'package:invoicevelo/core/constants/app_colors.dart';
+import 'package:invoicevelo/core/localization/app_localization.dart';
+import 'package:invoicevelo/shared/enums/app_enums.dart';
+import 'package:invoicevelo/shared/widgets/app_widgets.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/material.dart';
 
@@ -13,13 +13,13 @@ class WeekdayOption {
 }
 
 const List<WeekdayOption> weekdayOptions = [
-  WeekdayOption(value: 1, label: 'Lun'),
-  WeekdayOption(value: 2, label: 'Mar'),
-  WeekdayOption(value: 3, label: 'Mie'),
-  WeekdayOption(value: 4, label: 'Jue'),
-  WeekdayOption(value: 5, label: 'Vie'),
-  WeekdayOption(value: 6, label: 'Sab'),
-  WeekdayOption(value: 7, label: 'Dom'),
+  WeekdayOption(value: 1, label: 'Mon'),
+  WeekdayOption(value: 2, label: 'Tue'),
+  WeekdayOption(value: 3, label: 'Wed'),
+  WeekdayOption(value: 4, label: 'Thu'),
+  WeekdayOption(value: 5, label: 'Fri'),
+  WeekdayOption(value: 6, label: 'Sat'),
+  WeekdayOption(value: 7, label: 'Sun'),
 ];
 
 String weekdaySummary(Iterable<int> values) {
@@ -27,7 +27,7 @@ String weekdaySummary(Iterable<int> values) {
       .where((option) => values.contains(option.value))
       .map((option) => trText(option.label))
       .toList();
-  if (labels.isEmpty) return trText('Sin dias seleccionados');
+  if (labels.isEmpty) return trText('No days selected');
   return labels.join(', ');
 }
 
@@ -41,8 +41,8 @@ class RecurrenceConfigurationCard extends StatelessWidget {
     required this.onFrequencyChanged,
     required this.onToggleWeekday,
     this.startDateController,
-    this.startDateLabel = 'Fecha de inicio',
-    this.startDateHintText = 'AAAA-MM-DD',
+    this.startDateLabel = 'Start date',
+    this.startDateHintText = 'YYYY-MM-DD',
     this.startDateHelperText,
     this.onStartDateTap,
     this.titleIcon,
@@ -104,10 +104,7 @@ class RecurrenceConfigurationCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                CotimaxSwitch(
-                  value: isRecurring,
-                  onChanged: onRecurringChanged,
-                ),
+                AppSwitch(value: isRecurring, onChanged: onRecurringChanged),
               ],
             ),
           ),
@@ -120,8 +117,8 @@ class RecurrenceConfigurationCard extends StatelessWidget {
                 Text(
                   trText(
                     isRecurring
-                        ? 'Activa una regla para generar el movimiento de forma recurrente.'
-                        : 'Desactiva esta opcion si el movimiento solo ocurre una vez.',
+                        ? 'Activate a rule to generate the entry recurrently.'
+                        : 'Disable this option if the entry happens only once.',
                   ),
                   style: TextStyle(
                     color: AppColors.textSecondary,
@@ -162,17 +159,17 @@ class RecurrenceConfigurationCard extends StatelessWidget {
                     SizedBox(height: 12),
                   ],
                   FormFieldWrapper(
-                    label: 'Frecuencia',
+                    label: 'Frequency',
                     child: DropdownButtonFormField<RecurrenceFrequency>(
                       initialValue: frequency,
                       isExpanded: true,
                       menuMaxHeight: 320,
-                      borderRadius: cotimaxMenuBorderRadius,
+                      borderRadius: appMenuBorderRadius,
                       dropdownColor: AppColors.muted,
                       elevation: 0,
-                      icon: cotimaxDropdownIcon,
-                      style: cotimaxDropdownTextStyle,
-                      decoration: cotimaxDropdownDecoration(),
+                      icon: appDropdownIcon,
+                      style: appDropdownTextStyle,
+                      decoration: appDropdownDecoration(),
                       items: RecurrenceFrequency.values
                           .map(
                             (option) => DropdownMenuItem(
@@ -180,7 +177,7 @@ class RecurrenceConfigurationCard extends StatelessWidget {
                               child: Text(
                                 trText(option.label),
                                 overflow: TextOverflow.ellipsis,
-                                style: cotimaxDropdownTextStyle,
+                                style: appDropdownTextStyle,
                               ),
                             ),
                           )
@@ -191,7 +188,7 @@ class RecurrenceConfigurationCard extends StatelessWidget {
                   if (frequency.supportsWeekdaySelection) ...[
                     SizedBox(height: 12),
                     FormFieldWrapper(
-                      label: 'Dias de la semana',
+                      label: 'Days of the week',
                       child: Wrap(
                         spacing: 8,
                         runSpacing: 8,

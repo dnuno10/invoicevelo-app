@@ -1,12 +1,12 @@
-// Traducción mínima sin dependencias de Flutter.
+// Minimal text helper with no Flutter dependency.
 //
-// Vive aparte de app_localization.dart para que los modelos y enums (y el
-// motor de PDF que se compila para el servidor) no arrastren Flutter.
-// app_localization.dart la re-exporta y mantiene el idioma sincronizado.
+// Lives apart from app_localization.dart so models, enums and the PDF engine
+// (which also compiles for the server) do not pull in Flutter.
+// app_localization.dart re-exports it. The app is English-only.
 
-bool _trEnglish = false;
+bool _trEnglish = true;
 
-/// Lo llama syncAppPresentationSettings al cambiar el idioma de la empresa.
+/// Called by syncAppPresentationSettings.
 void setTrEnglish(bool isEnglish) {
   _trEnglish = isEnglish;
 }

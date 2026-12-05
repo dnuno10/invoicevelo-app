@@ -1,28 +1,28 @@
-import 'package:cotimax/core/services/app_repositories.dart';
-import 'package:cotimax/core/services/backend_providers.dart';
-import 'package:cotimax/shared/models/domain_models.dart';
+import 'package:invoicevelo/core/services/app_repositories.dart';
+import 'package:invoicevelo/core/services/backend_providers.dart';
+import 'package:invoicevelo/core/services/data_backend.dart';
+import 'package:invoicevelo/core/services/supabase_repositories.dart';
+import 'package:invoicevelo/shared/models/domain_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-final configuracionRepositoryProvider = Provider<ConfiguracionRepository>((
-  ref,
-) {
-  ref.watch(authSessionUserIdProvider);
-  return SupabaseConfiguracionRepository(ref.watch(supabaseClientProvider));
+final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
+  ref.watch(sessionEpochProvider);
+  return DataBackend.usesSupabase
+      ? SupabaseSettingsRepository(DataBackend.client!)
+      : LocalSettingsRepository(ref.watch(localDatabaseProvider));
 });
 
-final empresaPerfilControllerProvider = FutureProvider<EmpresaPerfil>((
-  ref,
-) async {
-  return ref.watch(configuracionRepositoryProvider).getEmpresa();
-});
-
-final usuarioActualControllerProvider = FutureProvider<UsuarioActual>((
+final companyProfileControllerProvider = FutureProvider<CompanyProfile>((
   ref,
 ) async {
-  return ref.watch(configuracionRepositoryProvider).getUsuarioActual();
+  return ref.watch(settingsRepositoryProvider).getCompany();
 });
 
-final empresasCatalogoControllerProvider =
-    FutureProvider<List<EmpresaCatalogItem>>((ref) async {
-      return ref.watch(configuracionRepositoryProvider).getEmpresasCatalog();
+final currentUserControllerProvider = FutureProvider<CurrentUser>((ref) async {
+  return ref.watch(settingsRepositoryProvider).getCurrentUser();
+});
+
+final companiesCatalogControllerProvider =
+    FutureProvider<List<CompanyCatalogItem>>((ref) async {
+      return ref.watch(settingsRepositoryProvider).getCompaniesCatalog();
     });

@@ -62,34 +62,57 @@ class AppColorPalette {
   final Color hover;
 }
 
-/// Muse-inspired palette: near-white surfaces, ink text, soft gray pills,
-/// a calm blue for primary actions and mint / rose status tints.
+/// White surfaces, near-black ink, soft gray pills and solid colour tiles.
 class AppColors {
+  /// Solid tile colours (bento cards, event/feature tiles, step badges).
+  static const tileBlue = Color(0xFF3358EA);
+  static const tileGreen = Color(0xFF7BC47F);
+  static const tileOrange = Color(0xFFD48D45);
+  static const tileDark = Color(0xFF474643);
+  static const tileLime = Color(0xFF8ACB56);
+  static const tilePurple = Color(0xFF5A4FE3);
+
+  /// Square dot inside section pills ("■ Create album").
+  static const sectionDot = Color(0xFF4F46E5);
+
+  /// Square dot on the active sidebar item.
+  static const navDot = Color(0xFF7BC47F);
+
+  /// Tile colours in display order.
+  static const tiles = [
+    tileBlue,
+    tileGreen,
+    tileOrange,
+    tileDark,
+    tileLime,
+    tilePurple,
+  ];
+
   static const AppColorPalette lightPalette = AppColorPalette(
-    primary: Color(0xFF2257C9),
-    accent: Color(0xFFD6516A),
+    primary: Color(0xFF3358EA),
+    accent: Color(0xFFE0485F),
     white: Color(0xFFFFFFFF),
     background: Color(0xFFFFFFFF),
     container: Color(0xFFFFFFFF),
-    border: Color(0xFFE8E8EA),
-    textPrimary: Color(0xFF1C1C1E),
-    textSecondary: Color(0xFF6B6B70),
-    textMuted: Color(0xFFA1A1A6),
-    success: Color(0xFF3B8C5E),
-    error: Color(0xFFD6516A),
-    warning: Color(0xFFD48A1A),
-    muted: Color(0xFFF4F4F6),
-    mutedStrong: Color(0xFFEAEAED),
-    ink: Color(0xFF1A1A1C),
+    border: Color(0xFFE6E6E6),
+    textPrimary: Color(0xFF111111),
+    textSecondary: Color(0xFF5C5C5C),
+    textMuted: Color(0xFF9A9A9A),
+    success: Color(0xFF2F9E5B),
+    error: Color(0xFFE0485F),
+    warning: Color(0xFFD48D45),
+    muted: Color(0xFFF0F0F0),
+    mutedStrong: Color(0xFFE4E4E4),
+    ink: Color(0xFF111111),
     onInk: Color(0xFFFFFFFF),
     rail: Color(0xFFFFFFFF),
-    successSoft: Color(0xFFEFF7F2),
-    errorSoft: Color(0xFFFBEEF1),
-    hover: Color(0xFFF7F7F8),
+    successSoft: Color(0xFFEAF6EC),
+    errorSoft: Color(0xFFFCEBEE),
+    hover: Color(0xFFF6F6F6),
   );
 
   static const AppColorPalette darkPalette = AppColorPalette(
-    primary: Color(0xFF5B8DEF),
+    primary: Color(0xFF5C8DFF),
     accent: Color(0xFFF07A8E),
     white: Color(0xFF1C1C1F),
     background: Color(0xFF141416),

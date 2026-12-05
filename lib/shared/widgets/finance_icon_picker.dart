@@ -1,6 +1,6 @@
-import 'package:cotimax/core/constants/app_colors.dart';
-import 'package:cotimax/core/localization/app_localization.dart';
-import 'package:cotimax/shared/widgets/cotimax_widgets.dart';
+import 'package:invoicevelo/core/constants/app_colors.dart';
+import 'package:invoicevelo/core/localization/app_localization.dart';
+import 'package:invoicevelo/shared/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 
 class FinanceIconOption {
@@ -30,95 +30,91 @@ String _displayFinanceIconLabel(FinanceIconOption option) {
 }
 
 const List<FinanceIconOption> financeIconOptions = [
-  FinanceIconOption(
-    key: 'wallet',
-    label: 'Cartera',
-    icon: Icons.wallet_rounded,
-  ),
+  FinanceIconOption(key: 'wallet', label: 'Wallet', icon: Icons.wallet_rounded),
   FinanceIconOption(
     key: 'payments',
-    label: 'Pagos',
+    label: 'Payments',
     icon: Icons.payments_rounded,
   ),
   FinanceIconOption(
     key: 'attach_money',
-    label: 'Dinero',
+    label: 'Money',
     icon: Icons.attach_money_rounded,
   ),
   FinanceIconOption(
     key: 'account_balance',
-    label: 'Banco',
+    label: 'Bank',
     icon: Icons.account_balance_rounded,
   ),
   FinanceIconOption(
     key: 'credit_card',
-    label: 'Tarjeta',
+    label: 'Card',
     icon: Icons.credit_card_rounded,
   ),
   FinanceIconOption(
     key: 'receipt_long',
-    label: 'Recibo',
+    label: 'Receipt',
     icon: Icons.receipt_long_rounded,
   ),
   FinanceIconOption(
     key: 'point_of_sale',
-    label: 'Caja',
+    label: 'Cashbox',
     icon: Icons.point_of_sale_rounded,
   ),
   FinanceIconOption(
     key: 'storefront',
-    label: 'Tienda',
+    label: 'Store',
     icon: Icons.storefront_rounded,
   ),
   FinanceIconOption(
     key: 'shopping_cart',
-    label: 'Carrito',
+    label: 'Cart',
     icon: Icons.shopping_cart_rounded,
   ),
   FinanceIconOption(
     key: 'shopping_bag',
-    label: 'Bolsa',
+    label: 'Bag',
     icon: Icons.shopping_bag_rounded,
   ),
   FinanceIconOption(
     key: 'inventory_2',
-    label: 'Inventario',
+    label: 'Inventory',
     icon: Icons.inventory_2_rounded,
   ),
   FinanceIconOption(
     key: 'local_shipping',
-    label: 'Envio',
+    label: 'Shipping',
     icon: Icons.local_shipping_rounded,
   ),
-  FinanceIconOption(key: 'sell', label: 'Venta', icon: Icons.sell_rounded),
+  FinanceIconOption(key: 'sell', label: 'Sale', icon: Icons.sell_rounded),
   FinanceIconOption(
     key: 'savings',
-    label: 'Ahorro',
+    label: 'Savings',
     icon: Icons.savings_rounded,
   ),
   FinanceIconOption(
     key: 'trending_up',
-    label: 'Ingreso',
+    label: 'Payments',
     icon: Icons.trending_up_rounded,
   ),
   FinanceIconOption(
     key: 'trending_down',
-    label: 'Egreso',
+    label: 'Expense',
     icon: Icons.trending_down_rounded,
   ),
   FinanceIconOption(
     key: 'insights',
-    label: 'Reporte',
+    label: 'Report',
     icon: Icons.insights_rounded,
   ),
   FinanceIconOption(
     key: 'pie_chart',
-    label: 'Grafica',
+    label: 'Chart',
     icon: Icons.pie_chart_rounded,
   ),
   FinanceIconOption(
     key: 'bar_chart',
-    label: 'Barras',
+    label: 'Bars',
     icon: Icons.bar_chart_rounded,
   ),
   FinanceIconOption(
@@ -133,127 +129,115 @@ const List<FinanceIconOption> financeIconOptions = [
   ),
   FinanceIconOption(
     key: 'ads_click',
-    label: 'Publicidad',
+    label: 'Advertising',
     icon: Icons.ads_click_rounded,
   ),
   FinanceIconOption(key: 'public', label: 'Web', icon: Icons.public_rounded),
   FinanceIconOption(
     key: 'language',
-    label: 'Idioma',
+    label: 'Language',
     icon: Icons.language_rounded,
   ),
-  FinanceIconOption(key: 'groups', label: 'Equipo', icon: Icons.groups_rounded),
-  FinanceIconOption(
-    key: 'person',
-    label: 'Persona',
-    icon: Icons.person_rounded,
-  ),
+  FinanceIconOption(key: 'groups', label: 'Team', icon: Icons.groups_rounded),
+  FinanceIconOption(key: 'person', label: 'Person', icon: Icons.person_rounded),
   FinanceIconOption(
     key: 'person_add',
-    label: 'Nuevo cliente',
+    label: 'New customer',
     icon: Icons.person_add_alt_1_rounded,
   ),
   FinanceIconOption(
     key: 'support_agent',
-    label: 'Soporte',
+    label: 'Support',
     icon: Icons.support_agent_rounded,
   ),
-  FinanceIconOption(key: 'badge', label: 'Nomina', icon: Icons.badge_rounded),
-  FinanceIconOption(key: 'work', label: 'Trabajo', icon: Icons.work_rounded),
+  FinanceIconOption(key: 'badge', label: 'Payroll', icon: Icons.badge_rounded),
+  FinanceIconOption(key: 'work', label: 'Work', icon: Icons.work_rounded),
   FinanceIconOption(
     key: 'business_center',
-    label: 'Negocio',
+    label: 'Business',
     icon: Icons.business_center_rounded,
   ),
   FinanceIconOption(
     key: 'apartment',
-    label: 'Oficina',
+    label: 'Office',
     icon: Icons.apartment_rounded,
   ),
   FinanceIconOption(
     key: 'home_work',
-    label: 'Renta',
+    label: 'Rent',
     icon: Icons.home_work_rounded,
   ),
   FinanceIconOption(
     key: 'construction',
-    label: 'Obra',
+    label: 'Construction',
     icon: Icons.construction_rounded,
   ),
-  FinanceIconOption(
-    key: 'build',
-    label: 'Herramienta',
-    icon: Icons.build_rounded,
-  ),
+  FinanceIconOption(key: 'build', label: 'Tool', icon: Icons.build_rounded),
   FinanceIconOption(
     key: 'handyman',
-    label: 'Mantenimiento',
+    label: 'Maintenance',
     icon: Icons.handyman_rounded,
   ),
   FinanceIconOption(
     key: 'engineering',
-    label: 'Ingenieria',
+    label: 'Engineering',
     icon: Icons.engineering_rounded,
   ),
   FinanceIconOption(
     key: 'plumbing',
-    label: 'Plomeria',
+    label: 'Plumbing',
     icon: Icons.plumbing_rounded,
   ),
   FinanceIconOption(
     key: 'electrical_services',
-    label: 'Electricidad',
+    label: 'Electricity',
     icon: Icons.electrical_services_rounded,
   ),
   FinanceIconOption(
     key: 'electric_bolt',
-    label: 'Luz',
+    label: 'Electric bill',
     icon: Icons.electric_bolt_rounded,
   ),
   FinanceIconOption(
     key: 'water_drop',
-    label: 'Agua',
+    label: 'Water',
     icon: Icons.water_drop_rounded,
   ),
   FinanceIconOption(
     key: 'local_gas_station',
-    label: 'Gasolina',
+    label: 'Fuel',
     icon: Icons.local_gas_station_rounded,
   ),
   FinanceIconOption(
     key: 'commute',
-    label: 'Transporte',
+    label: 'Transportation',
     icon: Icons.commute_rounded,
   ),
   FinanceIconOption(
     key: 'directions_car',
-    label: 'Auto',
+    label: 'Car',
     icon: Icons.directions_car_rounded,
   ),
-  FinanceIconOption(key: 'flight', label: 'Viaje', icon: Icons.flight_rounded),
-  FinanceIconOption(
-    key: 'hotel',
-    label: 'Hospedaje',
-    icon: Icons.hotel_rounded,
-  ),
+  FinanceIconOption(key: 'flight', label: 'Travel', icon: Icons.flight_rounded),
+  FinanceIconOption(key: 'hotel', label: 'Lodging', icon: Icons.hotel_rounded),
   FinanceIconOption(
     key: 'restaurant',
-    label: 'Comida',
+    label: 'Food',
     icon: Icons.restaurant_rounded,
   ),
   FinanceIconOption(
     key: 'local_cafe',
-    label: 'Cafe',
+    label: 'Coffee',
     icon: Icons.local_cafe_rounded,
   ),
   FinanceIconOption(
     key: 'lunch_dining',
-    label: 'Alimentos',
+    label: 'Groceries',
     icon: Icons.lunch_dining_rounded,
   ),
   FinanceIconOption(
     key: 'medical_services',
-    label: 'Salud',
+    label: 'Health',
     icon: Icons.medical_services_rounded,
   ),
   FinanceIconOption(
@@ -263,17 +247,17 @@ const List<FinanceIconOption> financeIconOptions = [
   ),
   FinanceIconOption(
     key: 'school',
-    label: 'Educacion',
+    label: 'Education',
     icon: Icons.school_rounded,
   ),
   FinanceIconOption(
     key: 'menu_book',
-    label: 'Cursos',
+    label: 'Courses',
     icon: Icons.menu_book_rounded,
   ),
   FinanceIconOption(
     key: 'computer',
-    label: 'Computadora',
+    label: 'Computer',
     icon: Icons.computer_rounded,
   ),
   FinanceIconOption(
@@ -283,12 +267,12 @@ const List<FinanceIconOption> financeIconOptions = [
   ),
   FinanceIconOption(
     key: 'desktop_windows',
-    label: 'Escritorio',
+    label: 'Desk',
     icon: Icons.desktop_windows_rounded,
   ),
   FinanceIconOption(
     key: 'smartphone',
-    label: 'Celular',
+    label: 'Mobile',
     icon: Icons.smartphone_rounded,
   ),
   FinanceIconOption(
@@ -296,18 +280,14 @@ const List<FinanceIconOption> financeIconOptions = [
     label: 'Audio',
     icon: Icons.headset_mic_rounded,
   ),
-  FinanceIconOption(
-    key: 'print',
-    label: 'Impresion',
-    icon: Icons.print_rounded,
-  ),
+  FinanceIconOption(key: 'print', label: 'Printing', icon: Icons.print_rounded),
   FinanceIconOption(
     key: 'devices',
-    label: 'Dispositivos',
+    label: 'Devices',
     icon: Icons.devices_rounded,
   ),
-  FinanceIconOption(key: 'cloud', label: 'Nube', icon: Icons.cloud_rounded),
-  FinanceIconOption(key: 'dns', label: 'Servidor', icon: Icons.dns_rounded),
+  FinanceIconOption(key: 'cloud', label: 'Cloud', icon: Icons.cloud_rounded),
+  FinanceIconOption(key: 'dns', label: 'Server', icon: Icons.dns_rounded),
   FinanceIconOption(
     key: 'router',
     label: 'Internet',
@@ -315,30 +295,26 @@ const List<FinanceIconOption> financeIconOptions = [
   ),
   FinanceIconOption(
     key: 'security',
-    label: 'Seguridad',
+    label: 'Security',
     icon: Icons.security_rounded,
   ),
   FinanceIconOption(
     key: 'shield',
-    label: 'Proteccion',
+    label: 'Protection',
     icon: Icons.shield_rounded,
   ),
-  FinanceIconOption(key: 'lock', label: 'Bloqueo', icon: Icons.lock_rounded),
+  FinanceIconOption(key: 'lock', label: 'Lock', icon: Icons.lock_rounded),
   FinanceIconOption(
     key: 'verified',
-    label: 'Validado',
+    label: 'Validated',
     icon: Icons.verified_rounded,
   ),
   FinanceIconOption(
     key: 'description',
-    label: 'Documento',
+    label: 'Document',
     icon: Icons.description_rounded,
   ),
-  FinanceIconOption(
-    key: 'folder',
-    label: 'Carpeta',
-    icon: Icons.folder_rounded,
-  ),
+  FinanceIconOption(key: 'folder', label: 'Folder', icon: Icons.folder_rounded),
   FinanceIconOption(
     key: 'inventory',
     label: 'Stock',
@@ -351,24 +327,24 @@ const List<FinanceIconOption> financeIconOptions = [
   ),
   FinanceIconOption(
     key: 'warehouse',
-    label: 'Almacen',
+    label: 'Warehouse',
     icon: Icons.warehouse_rounded,
   ),
-  FinanceIconOption(key: 'store', label: 'Sucursal', icon: Icons.store_rounded),
+  FinanceIconOption(key: 'store', label: 'Branch', icon: Icons.store_rounded),
   FinanceIconOption(
     key: 'local_mall',
     label: 'Mall',
     icon: Icons.local_mall_rounded,
   ),
-  FinanceIconOption(key: 'redeem', label: 'Regalo', icon: Icons.redeem_rounded),
+  FinanceIconOption(key: 'redeem', label: 'Gift', icon: Icons.redeem_rounded),
   FinanceIconOption(
     key: 'card_giftcard',
-    label: 'Promocion',
+    label: 'Promotion',
     icon: Icons.card_giftcard_rounded,
   ),
   FinanceIconOption(
     key: 'loyalty',
-    label: 'Lealtad',
+    label: 'Loyalty',
     icon: Icons.loyalty_rounded,
   ),
   FinanceIconOption(
@@ -378,74 +354,74 @@ const List<FinanceIconOption> financeIconOptions = [
   ),
   FinanceIconOption(
     key: 'emoji_events',
-    label: 'Premio',
+    label: 'Award',
     icon: Icons.emoji_events_rounded,
   ),
   FinanceIconOption(
     key: 'celebration',
-    label: 'Evento',
+    label: 'Event',
     icon: Icons.celebration_rounded,
   ),
   FinanceIconOption(
     key: 'schedule',
-    label: 'Horario',
+    label: 'Schedule',
     icon: Icons.schedule_rounded,
   ),
   FinanceIconOption(
     key: 'calendar_month',
-    label: 'Calendario',
+    label: 'Calendar',
     icon: Icons.calendar_month_rounded,
   ),
-  FinanceIconOption(key: 'today', label: 'Hoy', icon: Icons.today_rounded),
+  FinanceIconOption(key: 'today', label: 'Today', icon: Icons.today_rounded),
   FinanceIconOption(
     key: 'event_repeat',
-    label: 'Recurrente',
+    label: 'Recurring',
     icon: Icons.event_repeat_rounded,
   ),
-  FinanceIconOption(key: 'alarm', label: 'Alerta', icon: Icons.alarm_rounded),
+  FinanceIconOption(key: 'alarm', label: 'Alert', icon: Icons.alarm_rounded),
   FinanceIconOption(
     key: 'notifications',
-    label: 'Notificacion',
+    label: 'Notification',
     icon: Icons.notifications_rounded,
   ),
-  FinanceIconOption(key: 'mail', label: 'Correo', icon: Icons.mail_rounded),
-  FinanceIconOption(key: 'call', label: 'Llamada', icon: Icons.call_rounded),
-  FinanceIconOption(key: 'chat', label: 'Mensaje', icon: Icons.chat_rounded),
+  FinanceIconOption(key: 'mail', label: 'Email', icon: Icons.mail_rounded),
+  FinanceIconOption(key: 'call', label: 'Call', icon: Icons.call_rounded),
+  FinanceIconOption(key: 'chat', label: 'Message', icon: Icons.chat_rounded),
   FinanceIconOption(
     key: 'forum',
-    label: 'Conversacion',
+    label: 'Conversation',
     icon: Icons.forum_rounded,
   ),
   FinanceIconOption(
     key: 'handshake',
-    label: 'Acuerdo',
+    label: 'Agreement',
     icon: Icons.handshake_rounded,
   ),
   FinanceIconOption(key: 'gavel', label: 'Legal', icon: Icons.gavel_rounded),
   FinanceIconOption(
     key: 'account_balance_wallet',
-    label: 'Billetera',
+    label: 'Wallet',
     icon: Icons.account_balance_wallet_rounded,
   ),
   FinanceIconOption(
     key: 'request_quote',
-    label: 'Cotización',
+    label: 'Estimate',
     icon: Icons.request_quote_rounded,
   ),
-  FinanceIconOption(key: 'paid', label: 'Cobrado', icon: Icons.paid_rounded),
+  FinanceIconOption(key: 'paid', label: 'Collected', icon: Icons.paid_rounded),
   FinanceIconOption(
     key: 'price_check',
-    label: 'Precio',
+    label: 'Price',
     icon: Icons.price_check_rounded,
   ),
   FinanceIconOption(
     key: 'calculate',
-    label: 'Calculo',
+    label: 'Calculation',
     icon: Icons.calculate_rounded,
   ),
   FinanceIconOption(
     key: 'percent',
-    label: 'Porcentaje',
+    label: 'Percentage',
     icon: Icons.percent_rounded,
   ),
   FinanceIconOption(
@@ -455,23 +431,23 @@ const List<FinanceIconOption> financeIconOptions = [
   ),
   FinanceIconOption(
     key: 'auto_graph',
-    label: 'Tendencia',
+    label: 'Trend',
     icon: Icons.auto_graph_rounded,
   ),
   FinanceIconOption(
     key: 'timeline',
-    label: 'Linea de tiempo',
+    label: 'Timeline',
     icon: Icons.timeline_rounded,
   ),
-  FinanceIconOption(key: 'star', label: 'Favorito', icon: Icons.star_rounded),
+  FinanceIconOption(key: 'star', label: 'Favorite', icon: Icons.star_rounded),
   FinanceIconOption(
     key: 'check_circle',
-    label: 'Confirmado',
+    label: 'Confirmed',
     icon: Icons.check_circle_rounded,
   ),
-  FinanceIconOption(key: 'flag', label: 'Objetivo', icon: Icons.flag_rounded),
-  FinanceIconOption(key: 'bolt', label: 'Rapido', icon: Icons.bolt_rounded),
-  FinanceIconOption(key: 'eco', label: 'Sostenible', icon: Icons.eco_rounded),
+  FinanceIconOption(key: 'flag', label: 'Goal', icon: Icons.flag_rounded),
+  FinanceIconOption(key: 'bolt', label: 'Fast', icon: Icons.bolt_rounded),
+  FinanceIconOption(key: 'eco', label: 'Sustainable', icon: Icons.eco_rounded),
 ];
 
 FinanceIconOption financeIconByKey(String key) {
@@ -498,17 +474,13 @@ class FinanceIconAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final option = financeIconByKey(iconKey);
-    return Container(
+    // Coloured icon only: no tinted tile or border behind it.
+    return SizedBox(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        color: backgroundColor ?? AppColors.background,
-        borderRadius: BorderRadius.circular(size / 2),
-        border: Border.all(color: AppColors.border),
-      ),
       child: Icon(
         option.icon,
-        size: size * 0.52,
+        size: size * 0.62,
         color: iconColor ?? AppColors.primary,
       ),
     );
@@ -556,35 +528,47 @@ class _FinanceIconPickerState extends State<FinanceIconPicker> {
                   backgroundColor: AppColors.white,
                 ),
                 SizedBox(width: 12),
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: 260),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _displayFinanceIconLabel(selected),
-                        style: TextStyle(
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w700,
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: 260),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _displayFinanceIconLabel(selected),
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                      Text(
-                        trText('Abre un dialogo compacto para cambiarlo'),
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
+                        Text(
+                          trText('Open a compact dialog to change it'),
+                          style: TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-                SizedBox(width: 10),
-                OutlinedButton.icon(
-                  onPressed: () => _openPickerDialog(context),
-                  icon: Icon(Icons.grid_view_rounded, size: 16),
-                  label: Text(trText('Elegir')),
-                ),
+                // Phones: the whole tile opens the picker; a chevron
+                // replaces the button.
+                if (MediaQuery.sizeOf(context).width < 420) ...[
+                  SizedBox(width: 8),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.textSecondary,
+                  ),
+                ] else ...[
+                  SizedBox(width: 10),
+                  OutlinedButton.icon(
+                    onPressed: () => _openPickerDialog(context),
+                    icon: Icon(Icons.grid_view_rounded, size: 16),
+                    label: Text(trText('Choose')),
+                  ),
+                ],
               ],
             ),
           ),
@@ -594,7 +578,7 @@ class _FinanceIconPickerState extends State<FinanceIconPicker> {
   }
 
   Future<void> _openPickerDialog(BuildContext context) async {
-    final selectedKey = await showCotimaxDialog<String>(
+    final selectedKey = await showAppDialog<String>(
       context: context,
       builder: (_) => _FinanceIconDialog(selectedKey: widget.selectedKey),
     );
@@ -672,7 +656,7 @@ class _FinanceIconDialogState extends State<_FinanceIconDialog> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      trText('Seleccionar icono'),
+                                      trText('Select icon'),
                                       style: TextStyle(
                                         color: AppColors.textPrimary,
                                         fontSize: 17,
@@ -680,10 +664,7 @@ class _FinanceIconDialogState extends State<_FinanceIconDialog> {
                                       ),
                                     ),
                                     Text(
-                                      tr(
-                                        '${visible.length} iconos disponibles',
-                                        '${visible.length} icons available',
-                                      ),
+                                      '${visible.length} icons available',
                                       style: TextStyle(
                                         color: AppColors.textSecondary,
                                         fontSize: 12,
@@ -728,9 +709,7 @@ class _FinanceIconDialogState extends State<_FinanceIconDialog> {
                                         ),
                                       ),
                                       Text(
-                                        trText(
-                                          'Toca un icono para seleccionarlo',
-                                        ),
+                                        trText('Tap an icon to select it'),
                                         style: TextStyle(
                                           color: AppColors.textSecondary,
                                           fontSize: 12,
@@ -749,7 +728,7 @@ class _FinanceIconDialogState extends State<_FinanceIconDialog> {
                             onChanged: (value) =>
                                 setState(() => _query = value.trim()),
                             decoration: InputDecoration(
-                              hintText: trText('Buscar icono por nombre'),
+                              hintText: trText('Search icon by name'),
                               prefixIcon: const Icon(Icons.search_rounded),
                             ),
                           ),
@@ -787,23 +766,20 @@ class _FinanceIconDialogState extends State<_FinanceIconDialog> {
                               child: Container(
                                 decoration: BoxDecoration(
                                   color: isSelected
-                                      ? AppColors.primary.withValues(
-                                          alpha: 0.08,
-                                        )
+                                      ? AppColors.tileBlue
                                       : AppColors.background,
                                   borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
                                     color: isSelected
-                                        ? AppColors.primary
+                                        ? AppColors.tileBlue
                                         : AppColors.border,
-                                    width: isSelected ? 1.6 : 1,
                                   ),
                                 ),
                                 child: Icon(
                                   option.icon,
                                   color: isSelected
-                                      ? AppColors.primary
-                                      : AppColors.textSecondary,
+                                      ? Colors.white
+                                      : AppColors.primary,
                                 ),
                               ),
                             ),

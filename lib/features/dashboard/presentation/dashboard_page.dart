@@ -1,21 +1,23 @@
 import 'dart:math' as math;
 
-import 'package:cotimax/core/constants/app_colors.dart';
-import 'package:cotimax/core/localization/app_localization.dart';
-import 'package:cotimax/core/routing/route_paths.dart';
-import 'package:cotimax/features/clientes/application/clientes_controller.dart';
-import 'package:cotimax/features/cotizaciones/application/cotizaciones_controller.dart';
-import 'package:cotimax/features/gastos/application/gastos_controller.dart';
-import 'package:cotimax/features/ingresos/application/ingresos_controller.dart';
-import 'package:cotimax/features/productos/application/productos_controller.dart';
-import 'package:cotimax/shared/enums/app_enums.dart';
-import 'package:cotimax/shared/models/domain_models.dart';
-import 'package:cotimax/shared/widgets/cotimax_widgets.dart';
-import 'package:cotimax/shared/widgets/finance_icon_picker.dart';
-import 'package:cotimax/shared/widgets/recurrence_fields.dart';
+import 'package:invoicevelo/core/constants/app_colors.dart';
+import 'package:invoicevelo/core/localization/app_localization.dart';
+import 'package:invoicevelo/core/routing/route_paths.dart';
+import 'package:invoicevelo/features/customers/application/customers_controller.dart';
+import 'package:invoicevelo/features/estimates/application/estimates_controller.dart';
+import 'package:invoicevelo/features/expenses/application/expenses_controller.dart';
+import 'package:invoicevelo/features/incomes/application/incomes_controller.dart';
+import 'package:invoicevelo/features/products/application/products_controller.dart';
+import 'package:invoicevelo/shared/enums/app_enums.dart';
+import 'package:invoicevelo/shared/models/domain_models.dart';
+import 'package:invoicevelo/shared/widgets/app_widgets.dart';
+import 'package:invoicevelo/shared/widgets/finance_icon_picker.dart';
+import 'package:invoicevelo/shared/widgets/recurrence_fields.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:invoicevelo/features/billing/application/subscription_controller.dart';
+import 'package:invoicevelo/features/billing/presentation/upgrade_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -43,131 +45,133 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
 
   @override
   Widget build(BuildContext context) {
-    final ingresosCatalogo =
-        ref.watch(ingresosControllerProvider).value ?? const <Ingreso>[];
-    final gastosCatalogo =
-        ref.watch(gastosControllerProvider).value ?? const <Gasto>[];
-    final clientesCatalogo =
-        ref.watch(clientesControllerProvider).value ?? const <Cliente>[];
-    final cotizacionesCatalogo =
-        ref.watch(cotizacionesControllerProvider).value ?? const <Cotizacion>[];
-    final detallesCatalogo =
-        ref.watch(detalleCotizacionesControllerProvider).value ??
-        const <DetalleCotizacion>[];
-    final productosCatalogo =
-        ref.watch(productosControllerProvider).value ??
-        const <ProductoServicio>[];
-    final ingresos =
-        ingresosCatalogo
-            .where((item) => _inDateRange(item.fecha, _selectedRange))
+    final incomesCatalog =
+        ref.watch(incomesControllerProvider).value ?? const <Income>[];
+    final expensesCatalog =
+        ref.watch(expensesControllerProvider).value ?? const <Expense>[];
+    final customersCatalog =
+        ref.watch(customersControllerProvider).value ?? const <Customer>[];
+    final estimatesCatalog =
+        ref.watch(estimatesControllerProvider).value ?? const <SalesDocument>[];
+    final detailsCatalog =
+        ref.watch(estimateLinesControllerProvider).value ??
+        const <DocumentLine>[];
+    final productsCatalog =
+        ref.watch(productsControllerProvider).value ?? const <Product>[];
+    final incomes =
+        incomesCatalog
+            .where((item) => _inDateRange(item.date, _selectedRange))
             .toList()
-          ..sort((a, b) => b.fecha.compareTo(a.fecha));
-    final gastos =
-        gastosCatalogo
-            .where((item) => _inDateRange(item.fecha, _selectedRange))
+          ..sort((a, b) => b.date.compareTo(a.date));
+    final expenses =
+        expensesCatalog
+            .where((item) => _inDateRange(item.date, _selectedRange))
             .toList()
-          ..sort((a, b) => b.fecha.compareTo(a.fecha));
-    final clientes = clientesCatalogo;
-    final cotizaciones =
-        cotizacionesCatalogo
-            .where((item) => _inDateRange(item.fechaEmision, _selectedRange))
+          ..sort((a, b) => b.date.compareTo(a.date));
+    final customers = customersCatalog;
+    final estimates =
+        estimatesCatalog
+            .where((item) => _inDateRange(item.issueDate, _selectedRange))
             .toList()
-          ..sort((a, b) => b.fechaEmision.compareTo(a.fechaEmision));
-    final detalles = detallesCatalogo;
-    final productos = productosCatalogo;
-    final productosMap = {for (final item in productos) item.id: item};
-    final clientesMap = {for (final item in clientes) item.id: item};
-    final cotizacionesMap = {for (final item in cotizaciones) item.id: item};
-    final categoriasGastoMap = {
+          ..sort((a, b) => b.issueDate.compareTo(a.issueDate));
+    final details = detailsCatalog;
+    final products = productsCatalog;
+    final productsMap = {for (final item in products) item.id: item};
+    final customersMap = {for (final item in customers) item.id: item};
+    final estimatesMap = {for (final item in estimates) item.id: item};
+    final categoriesExpenseMap = {
       for (final item
-          in (ref.watch(gastoCategoriasControllerProvider).value ??
-              const <GastoCategoria>[]))
+          in (ref.watch(expenseCategoriesControllerProvider).value ??
+              const <ExpenseCategory>[]))
         item.id: item,
     };
-    final approvedQuoteIds = cotizaciones
-        .where((item) => item.estatus.isClosedWon)
+    final approvedEstimateIds = estimates
+        .where((item) => item.status.isClosedWon)
         .map((item) => item.id)
         .toSet();
 
-    final totalIngresos = ingresos.fold<double>(
+    final totalIncomes = incomes.fold<double>(
       0,
-      (sum, item) => sum + item.monto,
+      (sum, item) => sum + item.amount,
     );
-    final totalGastos = gastos.fold<double>(0, (sum, item) => sum + item.monto);
-    final totalVentaCosto = detalles.fold<double>(0, (sum, item) {
-      if (!approvedQuoteIds.contains(item.cotizacionId)) return sum;
-      final producto = productosMap[item.productoServicioId];
-      final costoLinea = (producto?.costo ?? 0) * item.cantidad;
-      return sum + costoLinea;
-    });
-    final totalVentaBruta = detalles.fold<double>(
+    final totalExpenses = expenses.fold<double>(
       0,
-      (sum, item) => approvedQuoteIds.contains(item.cotizacionId)
-          ? sum + item.importe
+      (sum, item) => sum + item.amount,
+    );
+    final totalSaleCost = details.fold<double>(0, (sum, item) {
+      if (!approvedEstimateIds.contains(item.estimateId)) return sum;
+      final product = productsMap[item.productId];
+      final costLine = (product?.cost ?? 0) * item.quantity;
+      return sum + costLine;
+    });
+    final totalSaleGross = details.fold<double>(
+      0,
+      (sum, item) => approvedEstimateIds.contains(item.estimateId)
+          ? sum + item.amount
           : sum,
     );
-    final utilidadReal = totalVentaBruta - totalVentaCosto;
-    final margenReal = totalVentaBruta == 0
+    final profitReal = totalSaleGross - totalSaleCost;
+    final marginReal = totalSaleGross == 0
         ? 0.0
-        : (utilidadReal / totalVentaBruta) * 100;
-    final saludFinanciera = margenReal >= 35
-        ? 'Sana'
-        : margenReal >= 20
-        ? 'Atencion'
-        : 'Riesgo';
+        : (profitReal / totalSaleGross) * 100;
+    final healthFinancial = marginReal >= 35
+        ? 'Healthy'
+        : marginReal >= 20
+        ? 'Attention'
+        : 'Risk';
 
-    final approvedQuotes = cotizaciones
-        .where((item) => item.estatus.isClosedWon)
+    final approvedEstimates = estimates
+        .where((item) => item.status.isClosedWon)
         .toList();
 
-    final ingresosSerie = _buildWeeklySeries(
-      ingresos.map((item) => (item.fecha, item.monto)).toList(),
+    final incomesSeries = _buildWeeklySeries(
+      incomes.map((item) => (item.date, item.amount)).toList(),
       range: _selectedRange,
     );
-    final gastosSerie = _buildWeeklySeries(
-      gastos.map((item) => (item.fecha, item.monto)).toList(),
+    final expensesSeries = _buildWeeklySeries(
+      expenses.map((item) => (item.date, item.amount)).toList(),
       range: _selectedRange,
     );
-    final utilidadSerieData = _buildUtilitySeries(
+    final profitSeriesData = _buildUtilitySeries(
       range: _selectedRange,
-      detalles: detalles,
-      cotizaciones: cotizacionesMap,
-      productos: productosMap,
+      details: details,
+      estimates: estimatesMap,
+      products: productsMap,
     );
-    final utilidadSerie = utilidadSerieData.$1;
-    final margenSerie = List<double>.generate(utilidadSerie.length, (index) {
-      final venta = utilidadSerieData.$2[index];
-      if (venta <= 0) return 0;
-      return (utilidadSerie[index] / venta) * 100;
+    final profitSeries = profitSeriesData.$1;
+    final marginSeries = List<double>.generate(profitSeries.length, (index) {
+      final sale = profitSeriesData.$2[index];
+      if (sale <= 0) return 0;
+      return (profitSeries[index] / sale) * 100;
     });
-    final topProductosUtilidad = _topProductsByUtility(
-      detalles: detalles,
-      productos: productosMap,
-      cotizaciones: cotizacionesMap,
+    final topProductsProfit = _topProductsByUtility(
+      details: details,
+      products: productsMap,
+      estimates: estimatesMap,
     );
-    final approvedQuoteUtilityDetails = _buildApprovedQuoteUtilityDetails(
-      detalles: detalles,
-      cotizaciones: cotizacionesMap,
-      productos: productosMap,
-      clientes: clientesMap,
+    final approvedEstimateUtilityDetails = _buildApprovedEstimateUtilityDetails(
+      details: details,
+      estimates: estimatesMap,
+      products: productsMap,
+      customers: customersMap,
     );
-    final quoteProbabilities = _buildQuoteProbabilityItems(
-      cotizaciones: cotizaciones,
-      clientes: clientesMap,
+    final estimateProbabilities = _buildEstimateProbabilityItems(
+      estimates: estimates,
+      customers: customersMap,
     );
     final clientProfitability = _buildClientProfitabilityItems(
-      quotes: approvedQuoteUtilityDetails,
-      clientes: clientesMap,
+      estimates: approvedEstimateUtilityDetails,
+      customers: customersMap,
     );
     final incomeConcentration = _buildIncomeConcentrationSummary(
-      ingresos: ingresos,
-      clientes: clientesMap,
+      incomes: incomes,
+      customers: customersMap,
     );
 
     final activityBounds = _findActivityBounds(
-      ingresos: ingresosCatalogo,
-      gastos: gastosCatalogo,
-      cotizaciones: cotizacionesCatalogo,
+      incomes: incomesCatalog,
+      expenses: expensesCatalog,
+      estimates: estimatesCatalog,
     );
     final hasDataOutsideRange =
         activityBounds != null &&
@@ -175,12 +179,12 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             !_inDateRange(activityBounds.end, _selectedRange));
 
     _maybeAutoAdjustRange(
-      ingresosCatalogo: ingresosCatalogo,
-      gastosCatalogo: gastosCatalogo,
-      cotizacionesCatalogo: cotizacionesCatalogo,
-      ingresosInRange: ingresos,
-      gastosInRange: gastos,
-      cotizacionesInRange: cotizaciones,
+      incomesCatalog: incomesCatalog,
+      expensesCatalog: expensesCatalog,
+      estimatesCatalog: estimatesCatalog,
+      incomesInRange: incomes,
+      expensesInRange: expenses,
+      estimatesInRange: estimates,
     );
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -194,21 +198,22 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                     version: _contentVersion,
                     index: 0,
                     child: _KpiGrid(
-                      ingresosSerie: ingresosSerie.$1,
-                      gastosSerie: gastosSerie.$1,
-                      utilidadSerie: utilidadSerie,
-                      margenSerie: margenSerie,
-                      totalIngresos: totalIngresos,
-                      totalGastos: totalGastos,
-                      utilidad: utilidadReal,
-                      margen: margenReal,
-                      ingresos: ingresos,
-                      gastos: gastos,
-                      approvedQuoteUtilityDetails: approvedQuoteUtilityDetails,
-                      approvedQuotesCount: approvedQuotes.length,
-                      clientes: clientesMap,
-                      cotizaciones: cotizacionesMap,
-                      categoriasGasto: categoriasGastoMap,
+                      incomesSeries: incomesSeries.$1,
+                      expensesSeries: expensesSeries.$1,
+                      profitSeries: profitSeries,
+                      marginSeries: marginSeries,
+                      totalIncomes: totalIncomes,
+                      totalExpenses: totalExpenses,
+                      profit: profitReal,
+                      margin: marginReal,
+                      incomes: incomes,
+                      expenses: expenses,
+                      approvedEstimateUtilityDetails:
+                          approvedEstimateUtilityDetails,
+                      approvedEstimatesCount: approvedEstimates.length,
+                      customers: customersMap,
+                      estimates: estimatesMap,
+                      categoriesExpense: categoriesExpenseMap,
                     ),
                   ),
                   SizedBox(height: 12),
@@ -226,40 +231,40 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(
-                                child: _IngresosPanel(
-                                  labels: ingresosSerie.$2,
-                                  values: ingresosSerie.$1,
-                                  totalIngresos: totalIngresos,
-                                  numeroVentas: approvedQuotes.length,
+                                child: _IncomesPanel(
+                                  labels: incomesSeries.$2,
+                                  values: incomesSeries.$1,
+                                  totalIncomes: totalIncomes,
+                                  numberSales: approvedEstimates.length,
                                 ),
                               ),
                               SizedBox(width: 12),
                               Expanded(
-                                child: _GastosImpactPanel(
-                                  labels: gastosSerie.$2,
-                                  gastosSerie: gastosSerie.$1,
-                                  totalGastos: totalGastos,
-                                  margen: margenReal,
-                                  saludFinanciera: saludFinanciera,
+                                child: _ExpensesImpactPanel(
+                                  labels: expensesSeries.$2,
+                                  expensesSeries: expensesSeries.$1,
+                                  totalExpenses: totalExpenses,
+                                  margin: marginReal,
+                                  healthFinancial: healthFinancial,
                                 ),
                               ),
                             ],
                           )
                         : Column(
                             children: [
-                              _IngresosPanel(
-                                labels: ingresosSerie.$2,
-                                values: ingresosSerie.$1,
-                                totalIngresos: totalIngresos,
-                                numeroVentas: approvedQuotes.length,
+                              _IncomesPanel(
+                                labels: incomesSeries.$2,
+                                values: incomesSeries.$1,
+                                totalIncomes: totalIncomes,
+                                numberSales: approvedEstimates.length,
                               ),
                               SizedBox(height: 12),
-                              _GastosImpactPanel(
-                                labels: gastosSerie.$2,
-                                gastosSerie: gastosSerie.$1,
-                                totalGastos: totalGastos,
-                                margen: margenReal,
-                                saludFinanciera: saludFinanciera,
+                              _ExpensesImpactPanel(
+                                labels: expensesSeries.$2,
+                                expensesSeries: expensesSeries.$1,
+                                totalExpenses: totalExpenses,
+                                margin: marginReal,
+                                healthFinancial: healthFinancial,
                               ),
                             ],
                           ),
@@ -268,9 +273,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                   _DashboardReveal(
                     version: _contentVersion,
                     index: 3,
-                    child: _TopProductsUtilityPanel(
-                      items: topProductosUtilidad,
-                    ),
+                    child: _TopProductsUtilityPanel(items: topProductsProfit),
                   ),
                   SizedBox(height: 12),
                   _DashboardReveal(
@@ -315,14 +318,14 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                             children: [
                               Expanded(
                                 child: _PipelinePanel(
-                                  items: quoteProbabilities,
+                                  items: estimateProbabilities,
                                 ),
                               ),
                               SizedBox(width: 12),
                               Expanded(
                                 child: _RecentIncomePanel(
-                                  ingresos: ingresos.take(6).toList(),
-                                  clientes: clientesMap,
+                                  incomes: incomes.take(6).toList(),
+                                  customers: customersMap,
                                 ),
                               ),
                             ],
@@ -333,25 +336,25 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                             children: [
                               Expanded(
                                 child: _PipelinePanel(
-                                  items: quoteProbabilities,
+                                  items: estimateProbabilities,
                                 ),
                               ),
                               SizedBox(width: 12),
                               Expanded(
                                 child: _RecentIncomePanel(
-                                  ingresos: ingresos.take(6).toList(),
-                                  clientes: clientesMap,
+                                  incomes: incomes.take(6).toList(),
+                                  customers: customersMap,
                                 ),
                               ),
                             ],
                           )
                         : Column(
                             children: [
-                              _PipelinePanel(items: quoteProbabilities),
+                              _PipelinePanel(items: estimateProbabilities),
                               SizedBox(height: 12),
                               _RecentIncomePanel(
-                                ingresos: ingresos.take(6).toList(),
-                                clientes: clientesMap,
+                                incomes: incomes.take(6).toList(),
+                                customers: customersMap,
                               ),
                             ],
                           ),
@@ -363,9 +366,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           child: Column(
             children: [
               PageHeader(
-                title: 'Inicio',
+                title: 'Home',
                 subtitle:
-                    'Prioridad financiera: ingresos, gastos, utilidad y cierre comercial del rango actual. Usa Ctrl/Cmd + K para navegar o crear sin salir del flujo.',
+                    'Financial priority: income, expenses, profit, and commercial closing for the current range. Use Ctrl/Cmd + K to navigate or create without leaving the flow.',
                 actions: [
                   OutlinedButton.icon(
                     onPressed: _pickDashboardRange,
@@ -375,7 +378,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                   if (hasDataOutsideRange)
                     OutlinedButton(
                       onPressed: () => _showAllActivity(activityBounds),
-                      child: Text(trText('Ver todo')),
+                      child: Text(trText('View all')),
                     ),
                 ],
               ),
@@ -441,29 +444,29 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   }
 
   void _maybeAutoAdjustRange({
-    required List<Ingreso> ingresosCatalogo,
-    required List<Gasto> gastosCatalogo,
-    required List<Cotizacion> cotizacionesCatalogo,
-    required List<Ingreso> ingresosInRange,
-    required List<Gasto> gastosInRange,
-    required List<Cotizacion> cotizacionesInRange,
+    required List<Income> incomesCatalog,
+    required List<Expense> expensesCatalog,
+    required List<SalesDocument> estimatesCatalog,
+    required List<Income> incomesInRange,
+    required List<Expense> expensesInRange,
+    required List<SalesDocument> estimatesInRange,
   }) {
     if (_didUserPickRange || _didAutoAdjustRange) return;
-    if (ingresosCatalogo.isEmpty &&
-        gastosCatalogo.isEmpty &&
-        cotizacionesCatalogo.isEmpty) {
+    if (incomesCatalog.isEmpty &&
+        expensesCatalog.isEmpty &&
+        estimatesCatalog.isEmpty) {
       return;
     }
-    if (ingresosInRange.isNotEmpty ||
-        gastosInRange.isNotEmpty ||
-        cotizacionesInRange.isNotEmpty) {
+    if (incomesInRange.isNotEmpty ||
+        expensesInRange.isNotEmpty ||
+        estimatesInRange.isNotEmpty) {
       return;
     }
 
     final latest = _findLatestActivityDate(
-      ingresos: ingresosCatalogo,
-      gastos: gastosCatalogo,
-      cotizaciones: cotizacionesCatalogo,
+      incomes: incomesCatalog,
+      expenses: expensesCatalog,
+      estimates: estimatesCatalog,
     );
     if (latest == null) return;
     if (_inDateRange(latest, _selectedRange)) return;
@@ -486,28 +489,28 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   }
 
   DateTime? _findLatestActivityDate({
-    required List<Ingreso> ingresos,
-    required List<Gasto> gastos,
-    required List<Cotizacion> cotizaciones,
+    required List<Income> incomes,
+    required List<Expense> expenses,
+    required List<SalesDocument> estimates,
   }) {
     final candidates = <DateTime>[
-      ...ingresos.map((item) => item.fecha),
-      ...gastos.map((item) => item.fecha),
-      ...cotizaciones.map((item) => item.fechaEmision),
+      ...incomes.map((item) => item.date),
+      ...expenses.map((item) => item.date),
+      ...estimates.map((item) => item.issueDate),
     ];
     if (candidates.isEmpty) return null;
     return candidates.reduce((a, b) => a.isAfter(b) ? a : b);
   }
 
   DateTimeRange? _findActivityBounds({
-    required List<Ingreso> ingresos,
-    required List<Gasto> gastos,
-    required List<Cotizacion> cotizaciones,
+    required List<Income> incomes,
+    required List<Expense> expenses,
+    required List<SalesDocument> estimates,
   }) {
     final candidates = <DateTime>[
-      ...ingresos.map((item) => item.fecha),
-      ...gastos.map((item) => item.fecha),
-      ...cotizaciones.map((item) => item.fechaEmision),
+      ...incomes.map((item) => item.date),
+      ...expenses.map((item) => item.date),
+      ...estimates.map((item) => item.issueDate),
     ];
     if (candidates.isEmpty) return null;
     final minDate = candidates.reduce((a, b) => a.isBefore(b) ? a : b);
@@ -533,38 +536,38 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
 
 class _KpiGrid extends StatelessWidget {
   _KpiGrid({
-    required this.ingresosSerie,
-    required this.gastosSerie,
-    required this.utilidadSerie,
-    required this.margenSerie,
-    required this.totalIngresos,
-    required this.totalGastos,
-    required this.utilidad,
-    required this.margen,
-    required this.ingresos,
-    required this.gastos,
-    required this.approvedQuoteUtilityDetails,
-    required this.approvedQuotesCount,
-    required this.clientes,
-    required this.cotizaciones,
-    required this.categoriasGasto,
+    required this.incomesSeries,
+    required this.expensesSeries,
+    required this.profitSeries,
+    required this.marginSeries,
+    required this.totalIncomes,
+    required this.totalExpenses,
+    required this.profit,
+    required this.margin,
+    required this.incomes,
+    required this.expenses,
+    required this.approvedEstimateUtilityDetails,
+    required this.approvedEstimatesCount,
+    required this.customers,
+    required this.estimates,
+    required this.categoriesExpense,
   });
 
-  final List<double> ingresosSerie;
-  final List<double> gastosSerie;
-  final List<double> utilidadSerie;
-  final List<double> margenSerie;
-  final double totalIngresos;
-  final double totalGastos;
-  final double utilidad;
-  final double margen;
-  final List<Ingreso> ingresos;
-  final List<Gasto> gastos;
-  final List<_ApprovedQuoteUtilityDetail> approvedQuoteUtilityDetails;
-  final int approvedQuotesCount;
-  final Map<String, Cliente> clientes;
-  final Map<String, Cotizacion> cotizaciones;
-  final Map<String, GastoCategoria> categoriasGasto;
+  final List<double> incomesSeries;
+  final List<double> expensesSeries;
+  final List<double> profitSeries;
+  final List<double> marginSeries;
+  final double totalIncomes;
+  final double totalExpenses;
+  final double profit;
+  final double margin;
+  final List<Income> incomes;
+  final List<Expense> expenses;
+  final List<_ApprovedEstimateUtilityDetail> approvedEstimateUtilityDetails;
+  final int approvedEstimatesCount;
+  final Map<String, Customer> customers;
+  final Map<String, SalesDocument> estimates;
+  final Map<String, ExpenseCategory> categoriesExpense;
 
   @override
   Widget build(BuildContext context) {
@@ -586,65 +589,75 @@ class _KpiGrid extends StatelessWidget {
       itemCount: 4,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: columns,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
+        crossAxisSpacing: 14,
+        mainAxisSpacing: 14,
         mainAxisExtent: cardHeight,
       ),
       itemBuilder: (context, index) {
         final items = [
           _KpiCard(
-            title: 'Ingresos',
-            value: formatMxn(totalIngresos),
-            accent: AppColors.primary,
-            footer: _deltaLabel(ingresosSerie),
-            series: ingresosSerie,
+            title: 'Income',
+            value: formatMoney(totalIncomes),
+            accent: AppColors.tileBlue,
+            icon: Icons.payments_outlined,
+            footer: _deltaLabel(incomesSeries),
+            series: incomesSeries,
             percentMode: false,
-            metaLabel: '${ingresos.length} ingresos',
+            metaLabel: '${incomes.length} income entries',
             onViewMore: () => _openIncomeDetails(context),
           ),
           _KpiCard(
-            title: 'Gastos',
-            value: formatMxn(totalGastos),
-            accent: AppColors.accent,
-            footer: _deltaLabel(gastosSerie),
-            series: gastosSerie,
+            title: 'Expenses',
+            value: formatMoney(totalExpenses),
+            accent: AppColors.tileOrange,
+            icon: Icons.receipt_long_outlined,
+            footer: _deltaLabel(expensesSeries),
+            series: expensesSeries,
             percentMode: false,
-            metaLabel: '${gastos.length} gastos',
-            onViewMore: () => _openExpenseDetails(context, categoriasGasto),
+            metaLabel: '${expenses.length} expenses',
+            onViewMore: () => _openExpenseDetails(context, categoriesExpense),
           ),
           _KpiCard(
-            title: 'Utilidad real (basada en cotizaciones confirmadas)',
-            value: formatMxn(utilidad),
-            accent: AppColors.success,
-            footer: _deltaLabel(utilidadSerie),
-            series: utilidadSerie,
+            title: 'Actual profit',
+            value: formatMoney(profit),
+            accent: AppColors.tileGreen,
+            icon: Icons.trending_up_rounded,
+            footer: _deltaLabel(profitSeries),
+            series: profitSeries,
             percentMode: false,
-            metaLabel: '$approvedQuotesCount cotizaciones aprobadas',
-            onViewMore: () => _openApprovedQuoteDetails(context),
+            metaLabel: '$approvedEstimatesCount accepted estimates',
+            onViewMore: () => _openApprovedEstimateDetails(context),
           ),
           _KpiCard(
-            title: 'Margen real',
-            value: '${margen.toStringAsFixed(1)}%',
-            accent: margen >= 20 ? AppColors.success : AppColors.warning,
-            footer: _deltaLabel(margenSerie),
-            series: margenSerie,
+            title: 'Actual margin',
+            value: '${margin.toStringAsFixed(1)}%',
+            accent: AppColors.tileDark,
+            icon: Icons.percent_rounded,
+            footer: _deltaLabel(marginSeries),
+            series: marginSeries,
             percentMode: true,
           ),
         ];
-        return items[index];
+        return AppStaggered(
+          index: index,
+          step: const Duration(milliseconds: 80),
+          offset: const Offset(0, 24),
+          scaleFrom: 0.95,
+          child: AppHoverRise(child: items[index]),
+        );
       },
     );
   }
 
   void _openIncomeDetails(BuildContext context) {
-    showCotimaxDialog<void>(
+    showAppDialog<void>(
       context: context,
       builder: (_) => ModalBase(
-        title: 'Ultimos ingresos',
+        title: 'Latest income',
         child: _IncomeTimelineDialog(
-          ingresos: ingresos,
-          clientes: clientes,
-          cotizaciones: cotizaciones,
+          incomes: incomes,
+          customers: customers,
+          estimates: estimates,
         ),
       ),
     );
@@ -652,48 +665,53 @@ class _KpiGrid extends StatelessWidget {
 
   void _openExpenseDetails(
     BuildContext context,
-    Map<String, GastoCategoria> categorias,
+    Map<String, ExpenseCategory> categories,
   ) {
-    showCotimaxDialog<void>(
+    showAppDialog<void>(
       context: context,
       builder: (_) => ModalBase(
-        title: 'Ultimos gastos',
-        child: _ExpenseTimelineDialog(gastos: gastos, categorias: categorias),
+        title: 'Latest expenses',
+        child: _ExpenseTimelineDialog(
+          expenses: expenses,
+          categories: categories,
+        ),
       ),
     );
   }
 
-  void _openApprovedQuoteDetails(BuildContext context) {
-    showCotimaxDialog<void>(
+  void _openApprovedEstimateDetails(BuildContext context) {
+    showAppDialog<void>(
       context: context,
       builder: (_) => ModalBase(
-        title: 'Cotizaciones aprobadas con utilidad',
-        child: _ApprovedQuoteTimelineDialog(items: approvedQuoteUtilityDetails),
+        title: 'Accepted estimates with profit',
+        child: _ApprovedEstimateTimelineDialog(
+          items: approvedEstimateUtilityDetails,
+        ),
       ),
     );
   }
 }
 
-class _IngresosPanel extends StatelessWidget {
-  _IngresosPanel({
+class _IncomesPanel extends StatelessWidget {
+  _IncomesPanel({
     required this.labels,
     required this.values,
-    required this.totalIngresos,
-    required this.numeroVentas,
+    required this.totalIncomes,
+    required this.numberSales,
   });
 
   final List<String> labels;
   final List<double> values;
-  final double totalIngresos;
-  final int numeroVentas;
+  final double totalIncomes;
+  final int numberSales;
 
   @override
   Widget build(BuildContext context) {
     return SectionCard(
-      title: 'Ingresos totales',
+      title: 'Total income',
       trailing: _TopChip(
         icon: FontAwesomeIcons.arrowTrendUp.data,
-        label: 'Tendencia de ingresos',
+        label: 'Income trend',
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -708,7 +726,7 @@ class _IngresosPanel extends StatelessWidget {
               children: [
                 TextSpan(text: '${trText('Total del rango')} '),
                 TextSpan(
-                  text: formatMxn(totalIngresos),
+                  text: formatMoney(totalIncomes),
                   style: TextStyle(
                     color: AppColors.textPrimary,
                     fontSize: 28,
@@ -718,7 +736,7 @@ class _IngresosPanel extends StatelessWidget {
                 TextSpan(text: '  |  '),
                 TextSpan(text: '${trText('Cotizaciones aprobadas')} '),
                 TextSpan(
-                  text: '$numeroVentas',
+                  text: '$numberSales',
                   style: TextStyle(
                     color: AppColors.textPrimary,
                     fontSize: 20,
@@ -744,14 +762,14 @@ class _IngresosPanel extends StatelessWidget {
               ),
             ),
           SizedBox(height: 16),
-          SizedBox(
-            height: 58,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 58),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   trText(
-                    'Ritmo comercial: cotizaciones aprobadas convertidas a ingreso en el rango actual.',
+                    'Sales pace: approved estimates converted into income for the current range.',
                   ),
                   style: TextStyle(
                     color: AppColors.primary,
@@ -762,7 +780,7 @@ class _IngresosPanel extends StatelessWidget {
                 SizedBox(height: 8),
                 Text(
                   trText(
-                    'Esta vista resume cuanto ingreso entro y que tan activo estuvo el cierre comercial durante el periodo.',
+                    'This view summarizes how much income came in and how active commercial closing was during the period.',
                   ),
                   style: TextStyle(
                     color: AppColors.textPrimary,
@@ -780,34 +798,34 @@ class _IngresosPanel extends StatelessWidget {
   }
 }
 
-class _GastosImpactPanel extends StatelessWidget {
-  _GastosImpactPanel({
+class _ExpensesImpactPanel extends StatelessWidget {
+  _ExpensesImpactPanel({
     required this.labels,
-    required this.gastosSerie,
-    required this.totalGastos,
-    required this.margen,
-    required this.saludFinanciera,
+    required this.expensesSeries,
+    required this.totalExpenses,
+    required this.margin,
+    required this.healthFinancial,
   });
 
   final List<String> labels;
-  final List<double> gastosSerie;
-  final double totalGastos;
-  final double margen;
-  final String saludFinanciera;
+  final List<double> expensesSeries;
+  final double totalExpenses;
+  final double margin;
+  final String healthFinancial;
 
   @override
   Widget build(BuildContext context) {
-    final impactColor = margen >= 35
+    final impactColor = margin >= 35
         ? AppColors.success
-        : margen >= 20
+        : margin >= 20
         ? AppColors.warning
         : AppColors.error;
 
     return SectionCard(
-      title: 'Gastos totales',
+      title: 'Total expenses',
       trailing: _TopChip(
         icon: FontAwesomeIcons.arrowTrendDown.data,
-        label: 'Tendencia de gastos',
+        label: 'Expense trend',
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -822,7 +840,7 @@ class _GastosImpactPanel extends StatelessWidget {
               children: [
                 TextSpan(text: '${trText('Total del rango')} '),
                 TextSpan(
-                  text: formatMxn(totalGastos),
+                  text: formatMoney(totalExpenses),
                   style: TextStyle(
                     color: AppColors.textPrimary,
                     fontSize: 28,
@@ -833,7 +851,7 @@ class _GastosImpactPanel extends StatelessWidget {
             ),
           ),
           SizedBox(height: 14),
-          if (gastosSerie.isEmpty)
+          if (expensesSeries.isEmpty)
             SizedBox(height: 290, child: Center(child: InlineEmptyMessage()))
           else
             SizedBox(
@@ -841,20 +859,20 @@ class _GastosImpactPanel extends StatelessWidget {
               child: LineChart(
                 _lineChartData(
                   labels: labels,
-                  values: gastosSerie,
+                  values: expensesSeries,
                   color: AppColors.accent,
                   currency: true,
                 ),
               ),
             ),
           SizedBox(height: 16),
-          SizedBox(
-            height: 58,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 58),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${trText('Estado financiero')}: ${trText(saludFinanciera)}',
+                  '${trText('Financial health')}: ${trText(healthFinancial)}',
                   style: TextStyle(
                     color: impactColor,
                     fontWeight: FontWeight.w700,
@@ -863,7 +881,7 @@ class _GastosImpactPanel extends StatelessWidget {
                 ),
                 SizedBox(height: 8),
                 Text(
-                  '${trText('Margen actual')}: ${margen.toStringAsFixed(1)}%. ${trText(margen >= 20 ? 'El gasto se mantiene bajo control.' : 'Conviene revisar gastos para recuperar margen.')}',
+                  '${trText('Margen actual')}: ${margin.toStringAsFixed(1)}%. ${trText(margin >= 20 ? 'Spending remains under control.' : 'It is advisable to review expenses to recover margin.')}',
                   style: TextStyle(
                     color: AppColors.textPrimary,
                     fontWeight: FontWeight.w500,
@@ -933,28 +951,38 @@ class _DashboardLoadingState extends StatelessWidget {
           itemCount: 4,
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: kpiColumns,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            mainAxisExtent: desktop ? 228 : 208,
+            crossAxisSpacing: 14,
+            mainAxisSpacing: 14,
+            mainAxisExtent: desktop ? 224 : 206,
           ),
-          itemBuilder: (_, __) => SectionCard(
+          // Same shape as the KPI tiles; the chart area flexes so the
+          // skeleton never overflows its cell.
+          itemBuilder: (_, __) => Container(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+            decoration: BoxDecoration(
+              color: AppColors.container,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: AppColors.border),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SkeletonBox(width: 120, height: 14, radius: 8),
+                SizedBox(height: 14),
+                SkeletonBox(width: 160, height: 34, radius: 10),
                 SizedBox(height: 10),
-                SkeletonBox(width: 160, height: 32, radius: 10),
-                SizedBox(height: 8),
                 SkeletonBox(width: 140, height: 12, radius: 8),
-                SizedBox(height: 40),
-                SkeletonBox(height: 72, radius: 16),
+                SizedBox(height: 14),
+                Expanded(
+                  child: SkeletonBox(height: double.infinity, radius: 14),
+                ),
               ],
             ),
           ),
         ),
         SizedBox(height: 12),
         SectionCard(
-          title: 'Acciones rápidas',
+          title: 'Quick actions',
           child: Wrap(
             spacing: 10,
             runSpacing: 10,
@@ -1049,7 +1077,7 @@ class _LoadingPanel extends StatelessWidget {
 class _PipelinePanel extends StatelessWidget {
   _PipelinePanel({required this.items});
 
-  final List<_QuoteProbabilityItem> items;
+  final List<_EstimateProbabilityItem> items;
 
   @override
   Widget build(BuildContext context) {
@@ -1057,7 +1085,7 @@ class _PipelinePanel extends StatelessWidget {
       ..sort((a, b) {
         final byProbability = b.probability.compareTo(a.probability);
         if (byProbability != 0) return byProbability;
-        return b.fecha.compareTo(a.fecha);
+        return b.date.compareTo(a.date);
       });
     final prioritized = visibles.take(6).toList();
     final averageProbability = items.isEmpty
@@ -1070,10 +1098,10 @@ class _PipelinePanel extends StatelessWidget {
         .length;
 
     return SectionCard(
-      title: 'Cotizaciones prioritarias',
+      title: 'Priority estimates',
       trailing: _TopChip(
         icon: FontAwesomeIcons.fileInvoiceDollar.data,
-        label: 'Seguimiento',
+        label: 'Follow-up',
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1083,14 +1111,14 @@ class _PipelinePanel extends StatelessWidget {
             runSpacing: 10,
             children: [
               _CompactMetricPill(
-                label: 'Prob. promedio',
+                label: 'Avg. probability',
                 value: '${(averageProbability * 100).toStringAsFixed(0)}%',
                 accent: averageProbability >= 0.7
                     ? AppColors.success
                     : AppColors.warning,
               ),
               _CompactMetricPill(
-                label: 'Aprobadas',
+                label: 'Accepted',
                 value: '$approvedCount/${items.length}',
                 accent: AppColors.accent,
               ),
@@ -1099,8 +1127,8 @@ class _PipelinePanel extends StatelessWidget {
           SizedBox(height: 12),
           Text(
             items.isEmpty
-                ? 'Todavia no hay pipeline para analizar en este rango.'
-                : '$highConfidence cotizaciones vienen con confianza alta. La tabla solo deja visibles las mas accionables para no saturarte.',
+                ? 'There is no pipeline to analyze in this range yet.'
+                : '$highConfidence estimates have high confidence. The table only shows the most actionable ones.',
             style: TextStyle(
               color: AppColors.textSecondary,
               fontSize: 12,
@@ -1128,11 +1156,11 @@ class _PipelinePanel extends StatelessWidget {
                         columnSpacing: 20,
                         dividerThickness: 1,
                         columns: [
-                          DataColumn(label: Text(trText('Folio'))),
-                          DataColumn(label: Text(trText('Cliente'))),
+                          DataColumn(label: Text(trText('Number'))),
+                          DataColumn(label: Text(trText('Customer'))),
                           DataColumn(label: Text(trText('Total'))),
-                          DataColumn(label: Text(trText('Probabilidad'))),
-                          DataColumn(label: Text(trText('Estatus'))),
+                          DataColumn(label: Text(trText('Probability'))),
+                          DataColumn(label: Text(trText('Status'))),
                         ],
                         rows: prioritized
                             .map(
@@ -1140,7 +1168,7 @@ class _PipelinePanel extends StatelessWidget {
                                 cells: [
                                   DataCell(Text(item.folio)),
                                   DataCell(Text(item.clientName)),
-                                  DataCell(Text(formatMxn(item.total))),
+                                  DataCell(Text(formatMoney(item.total))),
                                   DataCell(
                                     SizedBox(
                                       width: 168,
@@ -1149,7 +1177,7 @@ class _PipelinePanel extends StatelessWidget {
                                       ),
                                     ),
                                   ),
-                                  DataCell(StatusBadge(status: item.estatus)),
+                                  DataCell(StatusBadge(status: item.status)),
                                 ],
                               ),
                             )
@@ -1167,48 +1195,50 @@ class _PipelinePanel extends StatelessWidget {
 }
 
 class _RecentIncomePanel extends StatelessWidget {
-  _RecentIncomePanel({required this.ingresos, required this.clientes});
+  _RecentIncomePanel({required this.incomes, required this.customers});
 
-  final List<Ingreso> ingresos;
-  final Map<String, Cliente> clientes;
+  final List<Income> incomes;
+  final Map<String, Customer> customers;
 
   @override
   Widget build(BuildContext context) {
-    return CotimaxDataTable(
-      title: trText('Ultimos ingresos'),
+    return AppDataTable(
+      title: trText('Latest income'),
       trailing: _TopChip(
         icon: FontAwesomeIcons.receipt.data,
-        label: trText('Cobranza'),
+        label: trText('Collections'),
       ),
-      emptyTitle: trText('Todavia no hay ingresos recientes en el rango.'),
+      emptyTitle: trText(
+        'There is no recent income in the selected range yet.',
+      ),
       emptySubtitle: trText(
-        'Cuando entren cobros, esta vista mostrara lo ultimo registrado sin saturar el dashboard.',
+        'When payments come in, this view will show the latest activity without cluttering the dashboard.',
       ),
       columns: [
-        DataColumn(label: Text(trText('Cliente'))),
-        DataColumn(label: Text(trText('Fecha'))),
-        DataColumn(label: Text(trText('Metodo'))),
-        DataColumn(label: Text(trText('Monto'))),
-        DataColumn(label: Text(trText('Referencia'))),
+        DataColumn(label: Text(trText('Customer'))),
+        DataColumn(label: Text(trText('Date'))),
+        DataColumn(label: Text(trText('Method'))),
+        DataColumn(label: Text(trText('Amount'))),
+        DataColumn(label: Text(trText('Reference'))),
       ],
-      rows: ingresos
+      rows: incomes
           .map(
             (item) => DataRow(
               cells: [
                 DataCell(
-                  Text(clientes[item.clienteId]?.nombre ?? item.clienteId),
+                  Text(customers[item.customerId]?.name ?? item.customerId),
                 ),
                 DataCell(
                   Text(
                     DateFormat(
-                      'dd/MM/yyyy',
+                      'MM/dd/yyyy',
                       currentIntlLocale(),
-                    ).format(item.fecha),
+                    ).format(item.date),
                   ),
                 ),
-                DataCell(Text(_paymentMethodLabel(item.metodoPago))),
-                DataCell(Text(formatMxn(item.monto))),
-                DataCell(Text(item.referencia)),
+                DataCell(Text(_paymentMethodLabel(item.paymentMethod))),
+                DataCell(Text(formatMoney(item.amount))),
+                DataCell(Text(item.reference)),
               ],
             ),
           )
@@ -1319,6 +1349,7 @@ class _KpiCard extends StatelessWidget {
     required this.footer,
     required this.series,
     required this.percentMode,
+    this.icon,
     this.metaLabel,
     this.onViewMore,
   });
@@ -1326,6 +1357,7 @@ class _KpiCard extends StatelessWidget {
   final String title;
   final String value;
   final Color accent;
+  final IconData? icon;
   final String footer;
   final List<double> series;
   final bool percentMode;
@@ -1335,77 +1367,86 @@ class _KpiCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 1180;
-    return SectionCard(
+    const fg = Colors.white;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+      decoration: BoxDecoration(
+        color: accent,
+        borderRadius: BorderRadius.circular(22),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
+              if (icon != null) ...[
+                Icon(icon, size: 20, color: fg),
+                const SizedBox(width: 8),
+              ],
               Expanded(
                 child: Text(
                   trText(title),
-                  maxLines: 2,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12,
+                  style: const TextStyle(
+                    color: fg,
+                    fontSize: 15,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
               if (onViewMore != null)
-                TextButton(
-                  onPressed: onViewMore,
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.compact,
+                AppPressable(
+                  onTap: onViewMore,
+                  hoverScale: 1.25,
+                  pressScale: 0.85,
+                  lift: 4,
+                  child: const Padding(
+                    padding: EdgeInsets.all(4),
+                    child: Icon(
+                      Icons.arrow_outward_rounded,
+                      size: 18,
+                      color: fg,
+                    ),
                   ),
-                  child: Text(trText('Ver más')),
                 ),
             ],
           ),
-          if (metaLabel != null) ...[
-            SizedBox(height: 4),
-            Text(
-              trText(metaLabel!),
-              style: TextStyle(
-                color: AppColors.textMuted,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
+          const SizedBox(height: 14),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: AnimatedNumberText(
+              value,
+              style: const TextStyle(
+                color: fg,
+                fontSize: 40,
+                fontWeight: FontWeight.w500,
+                letterSpacing: -1.2,
+                height: 1,
               ),
             ),
-          ],
-          SizedBox(height: 10),
-          Text(
-            value,
-            style: TextStyle(
-              color: AppColors.textPrimary,
-              fontSize: 28,
-              fontWeight: FontWeight.w700,
-              height: 1,
-            ),
           ),
-          SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
-            trText(footer),
+            [
+              trText(footer),
+              if (metaLabel != null) trText(metaLabel!),
+            ].join(' · '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: footer.startsWith('↑')
-                  ? AppColors.success
-                  : footer.startsWith('↓')
-                  ? AppColors.error
-                  : AppColors.textSecondary,
-              fontSize: compact ? 10 : 11,
-              fontWeight: FontWeight.w700,
+              color: fg.withValues(alpha: 0.92),
+              fontSize: compact ? 12 : 13,
+              fontWeight: FontWeight.w500,
             ),
           ),
           SizedBox(height: 6),
           SizedBox(
-            height: compact ? 64 : 70,
+            height: compact ? 56 : 62,
             child: series.isEmpty
-                ? Center(child: InlineEmptyMessage())
+                ? const SizedBox.shrink()
                 : Align(
                     alignment: Alignment.bottomCenter,
                     child: LineChart(
@@ -1435,12 +1476,13 @@ class _KpiCard extends StatelessWidget {
                                   FlSpot(index.toDouble(), series[index]),
                             ),
                             isCurved: true,
-                            color: accent,
+                            preventCurveOverShooting: true,
+                            color: Colors.white,
                             barWidth: 2,
                             dotData: FlDotData(show: false),
                             belowBarData: BarAreaData(
                               show: true,
-                              color: accent.withValues(alpha: 0.10),
+                              color: Colors.white.withValues(alpha: 0.16),
                             ),
                           ),
                         ],
@@ -1453,7 +1495,7 @@ class _KpiCard extends StatelessWidget {
                                   (spot) => LineTooltipItem(
                                     percentMode
                                         ? '${spot.y.toStringAsFixed(1)}%'
-                                        : formatMxn(spot.y),
+                                        : formatMoney(spot.y),
                                     TextStyle(
                                       color: AppColors.white,
                                       fontWeight: FontWeight.w700,
@@ -1486,12 +1528,16 @@ class _TopChip extends StatelessWidget {
       children: [
         Icon(icon, size: 12, color: AppColors.textSecondary),
         SizedBox(width: 8),
-        Text(
-          trText(label),
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.w700,
-            fontSize: 11,
+        Flexible(
+          child: Text(
+            trText(label),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w700,
+              fontSize: 11,
+            ),
           ),
         ),
       ],
@@ -1505,35 +1551,35 @@ class _QuickActionsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SectionCard(
-      title: 'Acciones rapidas',
+      title: 'Quick actions',
       child: Wrap(
         spacing: 10,
         runSpacing: 10,
         children: [
           _QuickActionButton(
             icon: FontAwesomeIcons.users.data,
-            label: 'Nuevo cliente',
-            route: RoutePaths.clientes,
+            label: 'New customer',
+            route: RoutePaths.customers,
           ),
           _QuickActionButton(
             icon: FontAwesomeIcons.boxOpen.data,
-            label: 'Nuevo producto',
-            route: RoutePaths.productos,
+            label: 'New product',
+            route: RoutePaths.products,
           ),
           _QuickActionButton(
             icon: FontAwesomeIcons.fileInvoiceDollar.data,
-            label: 'Nueva cotización',
-            route: RoutePaths.cotizaciones,
+            label: 'New estimate',
+            route: RoutePaths.estimates,
           ),
           _QuickActionButton(
             icon: FontAwesomeIcons.wallet.data,
-            label: 'Registrar ingreso',
-            route: RoutePaths.ingresos,
+            label: 'Record income',
+            route: RoutePaths.incomes,
           ),
           _QuickActionButton(
             icon: FontAwesomeIcons.receipt.data,
-            label: 'Registrar gasto',
-            route: RoutePaths.gastos,
+            label: 'Record expense',
+            route: RoutePaths.expenses,
           ),
         ],
       ),
@@ -1564,50 +1610,50 @@ class _QuickActionButton extends StatelessWidget {
 
 class _IncomeTimelineDialog extends StatelessWidget {
   _IncomeTimelineDialog({
-    required this.ingresos,
-    required this.clientes,
-    required this.cotizaciones,
+    required this.incomes,
+    required this.customers,
+    required this.estimates,
   });
 
-  final List<Ingreso> ingresos;
-  final Map<String, Cliente> clientes;
-  final Map<String, Cotizacion> cotizaciones;
+  final List<Income> incomes;
+  final Map<String, Customer> customers;
+  final Map<String, SalesDocument> estimates;
 
   @override
   Widget build(BuildContext context) {
     return _FilterableIncomeTimelineDialog(
-      ingresos: ingresos,
-      clientes: clientes,
-      cotizaciones: cotizaciones,
+      incomes: incomes,
+      customers: customers,
+      estimates: estimates,
     );
   }
 }
 
 class _ExpenseTimelineDialog extends StatelessWidget {
-  _ExpenseTimelineDialog({required this.gastos, required this.categorias});
+  _ExpenseTimelineDialog({required this.expenses, required this.categories});
 
-  final List<Gasto> gastos;
-  final Map<String, GastoCategoria> categorias;
+  final List<Expense> expenses;
+  final Map<String, ExpenseCategory> categories;
 
   @override
   Widget build(BuildContext context) {
     return _FilterableExpenseTimelineDialog(
-      gastos: gastos,
-      categorias: categorias,
+      expenses: expenses,
+      categories: categories,
     );
   }
 }
 
 class _FilterableIncomeTimelineDialog extends StatefulWidget {
   _FilterableIncomeTimelineDialog({
-    required this.ingresos,
-    required this.clientes,
-    required this.cotizaciones,
+    required this.incomes,
+    required this.customers,
+    required this.estimates,
   });
 
-  final List<Ingreso> ingresos;
-  final Map<String, Cliente> clientes;
-  final Map<String, Cotizacion> cotizaciones;
+  final List<Income> incomes;
+  final Map<String, Customer> customers;
+  final Map<String, SalesDocument> estimates;
 
   @override
   State<_FilterableIncomeTimelineDialog> createState() =>
@@ -1621,42 +1667,35 @@ class _FilterableIncomeTimelineDialogState
 
   @override
   Widget build(BuildContext context) {
-    final sorted = [...widget.ingresos]
-      ..sort((a, b) => b.fecha.compareTo(a.fecha));
+    final sorted = [...widget.incomes]
+      ..sort((a, b) => b.date.compareTo(a.date));
     final filtered = sorted.where((item) {
-      if (_selectedRange != null &&
-          !_inDateRange(item.fecha, _selectedRange!)) {
+      if (_selectedRange != null && !_inDateRange(item.date, _selectedRange!)) {
         return false;
       }
       return _matchesQuery(_query, [
-        widget.clientes[item.clienteId]?.nombre ?? item.clienteId,
-        widget.cotizaciones[item.cotizacionId]?.folio ?? item.cotizacionId,
-        _paymentMethodLabel(item.metodoPago),
-        item.referencia,
-        item.notas,
-        _recurrenceSummary(item.recurrente, item.recurrencia, item.diasSemana),
+        widget.customers[item.customerId]?.name ?? item.customerId,
+        widget.estimates[item.estimateId]?.folio ?? item.estimateId,
+        _paymentMethodLabel(item.paymentMethod),
+        item.reference,
+        item.notes,
+        _recurrenceSummary(item.recurring, item.recurrence, item.daysWeek),
       ]);
     }).toList();
 
     return _TimelineShell(
-      searchHint: 'Filtra por cliente, folio, referencia o metodo',
+      searchHint: 'Filter by customer, invoice, reference or method',
       query: _query,
       onQueryChanged: (value) => setState(() => _query = value),
       rangeLabel: _selectedRange == null
-          ? trText('Todo el rango actual')
+          ? trText('Entire current range')
           : _rangeLabel(_selectedRange!),
       onPickRange: sorted.isEmpty ? null : () => _pickRange(sorted),
       onClearRange: _selectedRange == null
           ? null
           : () => setState(() => _selectedRange = null),
-      summaryLabel: tr(
-        '${filtered.length} de ${sorted.length} ingresos',
-        '${filtered.length} of ${sorted.length} income entries',
-      ),
-      emptyLabel: tr(
-        'No hay ingresos que coincidan con el filtro.',
-        'No income entries match the filter.',
-      ),
+      summaryLabel: '${filtered.length} of ${sorted.length} income entries',
+      emptyLabel: 'No income entries match the filter.',
       children: filtered
           .map(
             (item) => _TimelineRow(
@@ -1664,28 +1703,22 @@ class _FilterableIncomeTimelineDialogState
               leading: FinanceIconAvatar(
                 iconKey: item.iconKey,
                 size: 38,
-                backgroundColor: AppColors.success.withValues(alpha: 0.10),
                 iconColor: AppColors.success,
               ),
-              title: widget.clientes[item.clienteId]?.nombre ?? item.clienteId,
-              amount: formatMxn(item.monto),
-              operationLabel: tr(
-                'Ingreso por ${_paymentMethodLabel(item.metodoPago)}',
-                'Income via ${_paymentMethodLabel(item.metodoPago)}',
-              ),
-              timestampLabel: _dateTimeLabel(item.fecha),
+              title: widget.customers[item.customerId]?.name ?? item.customerId,
+              amount: formatMoney(item.amount),
+              operationLabel:
+                  'Income via ${_paymentMethodLabel(item.paymentMethod)}',
+              timestampLabel: _dateTimeLabel(item.date),
               detailLines: [
-                tr(
-                  'Cotización ${widget.cotizaciones[item.cotizacionId]?.folio ?? item.cotizacionId}',
-                  'Quote ${widget.cotizaciones[item.cotizacionId]?.folio ?? item.cotizacionId}',
-                ),
-                '${trText('Referencia')} ${item.referencia.isEmpty ? trText('sin referencia') : item.referencia}',
+                'Quote ${widget.estimates[item.estimateId]?.folio ?? item.estimateId}',
+                '${trText('Referencia')} ${item.reference.isEmpty ? trText('no reference') : item.reference}',
                 _recurrenceSummary(
-                  item.recurrente,
-                  item.recurrencia,
-                  item.diasSemana,
+                  item.recurring,
+                  item.recurrence,
+                  item.daysWeek,
                 ),
-                if (item.notas.isNotEmpty) '${trText('Notas')} ${item.notas}',
+                if (item.notes.isNotEmpty) '${trText('Notas')} ${item.notes}',
               ],
             ),
           )
@@ -1693,17 +1726,17 @@ class _FilterableIncomeTimelineDialogState
     );
   }
 
-  Future<void> _pickRange(List<Ingreso> sorted) async {
+  Future<void> _pickRange(List<Income> sorted) async {
     final picked = await _showAppDateRangePicker(
       context,
       initialRange:
           _selectedRange ??
           DateTimeRange(
-            start: _startOfDay(sorted.last.fecha),
-            end: _endOfDay(sorted.first.fecha),
+            start: _startOfDay(sorted.last.date),
+            end: _endOfDay(sorted.first.date),
           ),
-      firstDate: _startOfDay(sorted.last.fecha),
-      lastDate: _endOfDay(sorted.first.fecha),
+      firstDate: _startOfDay(sorted.last.date),
+      lastDate: _endOfDay(sorted.first.date),
     );
     if (!mounted || picked == null) return;
     setState(() {
@@ -1717,12 +1750,12 @@ class _FilterableIncomeTimelineDialogState
 
 class _FilterableExpenseTimelineDialog extends StatefulWidget {
   _FilterableExpenseTimelineDialog({
-    required this.gastos,
-    required this.categorias,
+    required this.expenses,
+    required this.categories,
   });
 
-  final List<Gasto> gastos;
-  final Map<String, GastoCategoria> categorias;
+  final List<Expense> expenses;
+  final Map<String, ExpenseCategory> categories;
 
   @override
   State<_FilterableExpenseTimelineDialog> createState() =>
@@ -1736,43 +1769,36 @@ class _FilterableExpenseTimelineDialogState
 
   @override
   Widget build(BuildContext context) {
-    final sorted = [...widget.gastos]
-      ..sort((a, b) => b.fecha.compareTo(a.fecha));
+    final sorted = [...widget.expenses]
+      ..sort((a, b) => b.date.compareTo(a.date));
     final filtered = sorted.where((item) {
-      if (_selectedRange != null &&
-          !_inDateRange(item.fecha, _selectedRange!)) {
+      if (_selectedRange != null && !_inDateRange(item.date, _selectedRange!)) {
         return false;
       }
       return _matchesQuery(_query, [
-        widget.categorias[item.gastoCategoriaId]?.nombre ??
-            item.gastoCategoriaId,
-        item.proveedor,
-        item.descripcion,
-        item.referencia,
-        item.notas,
-        _recurrenceSummary(item.recurrente, item.recurrencia, item.diasSemana),
+        widget.categories[item.expenseCategoryId]?.name ??
+            item.expenseCategoryId,
+        item.vendor,
+        item.description,
+        item.reference,
+        item.notes,
+        _recurrenceSummary(item.recurring, item.recurrence, item.daysWeek),
       ]);
     }).toList();
 
     return _TimelineShell(
-      searchHint: 'Filtra por categoria, proveedor, referencia o descripcion',
+      searchHint: 'Filter by category, vendor, reference or description',
       query: _query,
       onQueryChanged: (value) => setState(() => _query = value),
       rangeLabel: _selectedRange == null
-          ? trText('Todo el rango actual')
+          ? trText('Entire current range')
           : _rangeLabel(_selectedRange!),
       onPickRange: sorted.isEmpty ? null : () => _pickRange(sorted),
       onClearRange: _selectedRange == null
           ? null
           : () => setState(() => _selectedRange = null),
-      summaryLabel: tr(
-        '${filtered.length} de ${sorted.length} gastos',
-        '${filtered.length} of ${sorted.length} expense entries',
-      ),
-      emptyLabel: tr(
-        'No hay gastos que coincidan con el filtro.',
-        'No expense entries match the filter.',
-      ),
+      summaryLabel: '${filtered.length} of ${sorted.length} expense entries',
+      emptyLabel: 'No expense entries match the filter.',
       children: filtered
           .map(
             (item) => _TimelineRow(
@@ -1780,29 +1806,25 @@ class _FilterableExpenseTimelineDialogState
               leading: FinanceIconAvatar(
                 iconKey: item.iconKey,
                 size: 38,
-                backgroundColor: AppColors.error.withValues(alpha: 0.10),
                 iconColor: AppColors.error,
               ),
               title:
-                  widget.categorias[item.gastoCategoriaId]?.nombre ??
-                  item.gastoCategoriaId,
-              amount: formatMxn(item.monto),
-              operationLabel: item.proveedor.isEmpty
-                  ? trText('Gasto registrado')
-                  : tr(
-                      'Gasto con ${item.proveedor}',
-                      'Expense with ${item.proveedor}',
-                    ),
-              timestampLabel: _dateTimeLabel(item.fecha),
+                  widget.categories[item.expenseCategoryId]?.name ??
+                  item.expenseCategoryId,
+              amount: formatMoney(item.amount),
+              operationLabel: item.vendor.isEmpty
+                  ? trText('Registered expense')
+                  : 'Expense with ${item.vendor}',
+              timestampLabel: _dateTimeLabel(item.date),
               detailLines: [
-                item.descripcion,
-                '${trText('Referencia')} ${item.referencia.isEmpty ? trText('sin referencia') : item.referencia}',
+                item.description,
+                '${trText('Referencia')} ${item.reference.isEmpty ? trText('no reference') : item.reference}',
                 _recurrenceSummary(
-                  item.recurrente,
-                  item.recurrencia,
-                  item.diasSemana,
+                  item.recurring,
+                  item.recurrence,
+                  item.daysWeek,
                 ),
-                if (item.notas.isNotEmpty) '${trText('Notas')} ${item.notas}',
+                if (item.notes.isNotEmpty) '${trText('Notas')} ${item.notes}',
               ],
             ),
           )
@@ -1810,17 +1832,17 @@ class _FilterableExpenseTimelineDialogState
     );
   }
 
-  Future<void> _pickRange(List<Gasto> sorted) async {
+  Future<void> _pickRange(List<Expense> sorted) async {
     final picked = await _showAppDateRangePicker(
       context,
       initialRange:
           _selectedRange ??
           DateTimeRange(
-            start: _startOfDay(sorted.last.fecha),
-            end: _endOfDay(sorted.first.fecha),
+            start: _startOfDay(sorted.last.date),
+            end: _endOfDay(sorted.first.date),
           ),
-      firstDate: _startOfDay(sorted.last.fecha),
-      lastDate: _endOfDay(sorted.first.fecha),
+      firstDate: _startOfDay(sorted.last.date),
+      lastDate: _endOfDay(sorted.first.date),
     );
     if (!mounted || picked == null) return;
     setState(() {
@@ -1832,98 +1854,80 @@ class _FilterableExpenseTimelineDialogState
   }
 }
 
-class _ApprovedQuoteTimelineDialog extends StatelessWidget {
-  _ApprovedQuoteTimelineDialog({required this.items});
+class _ApprovedEstimateTimelineDialog extends StatelessWidget {
+  _ApprovedEstimateTimelineDialog({required this.items});
 
-  final List<_ApprovedQuoteUtilityDetail> items;
+  final List<_ApprovedEstimateUtilityDetail> items;
 
   @override
   Widget build(BuildContext context) {
-    return _FilterableApprovedQuoteTimelineDialog(items: items);
+    return _FilterableApprovedEstimateTimelineDialog(items: items);
   }
 }
 
-class _FilterableApprovedQuoteTimelineDialog extends StatefulWidget {
-  _FilterableApprovedQuoteTimelineDialog({required this.items});
+class _FilterableApprovedEstimateTimelineDialog extends StatefulWidget {
+  _FilterableApprovedEstimateTimelineDialog({required this.items});
 
-  final List<_ApprovedQuoteUtilityDetail> items;
+  final List<_ApprovedEstimateUtilityDetail> items;
 
   @override
-  State<_FilterableApprovedQuoteTimelineDialog> createState() =>
-      _FilterableApprovedQuoteTimelineDialogState();
+  State<_FilterableApprovedEstimateTimelineDialog> createState() =>
+      _FilterableApprovedEstimateTimelineDialogState();
 }
 
-class _FilterableApprovedQuoteTimelineDialogState
-    extends State<_FilterableApprovedQuoteTimelineDialog> {
+class _FilterableApprovedEstimateTimelineDialogState
+    extends State<_FilterableApprovedEstimateTimelineDialog> {
   String _query = '';
   DateTimeRange? _selectedRange;
 
   @override
   Widget build(BuildContext context) {
-    final sorted = [...widget.items]
-      ..sort((a, b) => b.fecha.compareTo(a.fecha));
+    final sorted = [...widget.items]..sort((a, b) => b.date.compareTo(a.date));
     final filtered = sorted.where((item) {
-      if (_selectedRange != null &&
-          !_inDateRange(item.fecha, _selectedRange!)) {
+      if (_selectedRange != null && !_inDateRange(item.date, _selectedRange!)) {
         return false;
       }
       return _matchesQuery(_query, [
         item.folio,
         item.clientName,
-        formatMxn(item.total),
-        formatMxn(item.utility),
+        formatMoney(item.total),
+        formatMoney(item.utility),
       ]);
     }).toList();
 
     return _TimelineShell(
-      searchHint: 'Filtra por cliente, folio o monto',
+      searchHint: 'Filter by customer, number or amount',
       query: _query,
       onQueryChanged: (value) => setState(() => _query = value),
       rangeLabel: _selectedRange == null
-          ? trText('Todo el rango actual')
+          ? trText('Entire current range')
           : _rangeLabel(_selectedRange!),
       onPickRange: sorted.isEmpty ? null : () => _pickRange(sorted),
       onClearRange: _selectedRange == null
           ? null
           : () => setState(() => _selectedRange = null),
-      summaryLabel: tr(
-        '${filtered.length} de ${sorted.length} cotizaciones aprobadas',
-        '${filtered.length} of ${sorted.length} approved quotes',
-      ),
-      emptyLabel: tr(
-        'No hay cotizaciones aprobadas que coincidan con el filtro.',
-        'No approved quotes match the filter.',
-      ),
+      summaryLabel: '${filtered.length} of ${sorted.length} accepted estimates',
+      emptyLabel: 'No approved quotes match the filter.',
       children: filtered
           .map(
             (item) => _TimelineRow(
               color: AppColors.primary,
-              leading: Container(
+              leading: SizedBox(
                 width: 38,
                 height: 38,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(999),
-                ),
                 child: Icon(
                   Icons.request_quote_rounded,
                   color: AppColors.primary,
-                  size: 20,
+                  size: 22,
                 ),
               ),
               title: item.clientName,
-              amount: formatMxn(item.total),
-              operationLabel: tr(
-                'Cotización aprobada ${item.folio}',
-                'Approved quote ${item.folio}',
-              ),
-              timestampLabel: _dateTimeLabel(item.fecha),
+              amount: formatMoney(item.total),
+              operationLabel: 'Accepted estimate ${item.folio}',
+              timestampLabel: _dateTimeLabel(item.date),
               detailLines: [
-                tr(
-                  'Utilidad ${formatMxn(item.utility)} • Margen ${item.margin.toStringAsFixed(1)}%',
-                  'Profit ${formatMxn(item.utility)} • Margin ${item.margin.toStringAsFixed(1)}%',
-                ),
-                '${trText('Costo estimado')} ${formatMxn(item.cost)}',
+                'Profit ${formatMoney(item.utility)} • Margin ${item.margin.toStringAsFixed(1)}%',
+                '${trText('Costo estimado')} ${formatMoney(item.cost)}',
                 '${trText('Partidas')} ${item.lines}',
               ],
             ),
@@ -1932,17 +1936,17 @@ class _FilterableApprovedQuoteTimelineDialogState
     );
   }
 
-  Future<void> _pickRange(List<_ApprovedQuoteUtilityDetail> sorted) async {
+  Future<void> _pickRange(List<_ApprovedEstimateUtilityDetail> sorted) async {
     final picked = await _showAppDateRangePicker(
       context,
       initialRange:
           _selectedRange ??
           DateTimeRange(
-            start: _startOfDay(sorted.last.fecha),
-            end: _endOfDay(sorted.first.fecha),
+            start: _startOfDay(sorted.last.date),
+            end: _endOfDay(sorted.first.date),
           ),
-      firstDate: _startOfDay(sorted.last.fecha),
-      lastDate: _endOfDay(sorted.first.fecha),
+      firstDate: _startOfDay(sorted.last.date),
+      lastDate: _endOfDay(sorted.first.date),
     );
     if (!mounted || picked == null) return;
     setState(() {
@@ -1982,12 +1986,7 @@ class _TimelineShell extends StatelessWidget {
     final listContent = children.isEmpty
         ? Center(
             child: Text(
-              query.isEmpty
-                  ? trText(emptyLabel)
-                  : tr(
-                      'No hay resultados para "$query".',
-                      'No results for "$query".',
-                    ),
+              query.isEmpty ? trText(emptyLabel) : 'No results for "$query".',
               style: TextStyle(
                 color: AppColors.textSecondary,
                 fontWeight: FontWeight.w600,
@@ -2023,7 +2022,7 @@ class _TimelineShell extends StatelessWidget {
                   if (onClearRange != null)
                     TextButton(
                       onPressed: onClearRange,
-                      child: Text(trText('Limpiar rango')),
+                      child: Text(trText('Clear range')),
                     ),
                 ],
               ),
@@ -2046,7 +2045,7 @@ class _TimelineShell extends StatelessWidget {
                   if (onClearRange != null)
                     TextButton(
                       onPressed: onClearRange,
-                      child: Text(trText('Limpiar rango')),
+                      child: Text(trText('Clear range')),
                     ),
                 ],
               ),
@@ -2154,14 +2153,8 @@ class _TimelineRow extends StatelessWidget {
                     ),
                     SizedBox(width: 12),
                     Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
+                      padding: EdgeInsets.zero,
+                      decoration: BoxDecoration(color: Colors.transparent),
                       child: Text(
                         amount,
                         style: TextStyle(
@@ -2204,11 +2197,18 @@ class _TopProductsUtilityPanel extends StatelessWidget {
 
   final List<_ProductUtilityItem> items;
 
+  // Pro: shown blurred under an upgrade card on Free.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ProGate(
+    feature: ProFeature.advancedDashboard,
+    compact: true,
+    child: _buildPanel(context),
+  );
+
+  Widget _buildPanel(BuildContext context) {
     final visible = items.take(4).toList();
     return SectionCard(
-      title: 'Top productos por utilidad',
+      title: 'Top products by profit',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2242,15 +2242,18 @@ class _TopProductsUtilityPanel extends StatelessWidget {
                     leftTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
-                        reservedSize: 94,
-                        getTitlesWidget: (value, _) => Text(
-                          formatMxn(value),
-                          style: TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                        reservedSize: 56,
+                        getTitlesWidget: (value, meta) =>
+                            hideOffGridAxisLabel(value, meta)
+                            ? const SizedBox.shrink()
+                            : Text(
+                                formatMoneyAxis(value),
+                                style: TextStyle(
+                                  color: AppColors.textMuted,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                       ),
                     ),
                     bottomTitles: AxisTitles(
@@ -2296,7 +2299,7 @@ class _TopProductsUtilityPanel extends StatelessWidget {
                       getTooltipColor: (_) => AppColors.ink,
                       getTooltipItem: (group, groupIndex, rod, rodIndex) {
                         return BarTooltipItem(
-                          formatMxn(rod.toY),
+                          formatMoney(rod.toY),
                           TextStyle(
                             color: AppColors.white,
                             fontWeight: FontWeight.w700,
@@ -2319,14 +2322,21 @@ class _ClientProfitabilityPanel extends StatelessWidget {
 
   final List<_ClientProfitabilityItem> items;
 
+  // Pro: shown blurred under an upgrade card on Free.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ProGate(
+    feature: ProFeature.advancedDashboard,
+    compact: true,
+    child: _buildPanel(context),
+  );
+
+  Widget _buildPanel(BuildContext context) {
     final visible = items.take(4).toList();
     return SectionCard(
-      title: 'Rentabilidad por cliente',
+      title: 'Customer profitability',
       trailing: _TopChip(
         icon: FontAwesomeIcons.handshakeAngle.data,
-        label: 'Clientes clave',
+        label: 'Key customers',
       ),
       child: visible.isEmpty
           ? InlineEmptyMessage()
@@ -2335,7 +2345,7 @@ class _ClientProfitabilityPanel extends StatelessWidget {
               children: [
                 Text(
                   trText(
-                    'Mostramos solo los clientes con mejor utilidad confirmada para que el analisis siga digerible.',
+                    'We show only the customers with the best confirmed profit to keep the analysis readable.',
                   ),
                   style: TextStyle(
                     color: AppColors.textSecondary,
@@ -2388,16 +2398,10 @@ class _ClientProfitabilityTile extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: item.marginColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(999),
-                ),
+                padding: EdgeInsets.zero,
+                decoration: BoxDecoration(color: Colors.transparent),
                 child: Text(
-                  tr(
-                    '${item.margin.toStringAsFixed(1)}% margen',
-                    '${item.margin.toStringAsFixed(1)}% margin',
-                  ),
+                  '${item.margin.toStringAsFixed(1)}% margin',
                   style: TextStyle(
                     color: item.marginColor,
                     fontWeight: FontWeight.w700,
@@ -2413,15 +2417,15 @@ class _ClientProfitabilityTile extends StatelessWidget {
             runSpacing: 10,
             children: [
               _ClientMetricTag(
-                label: trText('Ingresos'),
-                value: formatMxn(item.revenue),
+                label: trText('Income'),
+                value: formatMoney(item.revenue),
               ),
               _ClientMetricTag(
-                label: trText('Costo'),
-                value: formatMxn(item.cost),
+                label: trText('Cost'),
+                value: formatMoney(item.cost),
               ),
               _ClientMetricTag(
-                label: trText('Frecuencia'),
+                label: trText('Frequency'),
                 value: item.frequencyLabel,
                 accent: AppColors.primary,
               ),
@@ -2429,10 +2433,7 @@ class _ClientProfitabilityTile extends StatelessWidget {
           ),
           SizedBox(height: 10),
           Text(
-            tr(
-              'Utilidad confirmada ${formatMxn(item.utility)} en ${item.purchaseCount} compras aprobadas.',
-              'Confirmed profit ${formatMxn(item.utility)} across ${item.purchaseCount} approved purchases.',
-            ),
+            'Confirmed profit ${formatMoney(item.utility)} across ${item.purchaseCount} accepted estimates.',
             style: TextStyle(
               color: AppColors.textSecondary,
               fontWeight: FontWeight.w500,
@@ -2494,13 +2495,20 @@ class _IncomeConcentrationPanel extends StatelessWidget {
 
   final _IncomeConcentrationSummary summary;
 
+  // Pro: shown blurred under an upgrade card on Free.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ProGate(
+    feature: ProFeature.advancedDashboard,
+    compact: true,
+    child: _buildPanel(context),
+  );
+
+  Widget _buildPanel(BuildContext context) {
     return SectionCard(
-      title: 'Concentracion de ingresos',
+      title: 'Income concentration',
       trailing: _TopChip(
         icon: FontAwesomeIcons.chartPie.data,
-        label: 'Dependencia',
+        label: 'Dependency',
       ),
       child: summary.totalIncome <= 0
           ? InlineEmptyMessage()
@@ -2509,7 +2517,7 @@ class _IncomeConcentrationPanel extends StatelessWidget {
               children: [
                 Text(
                   trText(
-                    'Resumimos la exposicion a pocos clientes con dos indicadores claros para no abrumar la lectura.',
+                    'We summarize exposure to a few customers with two clear indicators to keep the reading focused.',
                   ),
                   style: TextStyle(
                     color: AppColors.textSecondary,
@@ -2520,13 +2528,13 @@ class _IncomeConcentrationPanel extends StatelessWidget {
                 ),
                 SizedBox(height: 14),
                 _ShareIndicator(
-                  label: trText('Top 3 clientes'),
+                  label: trText('Top 3 customers'),
                   share: summary.top3Share,
                   accent: summary.dependencyColor,
                 ),
                 SizedBox(height: 12),
                 _ShareIndicator(
-                  label: trText('Top 5 clientes'),
+                  label: trText('Top 5 customers'),
                   share: summary.top5Share,
                   accent: AppColors.primary,
                 ),
@@ -2647,7 +2655,7 @@ class _IncomeShareRow extends StatelessWidget {
           ),
           SizedBox(width: 12),
           Text(
-            formatMxn(item.amount),
+            formatMoney(item.amount),
             style: TextStyle(
               color: AppColors.textSecondary,
               fontWeight: FontWeight.w600,
@@ -2693,15 +2701,17 @@ LineChartData _lineChartData({
       leftTitles: AxisTitles(
         sideTitles: SideTitles(
           showTitles: true,
-          reservedSize: 94,
-          getTitlesWidget: (value, _) => Text(
-            currency ? formatMxn(value) : value.toStringAsFixed(1),
-            style: TextStyle(
-              color: AppColors.textMuted,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          reservedSize: 56,
+          getTitlesWidget: (value, meta) => hideOffGridAxisLabel(value, meta)
+              ? const SizedBox.shrink()
+              : Text(
+                  currency ? formatMoneyAxis(value) : value.toStringAsFixed(1),
+                  style: TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
         ),
       ),
       bottomTitles: AxisTitles(
@@ -2737,6 +2747,7 @@ LineChartData _lineChartData({
           (index) => FlSpot(index.toDouble(), values[index]),
         ),
         isCurved: true,
+        preventCurveOverShooting: true,
         color: color,
         barWidth: 2,
         dotData: FlDotData(show: false),
@@ -2753,7 +2764,7 @@ LineChartData _lineChartData({
         getTooltipItems: (spots) => spots
             .map(
               (spot) => LineTooltipItem(
-                currency ? formatMxn(spot.y) : spot.y.toStringAsFixed(1),
+                currency ? formatMoney(spot.y) : spot.y.toStringAsFixed(1),
                 TextStyle(color: AppColors.white, fontWeight: FontWeight.w700),
               ),
             )
@@ -2771,7 +2782,7 @@ LineChartData _lineChartData({
   final end = _endOfDay(range.end);
   final values = List<double>.filled(8, 0);
   final labels = List<String>.filled(8, '');
-  final formatter = DateFormat('dd MMM', currentIntlLocale());
+  final formatter = DateFormat('MMM d', currentIntlLocale());
   final totalDays = math.max(1, end.difference(start).inDays + 1);
   final bucketSize = math.max(1, (totalDays / values.length).ceil());
 
@@ -2797,9 +2808,9 @@ LineChartData _lineChartData({
 
 (List<double>, List<double>) _buildUtilitySeries({
   required DateTimeRange range,
-  required List<DetalleCotizacion> detalles,
-  required Map<String, Cotizacion> cotizaciones,
-  required Map<String, ProductoServicio> productos,
+  required List<DocumentLine> details,
+  required Map<String, SalesDocument> estimates,
+  required Map<String, Product> products,
 }) {
   final start = _startOfDay(range.start);
   final end = _endOfDay(range.end);
@@ -2808,44 +2819,44 @@ LineChartData _lineChartData({
   final totalDays = math.max(1, end.difference(start).inDays + 1);
   final bucketSize = math.max(1, (totalDays / utility.length).ceil());
 
-  for (final item in detalles) {
-    final cotizacion = cotizaciones[item.cotizacionId];
-    if (cotizacion == null) continue;
-    if (!cotizacion.estatus.isClosedWon) continue;
-    if (!_inDateRange(cotizacion.fechaEmision, range)) continue;
-    final diff = cotizacion.fechaEmision.difference(start).inDays;
+  for (final item in details) {
+    final estimate = estimates[item.estimateId];
+    if (estimate == null) continue;
+    if (!estimate.status.isClosedWon) continue;
+    if (!_inDateRange(estimate.issueDate, range)) continue;
+    final diff = estimate.issueDate.difference(start).inDays;
     if (diff < 0) continue;
     final bucket = math.min(utility.length - 1, diff ~/ bucketSize);
     if (bucket < 0 || bucket >= utility.length) continue;
-    final producto = productos[item.productoServicioId];
-    final costo = (producto?.costo ?? 0) * item.cantidad;
-    final utilidadLinea = item.importe - costo;
-    utility[bucket] += utilidadLinea;
-    revenue[bucket] += item.importe;
+    final product = products[item.productId];
+    final cost = (product?.cost ?? 0) * item.quantity;
+    final profitLine = item.amount - cost;
+    utility[bucket] += profitLine;
+    revenue[bucket] += item.amount;
   }
 
   return (utility, revenue);
 }
 
 List<_ProductUtilityItem> _topProductsByUtility({
-  required List<DetalleCotizacion> detalles,
-  required Map<String, ProductoServicio> productos,
-  required Map<String, Cotizacion> cotizaciones,
+  required List<DocumentLine> details,
+  required Map<String, Product> products,
+  required Map<String, SalesDocument> estimates,
 }) {
   final map = <String, _MutableProductUtility>{};
-  for (final item in detalles) {
-    final cotizacion = cotizaciones[item.cotizacionId];
-    if (cotizacion == null || !cotizacion.estatus.isClosedWon) {
+  for (final item in details) {
+    final estimate = estimates[item.estimateId];
+    if (estimate == null || !estimate.status.isClosedWon) {
       continue;
     }
-    final producto = productos[item.productoServicioId];
-    final key = item.productoServicioId;
+    final product = products[item.productId];
+    final key = item.productId;
     final current = map.putIfAbsent(
       key,
-      () => _MutableProductUtility(name: producto?.nombre ?? item.concepto),
+      () => _MutableProductUtility(name: product?.name ?? item.concept),
     );
-    final costo = (producto?.costo ?? 0) * item.cantidad;
-    current.utility += item.importe - costo;
+    final cost = (product?.cost ?? 0) * item.quantity;
+    current.utility += item.amount - cost;
   }
 
   return map.values
@@ -2856,45 +2867,43 @@ List<_ProductUtilityItem> _topProductsByUtility({
     ..sort((a, b) => b.utility.compareTo(a.utility));
 }
 
-List<_ApprovedQuoteUtilityDetail> _buildApprovedQuoteUtilityDetails({
-  required List<DetalleCotizacion> detalles,
-  required Map<String, Cotizacion> cotizaciones,
-  required Map<String, ProductoServicio> productos,
-  required Map<String, Cliente> clientes,
+List<_ApprovedEstimateUtilityDetail> _buildApprovedEstimateUtilityDetails({
+  required List<DocumentLine> details,
+  required Map<String, SalesDocument> estimates,
+  required Map<String, Product> products,
+  required Map<String, Customer> customers,
 }) {
-  final grouped = <String, _MutableQuoteUtility>{};
+  final grouped = <String, _MutableEstimateUtility>{};
 
-  for (final item in detalles) {
-    final cotizacion = cotizaciones[item.cotizacionId];
-    if (cotizacion == null || !cotizacion.estatus.isClosedWon) {
+  for (final item in details) {
+    final estimate = estimates[item.estimateId];
+    if (estimate == null || !estimate.status.isClosedWon) {
       continue;
     }
 
     final current = grouped.putIfAbsent(
-      cotizacion.id,
-      () => _MutableQuoteUtility(
-        clientId: cotizacion.clienteId,
-        folio: cotizacion.folio,
-        clientName:
-            clientes[cotizacion.clienteId]?.nombre ?? cotizacion.clienteId,
-        fecha: cotizacion.fechaEmision,
+      estimate.id,
+      () => _MutableEstimateUtility(
+        clientId: estimate.customerId,
+        folio: estimate.folio,
+        clientName: customers[estimate.customerId]?.name ?? estimate.customerId,
+        date: estimate.issueDate,
       ),
     );
 
-    final costo =
-        (productos[item.productoServicioId]?.costo ?? 0) * item.cantidad;
-    current.cost += costo;
-    current.revenue += item.importe;
+    final cost = (products[item.productId]?.cost ?? 0) * item.quantity;
+    current.cost += cost;
+    current.revenue += item.amount;
     current.lines += 1;
   }
 
   return grouped.values
       .map(
-        (item) => _ApprovedQuoteUtilityDetail(
+        (item) => _ApprovedEstimateUtilityDetail(
           clientId: item.clientId,
           folio: item.folio,
           clientName: item.clientName,
-          fecha: item.fecha,
+          date: item.date,
           total: item.revenue,
           cost: item.cost,
           utility: item.revenue - item.cost,
@@ -2902,77 +2911,75 @@ List<_ApprovedQuoteUtilityDetail> _buildApprovedQuoteUtilityDetails({
         ),
       )
       .toList()
-    ..sort((a, b) => b.fecha.compareTo(a.fecha));
+    ..sort((a, b) => b.date.compareTo(a.date));
 }
 
-List<_QuoteProbabilityItem> _buildQuoteProbabilityItems({
-  required List<Cotizacion> cotizaciones,
-  required Map<String, Cliente> clientes,
+List<_EstimateProbabilityItem> _buildEstimateProbabilityItems({
+  required List<SalesDocument> estimates,
+  required Map<String, Customer> customers,
 }) {
   final now = DateTime.now();
-  return cotizaciones
+  return estimates
       .map(
-        (cotizacion) => _QuoteProbabilityItem(
-          folio: cotizacion.folio,
+        (estimate) => _EstimateProbabilityItem(
+          folio: estimate.folio,
           clientName:
-              clientes[cotizacion.clienteId]?.nombre ?? cotizacion.clienteId,
-          fecha: cotizacion.fechaEmision,
-          total: cotizacion.total,
-          probability: _quoteCloseProbability(cotizacion, now),
-          estatus: cotizacion.estatus,
+              customers[estimate.customerId]?.name ?? estimate.customerId,
+          date: estimate.issueDate,
+          total: estimate.total,
+          probability: _estimateCloseProbability(estimate, now),
+          status: estimate.status,
         ),
       )
       .toList();
 }
 
-double _quoteCloseProbability(Cotizacion cotizacion, DateTime now) {
-  switch (cotizacion.estatus) {
-    case QuoteStatus.aprobada:
-    case QuoteStatus.pagada:
+double _estimateCloseProbability(SalesDocument estimate, DateTime now) {
+  switch (estimate.status) {
+    case DocumentStatus.accepted:
+    case DocumentStatus.converted:
+    case DocumentStatus.paid:
       return 1.0;
-    case QuoteStatus.rechazada:
+    case DocumentStatus.declined:
+    case DocumentStatus.expired:
+    case DocumentStatus.voided:
       return 0.06;
-    case QuoteStatus.enviada:
-      break;
-    case QuoteStatus.borrador:
+    default:
       break;
   }
 
-  var probability = cotizacion.estatus == QuoteStatus.enviada ? 0.64 : 0.34;
-  final daysSinceEmission = now.difference(cotizacion.fechaEmision).inDays;
-  final daysUntilExpiration = cotizacion.fechaVencimiento
-      .difference(now)
-      .inDays;
+  var probability = estimate.status == DocumentStatus.sent ? 0.64 : 0.34;
+  final daysSinceEmission = now.difference(estimate.issueDate).inDays;
+  final daysUntilExpiration = estimate.dueDate.difference(now).inDays;
 
   if (daysSinceEmission <= 4) probability += 0.08;
   if (daysSinceEmission >= 12) probability -= 0.06;
   if (daysUntilExpiration <= 3) probability += 0.05;
   if (daysUntilExpiration < 0) probability -= 0.18;
-  if (cotizacion.total >= 6000 && cotizacion.total <= 16000) {
+  if (estimate.total >= 6000 && estimate.total <= 16000) {
     probability += 0.03;
   }
-  if (cotizacion.total > 22000) probability -= 0.04;
-  if (cotizacion.retIsr) probability -= 0.02;
+  if (estimate.total > 22000) probability -= 0.04;
 
   return probability.clamp(0.08, 0.96).toDouble();
 }
 
 List<_ClientProfitabilityItem> _buildClientProfitabilityItems({
-  required List<_ApprovedQuoteUtilityDetail> quotes,
-  required Map<String, Cliente> clientes,
+  required List<_ApprovedEstimateUtilityDetail> estimates,
+  required Map<String, Customer> customers,
 }) {
   final grouped = <String, _MutableClientProfitability>{};
 
-  for (final quote in quotes) {
+  for (final estimate in estimates) {
     final current = grouped.putIfAbsent(
-      quote.clientId,
+      estimate.clientId,
       () => _MutableClientProfitability(
-        clientId: quote.clientId,
-        clientName: clientes[quote.clientId]?.nombre ?? quote.clientName,
+        clientId: estimate.clientId,
+        clientName: customers[estimate.clientId]?.name ?? estimate.clientName,
       ),
     );
-    current.revenue += quote.total;
-    current.cost += quote.cost;
+    current.revenue += estimate.total;
+    current.cost += estimate.cost;
     current.purchaseCount += 1;
   }
 
@@ -2991,19 +2998,19 @@ List<_ClientProfitabilityItem> _buildClientProfitabilityItems({
 }
 
 _IncomeConcentrationSummary _buildIncomeConcentrationSummary({
-  required List<Ingreso> ingresos,
-  required Map<String, Cliente> clientes,
+  required List<Income> incomes,
+  required Map<String, Customer> customers,
 }) {
   final totals = <String, double>{};
   var totalIncome = 0.0;
 
-  for (final ingreso in ingresos) {
+  for (final income in incomes) {
     totals.update(
-      ingreso.clienteId,
-      (value) => value + ingreso.monto,
-      ifAbsent: () => ingreso.monto,
+      income.customerId,
+      (value) => value + income.amount,
+      ifAbsent: () => income.amount,
     );
-    totalIncome += ingreso.monto;
+    totalIncome += income.amount;
   }
 
   final ranked = totals.entries.toList()
@@ -3012,7 +3019,7 @@ _IncomeConcentrationSummary _buildIncomeConcentrationSummary({
       .take(3)
       .map(
         (entry) => _IncomeShareClient(
-          clientName: clientes[entry.key]?.nombre ?? entry.key,
+          clientName: customers[entry.key]?.name ?? entry.key,
           amount: entry.value,
           share: totalIncome == 0 ? 0 : entry.value / totalIncome,
         ),
@@ -3036,10 +3043,10 @@ _IncomeConcentrationSummary _buildIncomeConcentrationSummary({
 }
 
 String _deltaLabel(List<double> series) {
-  if (series.length < 2) return trText('No hay datos del periodo anterior.');
+  if (series.length < 2) return trText('No previous-period data.');
   final current = series.last;
   final previous = series[series.length - 2];
-  if (previous == 0) return trText('No hay datos del periodo anterior.');
+  if (previous == 0) return trText('No previous-period data.');
   final delta = ((current - previous) / previous) * 100;
   final arrow = delta >= 0 ? '↑' : '↓';
   final value = delta.abs().toStringAsFixed(0);
@@ -3065,12 +3072,12 @@ class _MutableProductUtility {
   double utility = 0;
 }
 
-class _ApprovedQuoteUtilityDetail {
-  _ApprovedQuoteUtilityDetail({
+class _ApprovedEstimateUtilityDetail {
+  _ApprovedEstimateUtilityDetail({
     required this.clientId,
     required this.folio,
     required this.clientName,
-    required this.fecha,
+    required this.date,
     required this.total,
     required this.cost,
     required this.utility,
@@ -3080,7 +3087,7 @@ class _ApprovedQuoteUtilityDetail {
   final String clientId;
   final String folio;
   final String clientName;
-  final DateTime fecha;
+  final DateTime date;
   final double total;
   final double cost;
   final double utility;
@@ -3089,42 +3096,42 @@ class _ApprovedQuoteUtilityDetail {
   double get margin => total == 0 ? 0 : (utility / total) * 100;
 }
 
-class _MutableQuoteUtility {
-  _MutableQuoteUtility({
+class _MutableEstimateUtility {
+  _MutableEstimateUtility({
     required this.clientId,
     required this.folio,
     required this.clientName,
-    required this.fecha,
+    required this.date,
   });
 
   final String clientId;
   final String folio;
   final String clientName;
-  final DateTime fecha;
+  final DateTime date;
   double revenue = 0;
   double cost = 0;
   int lines = 0;
 }
 
-class _QuoteProbabilityItem {
-  _QuoteProbabilityItem({
+class _EstimateProbabilityItem {
+  _EstimateProbabilityItem({
     required this.folio,
     required this.clientName,
-    required this.fecha,
+    required this.date,
     required this.total,
     required this.probability,
-    required this.estatus,
+    required this.status,
   });
 
   final String folio;
   final String clientName;
-  final DateTime fecha;
+  final DateTime date;
   final double total;
   final double probability;
-  final QuoteStatus estatus;
+  final DocumentStatus status;
 
   double get expectedRevenue => total * probability;
-  bool get approved => estatus.isClosedWon;
+  bool get approved => status.isClosedWon;
 }
 
 class _MutableClientProfitability {
@@ -3163,9 +3170,9 @@ class _ClientProfitabilityItem {
       ? AppColors.warning
       : AppColors.error;
   String get frequencyLabel {
-    if (purchaseCount >= 4) return trText('Alta');
-    if (purchaseCount >= 2) return trText('Media');
-    return trText('Ocasional');
+    if (purchaseCount >= 4) return trText('High');
+    if (purchaseCount >= 2) return trText('Medium');
+    return trText('Occasional');
   }
 }
 
@@ -3183,24 +3190,24 @@ class _IncomeConcentrationSummary {
   final List<_IncomeShareClient> leadingClients;
 
   String get dependencyLabel {
-    if (top3Share >= 0.68) return trText('Dependencia alta');
-    if (top3Share >= 0.5) return trText('Dependencia moderada');
-    return trText('Dependencia saludable');
+    if (top3Share >= 0.68) return trText('High dependency');
+    if (top3Share >= 0.5) return trText('Moderate dependency');
+    return trText('Healthy dependency');
   }
 
   String get dependencyNarrative {
     if (top3Share >= 0.68) {
       return trText(
-        'Conviene diversificar el pipeline para no quedar expuesto a pocos clientes.',
+        'It is advisable to diversify the pipeline to avoid exposure to only a few customers.',
       );
     }
     if (top3Share >= 0.5) {
       return trText(
-        'Hay concentracion visible, pero aun con margen para equilibrar la cartera.',
+        'There is visible concentration, but there is still room to balance the portfolio.',
       );
     }
     return trText(
-      'La distribucion se ve equilibrada y reduce el riesgo comercial.',
+      'The distribution looks balanced and reduces commercial risk.',
     );
   }
 
@@ -3224,25 +3231,25 @@ class _IncomeShareClient {
 }
 
 String _dateTimeLabel(DateTime value) {
-  return DateFormat('dd/MM/yyyy • HH:mm', currentIntlLocale()).format(value);
+  return DateFormat('MM/dd/yyyy • h:mm a', currentIntlLocale()).format(value);
 }
 
 String _rangeLabel(DateTimeRange range) {
-  return '${DateFormat('dd MMM yyyy', currentIntlLocale()).format(range.start)} - ${DateFormat('dd MMM yyyy', currentIntlLocale()).format(range.end)}';
+  return '${DateFormat('MMM d, yyyy', currentIntlLocale()).format(range.start)} - ${DateFormat('MMM d, yyyy', currentIntlLocale()).format(range.end)}';
 }
 
 String _recurrenceSummary(
-  bool recurrente,
-  RecurrenceFrequency frecuencia,
-  List<int> diasSemana,
+  bool recurring,
+  RecurrenceFrequency frequency,
+  List<int> daysWeek,
 ) {
-  if (!recurrente || frecuencia == RecurrenceFrequency.ninguna) {
-    return trText('Operacion unica');
+  if (!recurring || frequency == RecurrenceFrequency.none) {
+    return trText('One-time operation');
   }
-  if (frecuencia == RecurrenceFrequency.diasDeLaSemana) {
-    return '${trText('Recurrente')} ${weekdaySummary(diasSemana)}';
+  if (frequency == RecurrenceFrequency.weekdays) {
+    return '${trText('Recurrente')} ${weekdaySummary(daysWeek)}';
   }
-  return '${trText('Recurrente')} ${trText(frecuencia.label)}';
+  return '${trText('Recurrente')} ${trText(frequency.label)}';
 }
 
 bool _matchesQuery(String query, Iterable<String> values) {
@@ -3278,10 +3285,10 @@ Future<DateTimeRange?> _showAppDateRangePicker(
     ),
     firstDate: firstDate ?? DateTime(now.year - 5, 1, 1),
     lastDate: lastDate ?? DateTime(now.year + 2, 12, 31),
-    helpText: trText('Selecciona un rango'),
-    cancelText: trText('Cancelar'),
-    confirmText: trText('Aplicar'),
-    saveText: trText('Aplicar'),
+    helpText: trText('Select a range'),
+    cancelText: trText('Cancel'),
+    confirmText: trText('Apply'),
+    saveText: trText('Apply'),
     locale: currentAppLocale(),
   );
 }

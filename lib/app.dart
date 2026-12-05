@@ -1,18 +1,20 @@
-import 'package:cotimax/core/constants/app_colors.dart';
-import 'package:cotimax/core/localization/app_localization.dart';
-import 'package:cotimax/core/routing/app_router.dart';
-import 'package:cotimax/core/theme/app_theme.dart';
-import 'package:cotimax/shared/widgets/cotimax_widgets.dart';
+import 'package:invoicevelo/core/constants/app_colors.dart';
+import 'package:invoicevelo/core/localization/app_localization.dart';
+import 'package:invoicevelo/core/routing/app_router.dart';
+import 'package:invoicevelo/features/billing/presentation/upgrade_widgets.dart';
+import 'package:invoicevelo/core/theme/app_theme.dart';
+import 'package:invoicevelo/shared/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class CotimaxApp extends ConsumerWidget {
-  const CotimaxApp({super.key});
+class InvoiceVeloApp extends ConsumerWidget {
+  const InvoiceVeloApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    installPlanLimitHandler();
     final router = ref.watch(appRouterProvider);
     final presentation = ref.watch(appPresentationSettingsProvider);
     final showThemeOverlay = ref.watch(themeOverlayVisibleProvider);
@@ -20,13 +22,13 @@ class CotimaxApp extends ConsumerWidget {
     AppColors.syncThemeMode(presentation.themeMode);
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
-      title: 'Cotimax',
+      title: 'InvoiceVelo',
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: presentation.themeMode,
       themeAnimationDuration: const Duration(milliseconds: 220),
       themeAnimationCurve: Curves.easeOutCubic,
-      scrollBehavior: const _CotimaxScrollBehavior(),
+      scrollBehavior: const _AppScrollBehavior(),
       builder: (context, child) => Stack(
         children: [
           KeyedSubtree(
@@ -69,10 +71,10 @@ class CotimaxApp extends ConsumerWidget {
   }
 }
 
-/// Scroll con rebote suave en los bordes (estilo macOS) en toda la app.
-/// Las listas que fijan su propia física (p. ej. NeverScrollable) no cambian.
-class _CotimaxScrollBehavior extends MaterialScrollBehavior {
-  const _CotimaxScrollBehavior();
+/// Soft edge bounce (macOS style) across the app.
+/// Lists that set their own physics (e.g. NeverScrollable) are unaffected.
+class _AppScrollBehavior extends MaterialScrollBehavior {
+  const _AppScrollBehavior();
 
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) =>

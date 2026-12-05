@@ -1,10 +1,18 @@
-import 'package:cotimax/app.dart';
-import 'package:cotimax/core/services/supabase_bootstrap.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:invoicevelo/app.dart';
+import 'package:invoicevelo/core/config/supabase_config.dart';
+import 'package:invoicevelo/core/data/local_database.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await SupabaseBootstrap.initialize();
-  runApp(ProviderScope(child: CotimaxApp()));
+  await Future.wait([
+    LocalDatabase.instance.init(),
+    Supabase.initialize(
+      url: SupabaseConfig.url,
+      anonKey: SupabaseConfig.publishableKey,
+    ),
+  ]);
+  runApp(ProviderScope(child: InvoiceVeloApp()));
 }
