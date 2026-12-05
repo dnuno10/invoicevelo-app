@@ -33,7 +33,32 @@ async function syncSubscription(
     companyId = data?.id ?? null;
   }
   if (!companyId) {
-    console.warn("stripe-webhook: no company for subscription", subscriptionId);
+    // Bought on the plans page before company setup: keep it on the user.
+    // It moves to their company when they create it.
+    const userId = sub.metadata?.user_id;
+    if (!userId) {
+      console.warn("stripe-webhook: no company or user for subscription", subscriptionId);
+      return;
+    }
+    const { data: billing } = await db
+      .from("owner_billing")
+      .select("stripe_subscription_id")
+      .eq("user_id", userId)
+      .maybeSingle();
+    const isProNow = PRO_STATUSES.has(sub.status);
+    const currentSub = billing?.stripe_subscription_id;
+    if (currentSub && currentSub !== sub.id && !isProNow) return;
+    const { error } = await db.rpc("set_owner_billing", {
+      p_user: userId,
+      p_plan: isProNow ? "pro" : "free",
+      p_stripe_customer_id: customerId,
+      p_stripe_subscription_id: sub.id,
+      p_trial_ends_at: isProNow && sub.status === "trialing" && sub.trial_end
+        ? new Date(sub.trial_end * 1000).toISOString()
+        : null,
+      p_trial_used: Boolean(sub.trial_end),
+    });
+    if (error) throw error;
     return;
   }
 

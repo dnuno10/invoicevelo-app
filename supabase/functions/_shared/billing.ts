@@ -81,6 +81,37 @@ export interface CallerCompany {
  * Resolves the signed-in user and checks they administer [companyId].
  * Throws a Response (401/403/404) when not allowed.
  */
+/** The signed-in caller (no company needed). */
+export async function callerUser(
+  req: Request,
+): Promise<{ userId: string; email: string }> {
+  const { data: auth, error } = await userClient(req).auth.getUser();
+  if (error || !auth.user) {
+    throw json({ error: "Your session expired. Sign in again." }, 401);
+  }
+  return { userId: auth.user.id, email: auth.user.email ?? "" };
+}
+
+export interface OwnerBilling {
+  user_id: string;
+  plan: string;
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
+  trial_used: boolean;
+  company_id: string | null;
+}
+
+/** Billing a user bought before creating a company (owner_billing row). */
+export async function ownerBilling(userId: string): Promise<OwnerBilling | null> {
+  const { data, error } = await adminClient()
+    .from("owner_billing")
+    .select("user_id, plan, stripe_customer_id, stripe_subscription_id, trial_used, company_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return data as OwnerBilling | null;
+}
+
 export async function callerCompany(
   req: Request,
   companyId: string,

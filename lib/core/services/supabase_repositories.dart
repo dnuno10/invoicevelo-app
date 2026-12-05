@@ -1447,8 +1447,11 @@ class SupabaseSubscriptionRepository implements SubscriptionRepository {
   Future<Subscription> get() => _run(() async {
     final cid = await SupabaseSession.tryCompanyId(_c);
     if (cid == null) {
-      PlanStatusCache.isPro = false;
-      return const Subscription();
+      // No company yet: Pro may already be bought on the plans page. It is
+      // kept on the user and moves to the company when it is created.
+      final sub = await _ownerBilling();
+      PlanStatusCache.isPro = sub.isPro;
+      return sub;
     }
     final rows =
         await _c.rpc('get_plan_status', params: {'p_company': cid}) as List;
@@ -1489,14 +1492,34 @@ class SupabaseSubscriptionRepository implements SubscriptionRepository {
   Future<String> billingPortalUrl({required String returnUrl}) =>
       _billingUrl('create-portal-session', returnUrl);
 
+  /// What the user bought before creating a company (owner_billing).
+  Future<Subscription> _ownerBilling() async {
+    final uid = _c.auth.currentUser?.id;
+    if (uid == null) return const Subscription();
+    final row = await _c
+        .from('owner_billing')
+        .select('plan, trial_ends_at, trial_used')
+        .eq('user_id', uid)
+        .maybeSingle();
+    if (row == null) return const Subscription();
+    return Subscription(
+      tier: PlanTier.fromKey(row['plan']),
+      trialEndsAt: DateTime.tryParse(
+        '${row['trial_ends_at'] ?? ''}',
+      )?.toLocal(),
+      trialUsed: row['trial_used'] == true,
+    );
+  }
+
   /// Calls a billing Edge Function (see supabase/functions) and returns the
-  /// Stripe URL it created.
+  /// Stripe URL it created. Without a company yet (plans page before setup)
+  /// the purchase is kept on the user.
   Future<String> _billingUrl(String function, String returnUrl) async {
-    final cid = await SupabaseSession.companyId(_c);
+    final cid = await SupabaseSession.tryCompanyId(_c);
     try {
       final res = await _c.functions.invoke(
         function,
-        body: {'company_id': cid, 'return_url': returnUrl},
+        body: {'company_id': ?cid, 'return_url': returnUrl},
       );
       final data = res.data;
       final url = data is Map ? data['url'] : null;
