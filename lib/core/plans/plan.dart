@@ -37,7 +37,7 @@ abstract final class PlanLimits {
   static const freeNeutralColor = '#1F2937';
 
   static const proMonthlyPrice = 9.99;
-  static const trialDays = 14;
+  static const trialDays = 7;
 }
 
 /// Everything that needs Pro. [title]/[pitch] feed the upgrade prompts.

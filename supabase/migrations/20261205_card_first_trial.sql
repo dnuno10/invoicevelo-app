@@ -1,7 +1,7 @@
 -- =============================================================================
 -- Card-first Pro trial (2026-12-05)
 --
--- The 14-day Pro trial now starts in Stripe Checkout: the card is saved first
+-- The 7-day Pro trial now starts in Stripe Checkout: the card is saved first
 -- and Stripe charges $9.99 when the trial ends. The old no-card trial
 -- (start_pro_trial) is turned off.
 --
@@ -49,6 +49,6 @@ security definer
 set search_path = public
 as $$
 begin
-  raise exception 'Start your free trial from checkout: add a card and you won''t be charged for 14 days.';
+  raise exception 'Start your free trial from checkout: add a card and you won''t be charged for 7 days.';
 end;
 $$;

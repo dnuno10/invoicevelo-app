@@ -160,10 +160,18 @@ abstract class SubscriptionRepository {
   Future<Subscription> setTierForTesting(PlanTier tier);
 
   /// Stripe Checkout page for Pro; the browser comes back to [returnUrl].
-  Future<String> checkoutUrl({required String returnUrl});
+  /// [withTrial] false skips the free trial and charges today.
+  Future<String> checkoutUrl({
+    required String returnUrl,
+    bool withTrial = true,
+  });
 
-  /// Stripe billing portal (card, invoices, cancel).
-  Future<String> billingPortalUrl({required String returnUrl});
+  /// Stripe billing portal (card, invoices, cancel). [cancel] opens it on
+  /// the cancel-subscription step.
+  Future<String> billingPortalUrl({
+    required String returnUrl,
+    bool cancel = false,
+  });
 }
 
 abstract class UsersRepository {
@@ -1501,10 +1509,14 @@ class LocalSubscriptionRepository implements SubscriptionRepository {
       'subscribe.';
 
   @override
-  Future<String> checkoutUrl({required String returnUrl}) async =>
-      throw StateError(_demoBilling);
+  Future<String> checkoutUrl({
+    required String returnUrl,
+    bool withTrial = true,
+  }) async => throw StateError(_demoBilling);
 
   @override
-  Future<String> billingPortalUrl({required String returnUrl}) async =>
-      throw StateError(_demoBilling);
+  Future<String> billingPortalUrl({
+    required String returnUrl,
+    bool cancel = false,
+  }) async => throw StateError(_demoBilling);
 }

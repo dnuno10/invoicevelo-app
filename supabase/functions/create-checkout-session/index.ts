@@ -1,6 +1,7 @@
 // Starts Stripe Checkout for InvoiceVelo Pro ($9.99/month).
-// First time: a 14-day trial. The card is saved now and charged when it ends.
-// POST { company_id?, return_url } with the user's Supabase JWT.
+// First time: a 7-day trial. The card is saved now and charged when it ends.
+// POST { company_id?, return_url, trial? } with the user's Supabase JWT.
+//   * trial: false skips the trial and charges $9.99 today ("buy now").
 //   * With company_id: the subscription belongs to that company.
 //   * Without it (plans page before company setup): it is kept on the user
 //     (owner_billing) and moves to the first company they create.
@@ -18,7 +19,7 @@ import {
   stripeClient,
 } from "../_shared/billing.ts";
 
-const TRIAL_DAYS = 14;
+const TRIAL_DAYS = 7;
 const LIVE_STATUSES = ["active", "trialing", "past_due"];
 
 Deno.serve(async (req) => {
@@ -102,14 +103,15 @@ Deno.serve(async (req) => {
       await saveCustomer(customerId);
     }
 
-    // 14-day trial, card first: once per owner (across all their companies).
+    // 7-day trial, card first: once per owner (across all their companies).
     const { data: pastTrial, error: trialError } = await db
       .from("plan_trials")
       .select("owner_id")
       .eq("owner_id", ownerId)
       .maybeSingle();
     if (trialError) throw trialError;
-    const trialDays = !trialUsed && !pastTrial ? TRIAL_DAYS : 0;
+    const wantsTrial = body.trial !== false;
+    const trialDays = wantsTrial && !trialUsed && !pastTrial ? TRIAL_DAYS : 0;
 
     const returnUrl = safeReturnUrl(body.return_url);
     const withParam = (status: string) => {
@@ -146,6 +148,8 @@ Deno.serve(async (req) => {
       },
       metadata,
       allow_promotion_codes: true,
+      // USD only: no local-currency conversion (Stripe Adaptive Pricing).
+      adaptive_pricing: { enabled: false },
       automatic_tax: { enabled: automaticTax },
       customer_update: automaticTax ? { address: "auto", name: "auto" } : undefined,
       success_url: withParam("success"),

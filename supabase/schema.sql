@@ -357,7 +357,7 @@ create table if not exists public.plan_usage (
   primary key (owner_id, period)
 );
 
--- The 14-day trial is once per owner (survives deleting the company).
+-- The 7-day trial is once per owner (survives deleting the company).
 create table if not exists public.plan_trials (
   owner_id   uuid primary key references auth.users (id) on delete cascade,
   started_at timestamptz not null default now()
@@ -373,7 +373,7 @@ as $$
     when 'free_documents_per_month' then 5
     when 'pro_team_invites'         then 1
     when 'free_tax_rates'           then 1
-    when 'trial_days'               then 14
+    when 'trial_days'               then 7
   end;
 $$;
 
@@ -2558,7 +2558,7 @@ begin
 end;
 $$;
 
--- One-time 14-day Pro trial, no card (admins only).
+-- Old no-card trial (now started in Stripe Checkout instead).
 -- The Pro trial starts in Stripe Checkout (card first); this no-card path is off.
 create or replace function public.start_pro_trial(p_company uuid default null)
 returns timestamptz
@@ -2567,7 +2567,7 @@ security definer
 set search_path = public
 as $$
 begin
-  raise exception 'Start your free trial from checkout: add a card and you won''t be charged for 14 days.';
+  raise exception 'Start your free trial from checkout: add a card and you won''t be charged for 7 days.';
 end;
 $$;
 

@@ -60,7 +60,7 @@ void main() {
   });
 
   group('trial', () {
-    test('14 days of Pro, only once', () async {
+    test('7 days of Pro, only once', () async {
       final repo = LocalSubscriptionRepository(db);
       final sub = await repo.startTrial();
       expect(sub.isPro, isTrue);

@@ -130,10 +130,14 @@ export async function callerCompany(
   }
   const { data: company, error } = await adminClient()
     .from("companies")
-    .select("id, name, stripe_customer_id, stripe_subscription_id, owner_id, trial_used")
+    .select("id, name:trade_name, stripe_customer_id, stripe_subscription_id, owner_id, trial_used")
     .eq("id", companyId)
     .single();
-  if (error || !company) throw json({ error: "Company not found." }, 404);
+  if (error) {
+    console.error("callerCompany", error);
+    throw json({ error: "Could not load the company billing details." }, 500);
+  }
+  if (!company) throw json({ error: "Company not found." }, 404);
   return { userId: auth.user.id, email: auth.user.email ?? "", company };
 }
 

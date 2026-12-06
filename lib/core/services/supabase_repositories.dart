@@ -1485,12 +1485,18 @@ class SupabaseSubscriptionRepository implements SubscriptionRepository {
   }
 
   @override
-  Future<String> checkoutUrl({required String returnUrl}) =>
-      _billingUrl('create-checkout-session', returnUrl);
+  Future<String> checkoutUrl({
+    required String returnUrl,
+    bool withTrial = true,
+  }) => _billingUrl('create-checkout-session', returnUrl, {'trial': withTrial});
 
   @override
-  Future<String> billingPortalUrl({required String returnUrl}) =>
-      _billingUrl('create-portal-session', returnUrl);
+  Future<String> billingPortalUrl({
+    required String returnUrl,
+    bool cancel = false,
+  }) => _billingUrl('create-portal-session', returnUrl, {
+    if (cancel) 'flow': 'cancel',
+  });
 
   /// What the user bought before creating a company (owner_billing).
   Future<Subscription> _ownerBilling() async {
@@ -1514,12 +1520,16 @@ class SupabaseSubscriptionRepository implements SubscriptionRepository {
   /// Calls a billing Edge Function (see supabase/functions) and returns the
   /// Stripe URL it created. Without a company yet (plans page before setup)
   /// the purchase is kept on the user.
-  Future<String> _billingUrl(String function, String returnUrl) async {
+  Future<String> _billingUrl(
+    String function,
+    String returnUrl, [
+    Map<String, Object> extra = const {},
+  ]) async {
     final cid = await SupabaseSession.tryCompanyId(_c);
     try {
       final res = await _c.functions.invoke(
         function,
-        body: {'company_id': ?cid, 'return_url': returnUrl},
+        body: {'company_id': ?cid, 'return_url': returnUrl, ...extra},
       );
       final data = res.data;
       final url = data is Map ? data['url'] : null;

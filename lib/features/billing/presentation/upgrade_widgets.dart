@@ -72,12 +72,17 @@ String _billingReturnUrl() {
   return '${Uri.base.removeFragment()}#${RoutePaths.settings}';
 }
 
-/// Opens Stripe Checkout for Pro in this tab.
-Future<void> startCheckout(BuildContext context, WidgetRef ref) async {
+/// Opens Stripe Checkout for Pro in this tab. [withTrial] false buys Pro
+/// straight away (charged today, no trial).
+Future<void> startCheckout(
+  BuildContext context,
+  WidgetRef ref, {
+  bool withTrial = true,
+}) async {
   try {
     final url = await ref
         .read(subscriptionRepositoryProvider)
-        .checkoutUrl(returnUrl: _billingReturnUrl());
+        .checkoutUrl(returnUrl: _billingReturnUrl(), withTrial: withTrial);
     await launchUrl(Uri.parse(url), webOnlyWindowName: '_self');
   } catch (error) {
     if (context.mounted) {
@@ -90,11 +95,15 @@ Future<void> startCheckout(BuildContext context, WidgetRef ref) async {
 }
 
 /// Opens the Stripe billing portal (card, invoices, cancel) in this tab.
-Future<void> openBillingPortal(BuildContext context, WidgetRef ref) async {
+Future<void> openBillingPortal(
+  BuildContext context,
+  WidgetRef ref, {
+  bool cancel = false,
+}) async {
   try {
     final url = await ref
         .read(subscriptionRepositoryProvider)
-        .billingPortalUrl(returnUrl: _billingReturnUrl());
+        .billingPortalUrl(returnUrl: _billingReturnUrl(), cancel: cancel);
     await launchUrl(Uri.parse(url), webOnlyWindowName: '_self');
   } catch (error) {
     if (context.mounted) {
@@ -117,7 +126,10 @@ void handleBillingReturn(BuildContext context, WidgetRef ref, String? status) {
       });
     }
   } else if (status == 'cancel') {
-    ToastHelper.showWarning(context, 'Checkout canceled. Your plan did not change.');
+    ToastHelper.showWarning(
+      context,
+      'Checkout canceled. Your plan did not change.',
+    );
   }
 }
 
@@ -293,7 +305,9 @@ class _UpgradeDialogState extends ConsumerState<_UpgradeDialog> {
           ),
         ),
         if (sub.canStartTrial) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 6),
+          const Center(child: BuyNowLink()),
+          const SizedBox(height: 6),
           Text(
             trialTerms,
             textAlign: TextAlign.center,
@@ -1023,12 +1037,22 @@ class _PlansPageState extends ConsumerState<PlansPage> {
         'Recurring expenses',
         'You + 1 teammate, both on Pro',
       ],
-      action: AppArrowButton(
-        label: sub.canStartTrial
-            ? 'Start ${PlanLimits.trialDays}-day free trial'
-            : 'Upgrade to Pro',
-        loading: _busy,
-        onPressed: _upgrade,
+      action: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppArrowButton(
+            label: sub.canStartTrial
+                ? 'Start ${PlanLimits.trialDays}-day free trial'
+                : 'Upgrade to Pro',
+            loading: _busy,
+            onPressed: _upgrade,
+          ),
+          if (sub.canStartTrial) ...[
+            const SizedBox(height: 6),
+            const Center(child: BuyNowLink(onLight: false)),
+          ],
+        ],
       ),
     );
 
@@ -1098,8 +1122,7 @@ class _PlansPageState extends ConsumerState<PlansPage> {
                   ],
                   const SizedBox(height: 22),
                   const InfoNote(
-                    text:
-                        '$trialTerms Nothing you created is ever deleted.',
+                    text: '$trialTerms Nothing you created is ever deleted.',
                   ),
                 ],
               ),
@@ -1306,7 +1329,7 @@ class PlanSettingsCard extends ConsumerWidget {
             DocumentUsageMeter(subscription: sub),
             const SizedBox(height: 18),
           ],
-          if (sub.tier == PlanTier.pro)
+          if (sub.tier == PlanTier.pro) ...[
             SizedBox(
               height: 48,
               child: OutlinedButton.icon(
@@ -1315,6 +1338,20 @@ class PlanSettingsCard extends ConsumerWidget {
                 label: const Text('Manage billing'),
               ),
             ),
+            const SizedBox(height: 6),
+            // Kept quiet on purpose, but always reachable.
+            TextButton(
+              onPressed: () => _confirmCancel(context, ref, sub),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.textMuted,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                textStyle: const TextStyle(fontSize: 13),
+              ),
+              child: Text(
+                _onTrial(sub) ? 'Cancel trial' : 'Cancel subscription',
+              ),
+            ),
+          ],
           if (sub.tier != PlanTier.pro)
             Wrap(
               spacing: 10,
@@ -1330,7 +1367,7 @@ class PlanSettingsCard extends ConsumerWidget {
                         : 'Upgrade to Pro',
                     height: 48,
                     color: AppColors.primary,
-                    // During the trial, subscribing keeps Pro after day 14.
+                    // During the trial, subscribing keeps Pro after the trial ends.
                     onPressed: () => sub.isTrialing
                         ? startCheckout(context, ref)
                         : runUpgrade(context, ref),
@@ -1345,6 +1382,10 @@ class PlanSettingsCard extends ConsumerWidget {
                 ),
               ],
             ),
+          if (sub.tier != PlanTier.pro && sub.canStartTrial) ...[
+            const SizedBox(height: 6),
+            const BuyNowLink(),
+          ],
           if (kDebugMode) ...[
             const SizedBox(height: 18),
             InfoNote(
@@ -1367,5 +1408,74 @@ class PlanSettingsCard extends ConsumerWidget {
         ],
       ),
     );
+  }
+}
+
+/// "Skip the trial": buys Pro straight away (charged today). Shown next to
+/// every trial button, since the trial is optional.
+class BuyNowLink extends ConsumerWidget {
+  const BuyNowLink({super.key, this.onLight = true});
+
+  /// False on a coloured (primary) background.
+  final bool onLight;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return TextButton(
+      onPressed: () => startCheckout(context, ref, withTrial: false),
+      style: TextButton.styleFrom(
+        foregroundColor: onLight ? AppColors.primary : Colors.white,
+        textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+      ),
+      child: Text(
+        'Skip the trial · subscribe now for \$${PlanLimits.proMonthlyPrice}/mo',
+      ),
+    );
+  }
+}
+
+bool _onTrial(Subscription sub) {
+  final ends = sub.trialEndsAt;
+  return sub.tier == PlanTier.pro &&
+      ends != null &&
+      ends.isAfter(DateTime.now());
+}
+
+/// Confirms, then opens Stripe on the cancel step. Pro stays on until the
+/// end of the paid period (or the trial), then the company moves to Free.
+Future<void> _confirmCancel(
+  BuildContext context,
+  WidgetRef ref,
+  Subscription sub,
+) async {
+  final trial = _onTrial(sub);
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(trial ? 'Cancel your trial?' : 'Cancel your subscription?'),
+      content: Text(
+        trial
+            ? "You won't be charged. Pro stays on until "
+                  '${_usDate(sub.trialEndsAt!)}, then your company moves to '
+                  'Free for everyone on the team. Nothing you created is deleted.'
+            : 'Pro stays on until the end of the period you already paid for. '
+                  'Then your company moves to Free for everyone on the team. '
+                  'Nothing you created is deleted.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('Keep Pro'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          style: TextButton.styleFrom(foregroundColor: AppColors.error),
+          child: const Text('Continue to cancel'),
+        ),
+      ],
+    ),
+  );
+  if (ok == true && context.mounted) {
+    await openBillingPortal(context, ref, cancel: true);
   }
 }
